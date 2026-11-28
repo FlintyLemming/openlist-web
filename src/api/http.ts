@@ -32,6 +32,12 @@ function fail<T>(code: number, message: string): Resp<T> {
   return { code, message, data: null as T }
 }
 
+// Aborts (including ones with a custom reason) are -1; everything else is a network failure.
+function failFrom<T>(e: unknown, signal?: AbortSignal): Resp<T> {
+  if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) return fail(-1, 'aborted')
+  return fail(0, e instanceof Error ? e.message : String(e))
+}
+
 function buildUrl(path: string, query: RequestOptions['query']): string {
   const params = new URLSearchParams()
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) params.set(k, String(v))
@@ -60,13 +66,19 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o
   try {
     res = await fetch(buildUrl(path, o.query), { method, headers, body, signal: o.signal })
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') return fail(-1, 'aborted')
-    return fail(0, e instanceof Error ? e.message : String(e))
+    return failFrom(e, o.signal)
+  }
+
+  let text: string
+  try {
+    text = await res.text()
+  } catch (e) {
+    return failFrom(e, o.signal)
   }
 
   let resp: Resp<T>
   try {
-    const json = await res.json()
+    const json = JSON.parse(text)
     resp = { code: json.code, message: json.message, data: json.data }
   } catch {
     return fail(res.status, res.statusText)

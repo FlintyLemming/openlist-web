@@ -96,3 +96,32 @@ it('does not fire onUnauthorized when skipAuthRedirect is set', async () => {
   await get('/a', { skipAuthRedirect: true })
   expect(onUnauthorized).not.toHaveBeenCalled()
 })
+
+it('maps a body read network error after a 200 to code 0', async () => {
+  const res = new Response('{}', { status: 200 })
+  vi.spyOn(res, 'text').mockRejectedValue(new TypeError('network error'))
+  fetchMock.mockResolvedValue(res)
+  const r = await get('/x')
+  expect(r.code).toBe(0)
+  expect(r.data).toBeNull()
+})
+
+it('maps an abort during body read to code -1', async () => {
+  const ctrl = new AbortController()
+  const res = new Response('{}', { status: 200 })
+  vi.spyOn(res, 'text').mockImplementation(() => {
+    ctrl.abort()
+    return Promise.reject(new DOMException('aborted', 'AbortError'))
+  })
+  fetchMock.mockResolvedValue(res)
+  expect((await get('/x', { signal: ctrl.signal })).code).toBe(-1)
+})
+
+it('maps fetch rejecting with a custom abort reason to code -1', async () => {
+  const ctrl = new AbortController()
+  fetchMock.mockImplementation((_u: string, init: RequestInit) => {
+    ctrl.abort('custom reason')
+    return Promise.reject(init.signal?.reason)
+  })
+  expect((await get('/x', { signal: ctrl.signal })).code).toBe(-1)
+})
