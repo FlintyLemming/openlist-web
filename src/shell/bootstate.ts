@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js'
-import { boot } from '~/state/session'
+import { boot, logout } from '~/state/session'
 
 export type BootInfo = Awaited<ReturnType<typeof boot>>
 
@@ -11,4 +11,10 @@ export async function reboot(): Promise<BootInfo> {
   const r = await boot()
   setBootInfo(r)
   return r
+}
+
+/** Sign out, then re-run boot so `me` is the guest (or null on 401) and the gate matches it. */
+export async function signOut(): Promise<BootInfo> {
+  await logout()
+  return reboot()
 }

@@ -1,7 +1,8 @@
 import { Show } from 'solid-js'
 import { locale, setLocale, t, type Locale } from '~/i18n'
 import { loc, navigate } from '~/state/router'
-import { isGuest, logout, me } from '~/state/session'
+import { signOut } from './bootstate'
+import { isGuest, me } from '~/state/session'
 import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
 import { Button, IconButton } from '~/ui/Button'
 import { Icon } from '~/ui/Icon'
@@ -38,7 +39,7 @@ function buildItems(): MenuItem[] {
       label: t('user.logout'),
       icon: 'logout',
       onSelect: () => {
-        void logout().then(() => navigate('/@login'))
+        void signOut().then(() => navigate('/@login'))
       },
     },
   ]
