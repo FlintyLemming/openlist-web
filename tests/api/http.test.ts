@@ -1,0 +1,98 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { configureHttp, get, post, request } from '~/api/http'
+
+let token = ''
+const onUnauthorized = vi.fn()
+const fetchMock = vi.fn()
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status })
+}
+
+beforeEach(() => {
+  token = ''
+  onUnauthorized.mockReset()
+  fetchMock.mockReset()
+  vi.stubGlobal('fetch', fetchMock)
+  vi.useRealTimers()
+  configureHttp({ apiBase: 'http://h', getToken: () => token, onUnauthorized })
+})
+
+it('returns the envelope from a JSON body', async () => {
+  fetchMock.mockResolvedValue(json({ code: 200, message: 'success', data: { a: 1 } }))
+  expect(await get('/x')).toEqual({ code: 200, message: 'success', data: { a: 1 } })
+})
+
+it('uses the envelope code when HTTP status is also an error', async () => {
+  const msg = 'password is incorrect or you have no permission'
+  fetchMock.mockResolvedValue(json({ code: 403, message: msg, data: null }, 403))
+  const r = await get('/x')
+  expect(r.code).toBe(403)
+  expect(r.message).toBe(msg)
+})
+
+it('maps a non-JSON 502 to code 502', async () => {
+  fetchMock.mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502 }))
+  const r = await get('/x')
+  expect(r.code).toBe(502)
+  expect(r.data).toBeNull()
+})
+
+it('maps a network failure to code 0', async () => {
+  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+  const r = await get('/x')
+  expect(r.code).toBe(0)
+  expect(r.message).toBe('Failed to fetch')
+})
+
+it('maps an abort to code -1', async () => {
+  fetchMock.mockImplementation((_u: string, init: RequestInit) =>
+    init.signal?.aborted ? Promise.reject(new DOMException('aborted', 'AbortError')) : Promise.resolve(json({ code: 200, message: '', data: null })),
+  )
+  const ctrl = new AbortController()
+  ctrl.abort()
+  expect((await get('/x', { signal: ctrl.signal })).code).toBe(-1)
+})
+
+it('sends the raw token as Authorization', async () => {
+  fetchMock.mockImplementation(() => Promise.resolve(json({ code: 200, message: '', data: null })))
+  token = 'abc'
+  await get('/x')
+  expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('abc')
+  token = ''
+  await get('/x')
+  expect(fetchMock.mock.calls[1][1].headers).not.toHaveProperty('Authorization')
+})
+
+it('serializes query and skips undefined', async () => {
+  fetchMock.mockResolvedValue(json({ code: 200, message: '', data: null }))
+  await get('/x', { query: { a: 1, b: undefined, c: true } })
+  expect(fetchMock.mock.calls[0][0]).toBe('http://h/api/x?a=1&c=true')
+})
+
+it('does not JSON-encode FormData, Blob or string bodies', async () => {
+  fetchMock.mockImplementation(() => Promise.resolve(json({ code: 200, message: '', data: null })))
+  const bodies = [new FormData(), new Blob(['x']), 'raw']
+  for (const b of bodies) await request('PUT', '/x', { body: b })
+  bodies.forEach((b, i) => {
+    const init = fetchMock.mock.calls[i][1]
+    expect(init.body).toBe(b)
+    expect(init.headers).not.toHaveProperty('Content-Type')
+  })
+  await post('/x', { a: 1 })
+  const init = fetchMock.mock.calls[3][1]
+  expect(init.body).toBe('{"a":1}')
+  expect(init.headers['Content-Type']).toBe('application/json')
+})
+
+it('dedupes concurrent 401s', async () => {
+  fetchMock.mockImplementation(() => Promise.resolve(json({ code: 401, message: 'expired', data: null }, 401)))
+  await Promise.all([get('/a'), get('/b'), get('/c')])
+  expect(onUnauthorized).toHaveBeenCalledTimes(1)
+})
+
+it('does not fire onUnauthorized when skipAuthRedirect is set', async () => {
+  fetchMock.mockImplementation(() => Promise.resolve(json({ code: 401, message: 'bad', data: null }, 401)))
+  await get('/a', { skipAuthRedirect: true })
+  expect(onUnauthorized).not.toHaveBeenCalled()
+})

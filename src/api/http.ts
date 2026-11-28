@@ -1,0 +1,86 @@
+export interface Resp<T> {
+  code: number
+  message: string
+  data: T
+}
+
+interface HttpOptions {
+  apiBase: string
+  getToken: () => string
+  onUnauthorized: () => void
+}
+
+interface RequestOptions {
+  query?: Record<string, string | number | boolean | undefined>
+  body?: unknown
+  headers?: Record<string, string>
+  signal?: AbortSignal
+  skipAuthRedirect?: boolean
+}
+
+const UNAUTHORIZED_COOLDOWN_MS = 1000
+
+let opts: HttpOptions = { apiBase: '', getToken: () => '', onUnauthorized: () => {} }
+let lastUnauthorized = -Infinity
+
+export function configureHttp(o: HttpOptions): void {
+  opts = o
+  lastUnauthorized = -Infinity
+}
+
+function fail<T>(code: number, message: string): Resp<T> {
+  return { code, message, data: null as T }
+}
+
+function buildUrl(path: string, query: RequestOptions['query']): string {
+  const params = new URLSearchParams()
+  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined) params.set(k, String(v))
+  const qs = params.toString()
+  return `${opts.apiBase}/api${path}${qs ? `?${qs}` : ''}`
+}
+
+function isRawBody(b: unknown): b is BodyInit {
+  return typeof b === 'string' || b instanceof FormData || b instanceof Blob || b instanceof ArrayBuffer || b instanceof URLSearchParams
+}
+
+export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o: RequestOptions = {}): Promise<Resp<T>> {
+  const headers: Record<string, string> = { ...o.headers }
+  const token = opts.getToken()
+  if (token) headers.Authorization = token
+  let body: BodyInit | undefined
+  if (o.body !== undefined) {
+    if (isRawBody(o.body)) body = o.body
+    else {
+      body = JSON.stringify(o.body)
+      headers['Content-Type'] = 'application/json'
+    }
+  }
+
+  let res: Response
+  try {
+    res = await fetch(buildUrl(path, o.query), { method, headers, body, signal: o.signal })
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') return fail(-1, 'aborted')
+    return fail(0, e instanceof Error ? e.message : String(e))
+  }
+
+  let resp: Resp<T>
+  try {
+    const json = await res.json()
+    resp = { code: json.code, message: json.message, data: json.data }
+  } catch {
+    return fail(res.status, res.statusText)
+  }
+
+  if (resp.code === 401 && !o.skipAuthRedirect) {
+    const now = Date.now()
+    if (now - lastUnauthorized >= UNAUTHORIZED_COOLDOWN_MS) {
+      lastUnauthorized = now
+      opts.onUnauthorized()
+    }
+  }
+  return resp
+}
+
+export const get = <T>(path: string, o?: Omit<RequestOptions, 'body'>) => request<T>('GET', path, o)
+export const post = <T>(path: string, body?: unknown, o?: Omit<RequestOptions, 'body'>) => request<T>('POST', path, { ...o, body })
