@@ -1,0 +1,180 @@
+<style>
+.ol{--ink:#000;--hair:#e6e6e6;--hair2:#f1f1f1;--soft:#f7f7f5;--meta:#6f6f6f;--off:#b8b8b8;--sel:#ebe4fb;--lilac:#c5b0f4;--lime:#dceeb1;--cream:#f4ecd6;--pink:#efd4d4;--mint:#c8e6cd;--coral:#f3c9b6;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  background:#fff;color:var(--ink);font-size:13px;line-height:1.35;height:400px;display:flex;flex-direction:column;position:relative;
+  border:1px solid var(--hair);border-radius:12px;overflow:hidden;-webkit-font-smoothing:antialiased;text-align:left;margin-top:12px}
+.ol *{box-sizing:border-box}
+.ol .o-i{width:16px;height:16px;flex-shrink:0;display:block}
+.ol .o-i.s{width:14px;height:14px}
+.ol .o-top{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--hair);flex-shrink:0}
+.ol .o-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;margin-right:4px}
+.ol .o-logo i{width:18px;height:18px;border-radius:50%;background:var(--ink);display:block}
+.ol .o-nav{display:flex;gap:2px}
+.ol .o-nav>span{height:28px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:6px}
+.ol .o-nav>span.on{background:var(--ink);color:#fff}
+.ol .o-sp{flex:1}
+.ol .o-body{flex:1;display:flex;min-height:0}
+.ol .o-side{width:170px;border-right:1px solid var(--hair);padding:8px;flex-shrink:0}
+.ol .o-ti{height:24px;display:flex;align-items:center;gap:6px;padding:0 6px;border-radius:6px;white-space:nowrap;overflow:hidden;font-size:12.5px}
+.ol .o-ti.on{background:var(--sel);font-weight:500}
+.ol .o-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.ol .o-addr{height:40px;display:flex;align-items:center;gap:6px;padding:0 12px;border-bottom:1px solid var(--hair);flex-shrink:0}
+.ol .o-crumb{flex:1;height:28px;border:1px solid var(--hair);border-radius:8px;display:flex;align-items:center;padding:0 10px;gap:6px;white-space:nowrap;overflow:hidden}
+.ol .o-crumb .sep{color:var(--off)}
+.ol .o-crumb b{font-weight:600}
+.ol table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ol th{height:26px;text-align:left;font:400 10.5px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase;border-bottom:1px solid var(--hair);padding:0 10px;white-space:nowrap}
+.ol th.r,.ol td.r{text-align:right}
+.ol td{height:26px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ol td.m{color:var(--meta);font-variant-numeric:tabular-nums}
+.ol tr.sel td{background:var(--sel)}
+.ol .o-nm{display:flex;align-items:center;gap:8px;overflow:hidden}
+.ol .o-nm span{overflow:hidden;text-overflow:ellipsis}
+.ol .o-pill{height:28px;padding:0 12px;border-radius:999px;display:inline-flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.ol .o-pill.pri{background:var(--ink);color:#fff}
+.ol .o-pill.sec{border:1px solid var(--hair)}
+.ol .o-k{font:400 10.5px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase;color:var(--ink);margin-bottom:3px}
+.ol .o-v{color:var(--meta);margin-bottom:10px;word-break:break-all}
+/* fake media */
+.frame{background:linear-gradient(135deg,#2b2346 0%,#5a3f8c 45%,#c5b0f4 100%);position:relative;border-radius:6px;overflow:hidden}
+.frame .ctrl{position:absolute;left:0;right:0;bottom:0;height:34px;background:linear-gradient(transparent,rgba(0,0,0,.65));display:flex;align-items:center;gap:10px;padding:0 12px;color:#fff;font:500 11px/1 var(--mono)}
+.frame .ctrl .bar{flex:1;height:3px;background:rgba(255,255,255,.35);border-radius:2px;position:relative}
+.frame .ctrl .bar i{position:absolute;left:0;top:0;bottom:0;width:25%;background:#fff;border-radius:2px}
+.frame .ctrl .bar i::after{content:"";position:absolute;right:-5px;top:-4px;width:11px;height:11px;border-radius:50%;background:#fff}
+.frame .play{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center}
+.frame .play::after{content:"";border-left:16px solid #000;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px}
+.img-ph{background:linear-gradient(160deg,#c8e6cd 0%,#dceeb1 50%,#f4ecd6 100%);border-radius:6px;position:relative}
+.img-ph::before{content:"";position:absolute;left:18%;bottom:20%;width:64%;height:42%;background:#7fae86;clip-path:polygon(0 100%,35% 20%,55% 60%,70% 35%,100% 100%)}
+.img-ph::after{content:"";position:absolute;right:20%;top:18%;width:16%;aspect-ratio:1;border-radius:50%;background:#f3c9b6}
+/* overlay A */
+.ov{position:absolute;inset:0;background:rgba(0,0,0,.9);display:flex;flex-direction:column;color:#fff}
+.ov .bar{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;flex-shrink:0;background:#000}
+.ov .bar .nm{font-weight:500;font-size:14px}
+.ov .bar .ix{font:400 11px/1 var(--mono);color:rgba(255,255,255,.6);margin-left:6px}
+.ov .btn{height:30px;padding:0 12px;border-radius:999px;background:rgba(255,255,255,.14);display:flex;align-items:center;gap:6px;font-size:12.5px}
+.ov .btn.w{background:#fff;color:#000;font-weight:500}
+.ov .circ{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center}
+.ov .stage{flex:1;display:flex;align-items:center;justify-content:center;gap:18px;padding:0 16px;min-height:0}
+.ov .arrow{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);display:grid;place-items:center;flex-shrink:0}
+.ov .info{height:34px;display:flex;align-items:center;justify-content:center;gap:14px;font-size:12px;color:rgba(255,255,255,.65);flex-shrink:0}
+.ov .info b{color:#fff;font-weight:500}
+.dim{filter:blur(0px);opacity:1}
+.o-tag{display:inline-block;font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:999px;background:#000;color:#fff;margin-left:6px;vertical-align:2px}
+@media (prefers-color-scheme: dark){.o-tag{background:#fff;color:#000}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="o-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="o-back" viewBox="0 0 16 16"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-fwd" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-dl" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-link" viewBox="0 0 16 16"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.6 2.6 0 0 1 3.7 3.7L10.7 8.2M9 11.5l-1.2 1.2a2.6 2.6 0 0 1-3.7-3.7L5.3 7.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+<symbol id="o-more" viewBox="0 0 16 16"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor"/></symbol>
+<symbol id="o-folder" viewBox="0 0 16 16"><path d="M1.75 3.75c0-.55.45-1 1-1h3.4l1.6 1.75h5.5c.55 0 1 .45 1 1v6.75c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+<symbol id="o-file" viewBox="0 0 16 16"><path d="M3.25 2.25c0-.28.22-.5.5-.5h5.6l3.4 3.4v8.6c0 .28-.22.5-.5.5h-8.5a.5.5 0 0 1-.5-.5z" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/><path d="M9.25 1.85v3.4h3.4" fill="none" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+</defs></svg>
+
+<h2>打开文件时怎么显示</h2>
+<div class="subtitle">双击（或回车）一个文件之后发生什么。三种都会把地址栏改成文件路径，复制网址发给别人，对方能直接打开这个文件；都没有缩放、滑入这类动画。点选你倾向的那种。</div>
+
+<div class="options">
+
+<div class="option" data-choice="overlay" onclick="toggleSelect(this)">
+<div class="letter">A</div>
+<div class="content">
+<h3>全屏查看器盖在列表上<span class="o-tag">我推荐</span></h3>
+<p>像群晖和相册那样：深色背景铺满窗口，左右箭头或方向键切换同目录的上一个 / 下一个文件，Esc 关掉就回到原来的列表，滚动位置和选中状态都还在。文本、Markdown、PDF 用白底版本。</p>
+<div class="ol">
+  <div class="o-top"><div class="o-logo"><i></i>OpenList</div><div class="o-nav"><span class="on">文件</span><span>媒体库</span><span>传输</span><span>管理</span></div></div>
+  <div class="o-body">
+    <div class="o-side"><div class="o-ti">本地存储</div><div class="o-ti on">某剧 第一季</div></div>
+    <div class="o-main">
+      <div class="o-addr"><div class="o-crumb">本地存储<span class="sep">/</span>影视<span class="sep">/</span><b>某剧 第一季</b></div></div>
+      <table><colgroup><col><col style="width:130px"><col style="width:80px"></colgroup><tbody>
+        <tr><td>Extras</td><td class="m">2024-11-02</td><td class="m r">—</td></tr>
+        <tr class="sel"><td>Show.S01E01.mkv</td><td class="m">2024-11-02</td><td class="m r">4.21 GB</td></tr>
+        <tr><td>Show.S01E02.mkv</td><td class="m">2024-11-02</td><td class="m r">4.08 GB</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="ov">
+    <div class="bar">
+      <span class="circ"><svg class="o-i"><use href="#o-x"/></svg></span>
+      <span class="nm">Show.S01E01.2160p.WEB-DL.H265.mkv</span><span class="ix">3 / 11</span>
+      <span style="flex:1"></span>
+      <span class="btn"><svg class="o-i s"><use href="#o-link"/></svg>复制链接</span>
+      <span class="btn">用其他播放器打开</span>
+      <span class="btn w"><svg class="o-i s"><use href="#o-dl"/></svg>下载</span>
+      <span class="circ"><svg class="o-i"><use href="#o-more"/></svg></span>
+    </div>
+    <div class="stage">
+      <span class="arrow"><svg class="o-i"><use href="#o-back"/></svg></span>
+      <div class="frame" style="height:100%;max-height:250px;aspect-ratio:16/9"><span class="play"></span><div class="ctrl">▶<span>12:03</span><span class="bar"><i></i></span><span>48:10</span>⛶</div></div>
+      <span class="arrow"><svg class="o-i"><use href="#o-fwd"/></svg></span>
+    </div>
+    <div class="info"><span><b>4.21 GB</b></span><span>MKV 视频</span><span>2024-11-02 20:55</span><span>浏览器放不了时可切换「转码播放」</span></div>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="option" data-choice="page" onclick="toggleSelect(this)">
+<div class="letter">B</div>
+<div class="content">
+<h3>跳到单独的文件页（现在 OpenList 的做法）</h3>
+<p>整页换成文件预览，地址栏面包屑末尾是文件名，下面是文件信息和操作按钮。返回要点浏览器后退或面包屑，列表重新显示。</p>
+<div class="ol">
+  <div class="o-top"><div class="o-logo"><i></i>OpenList</div><div class="o-nav"><span class="on">文件</span><span>媒体库</span><span>传输</span><span>管理</span></div></div>
+  <div class="o-body">
+    <div class="o-side"><div class="o-ti">本地存储</div><div class="o-ti on">某剧 第一季</div></div>
+    <div class="o-main">
+      <div class="o-addr"><div class="o-crumb">本地存储<span class="sep">/</span>影视<span class="sep">/</span>某剧 第一季<span class="sep">/</span><b>Show.S01E01.2160p.WEB-DL.H265.mkv</b></div></div>
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;padding:14px 16px;gap:10px;min-height:0">
+        <div class="frame" style="flex:1;max-height:220px;aspect-ratio:16/9"><span class="play"></span><div class="ctrl">▶<span>12:03</span><span class="bar"><i></i></span><span>48:10</span>⛶</div></div>
+        <div style="display:flex;align-items:center;gap:8px;width:100%;max-width:420px">
+          <span style="color:var(--meta);font-size:12px">4.21 GB · MKV 视频 · 2024-11-02 20:55</span><span style="flex:1"></span>
+          <span class="o-pill sec">复制链接</span><span class="o-pill pri">下载</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<div class="option" data-choice="pane" onclick="toggleSelect(this)">
+<div class="letter">C</div>
+<div class="content">
+<h3>右侧预览窗格（Windows 资源管理器的「预览窗格」）</h3>
+<p>单击选中就在右边显示缩略预览和详细信息，列表不动；双击再打开 A 那样的全屏查看器。表格会窄一些，适合一边浏览一边看图。</p>
+<div class="ol">
+  <div class="o-top"><div class="o-logo"><i></i>OpenList</div><div class="o-nav"><span class="on">文件</span><span>媒体库</span><span>传输</span><span>管理</span></div></div>
+  <div class="o-body">
+    <div class="o-side" style="width:150px"><div class="o-ti">本地存储</div><div class="o-ti on">某剧 第一季</div></div>
+    <div class="o-main">
+      <div class="o-addr"><div class="o-crumb">本地存储<span class="sep">/</span>影视<span class="sep">/</span><b>某剧 第一季</b></div></div>
+      <table><colgroup><col><col style="width:120px"><col style="width:76px"></colgroup>
+        <thead><tr><th>名称</th><th>修改日期</th><th class="r">大小</th></tr></thead><tbody>
+        <tr><td><div class="o-nm"><svg class="o-i" style="fill:var(--cream)"><use href="#o-folder"/></svg><span>Extras</span></div></td><td class="m">2024-11-02 21:14</td><td class="m r">—</td></tr>
+        <tr><td><div class="o-nm"><svg class="o-i" style="fill:var(--lilac)"><use href="#o-file"/></svg><span>Show.S01E01.mkv</span></div></td><td class="m">2024-11-02 20:55</td><td class="m r">4.21 GB</td></tr>
+        <tr><td><div class="o-nm"><svg class="o-i" style="fill:var(--lilac)"><use href="#o-file"/></svg><span>Show.S01E02.mkv</span></div></td><td class="m">2024-11-02 20:58</td><td class="m r">4.08 GB</td></tr>
+        <tr class="sel"><td><div class="o-nm"><svg class="o-i" style="fill:var(--mint)"><use href="#o-file"/></svg><span>poster.jpg</span></div></td><td class="m">2024-11-02 21:16</td><td class="m r">1.2 MB</td></tr>
+        <tr><td><div class="o-nm"><svg class="o-i" style="fill:var(--mint)"><use href="#o-file"/></svg><span>fanart.jpg</span></div></td><td class="m">2024-11-02 21:16</td><td class="m r">2.8 MB</td></tr>
+        <tr><td><div class="o-nm"><svg class="o-i" style="fill:#fff"><use href="#o-file"/></svg><span>tvshow.nfo</span></div></td><td class="m">2024-11-02 21:17</td><td class="m r">4 KB</td></tr>
+      </tbody></table>
+    </div>
+    <div style="width:240px;border-left:1px solid var(--hair);padding:12px;flex-shrink:0;display:flex;flex-direction:column">
+      <div class="img-ph" style="height:130px;margin-bottom:12px"></div>
+      <div style="font-weight:600;margin-bottom:10px">poster.jpg</div>
+      <div class="o-k">大小</div><div class="o-v">1.2 MB · 2000 × 3000</div>
+      <div class="o-k">修改日期</div><div class="o-v">2024-11-02 21:16</div>
+      <div class="o-k">路径</div><div class="o-v">/本地存储/影视/某剧 第一季/poster.jpg</div>
+      <div style="display:flex;gap:6px;margin-top:auto"><span class="o-pill sec">复制链接</span><span class="o-pill pri">下载</span></div>
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+</div>

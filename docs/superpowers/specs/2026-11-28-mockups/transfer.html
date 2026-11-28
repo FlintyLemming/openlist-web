@@ -1,0 +1,194 @@
+<style>
+.ol{--ink:#000;--hair:#e6e6e6;--hair2:#f1f1f1;--soft:#f7f7f5;--meta:#6f6f6f;--off:#b8b8b8;--sel:#ebe4fb;--lilac:#c5b0f4;--lime:#dceeb1;--cream:#f4ecd6;--pink:#efd4d4;--mint:#c8e6cd;--coral:#f3c9b6;--ok:#1ea64a;
+  --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",system-ui,sans-serif;
+  background:#fff;color:var(--ink);font-size:13px;line-height:1.35;display:flex;flex-direction:column;
+  border:1px solid var(--hair);border-radius:12px;overflow:hidden;-webkit-font-smoothing:antialiased;text-align:left;margin:12px 0 28px}
+.ol *{box-sizing:border-box}
+.ol .o-i{width:16px;height:16px;flex-shrink:0;display:block}
+.ol .o-i.s{width:14px;height:14px}
+.ol .o-top{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--hair);flex-shrink:0}
+.ol .o-logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;letter-spacing:-.2px;margin-right:6px}
+.ol .o-logo i{width:20px;height:20px;border-radius:50%;background:var(--ink);display:block}
+.ol .o-search{flex:0 1 300px;height:32px;border-radius:999px;background:var(--soft);display:flex;align-items:center;padding:0 12px;color:var(--meta);gap:8px}
+.ol .o-sp{flex:1}
+.ol .o-ib{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;position:relative;flex-shrink:0}
+.ol .o-ib.plain{background:transparent}
+.ol .o-user{height:32px;border-radius:999px;border:1px solid var(--hair);padding:0 12px 0 4px;display:flex;align-items:center;gap:6px}
+.ol .o-av{width:24px;height:24px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:11px;font-weight:600}
+.ol .o-nav{display:flex;gap:2px}
+.ol .o-nav>span{height:32px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:6px}
+.ol .o-nav>span.on{background:var(--ink);color:#fff}
+.ol .o-cnt{min-width:16px;height:16px;border-radius:8px;background:var(--ink);color:#fff;font:600 10px/16px var(--mono);text-align:center;padding:0 4px}
+.ol .o-nav>span.on .o-cnt{background:#fff;color:#000}
+.ol .o-body{flex:1;display:flex;min-height:0}
+.ol .o-side{width:200px;border-right:1px solid var(--hair);padding:6px 8px;flex-shrink:0;display:flex;flex-direction:column}
+.ol .o-cap{font:400 10.5px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase;padding:12px 8px 6px;display:flex;align-items:center;gap:6px}
+.ol .o-cap em{font-style:normal;text-transform:none;letter-spacing:0;font-family:inherit;color:var(--meta);background:var(--soft);border-radius:999px;padding:2px 6px;font-size:10px}
+.ol .o-ti{height:28px;display:flex;align-items:center;gap:8px;padding:0 8px;border-radius:6px;white-space:nowrap;overflow:hidden}
+.ol .o-ti.on{background:var(--sel);font-weight:500}
+.ol .o-ti .n{margin-left:auto;font:400 11px/1 var(--mono);color:var(--meta)}
+.ol .o-ti.on .n{color:var(--ink)}
+.ol .o-ti .v{margin-left:auto;font:400 11px/1 var(--mono);color:var(--meta)}
+.ol .o-hr{height:1px;background:var(--hair2);margin:8px 6px}
+.ol .o-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block;flex-shrink:0}
+.ol .o-dot.off{background:transparent;border:1.2px solid var(--off)}
+.ol .o-main{flex:1;display:flex;flex-direction:column;min-width:0}
+.ol .o-h{display:flex;align-items:center;gap:8px;padding:0 14px;height:56px;flex-shrink:0;border-bottom:1px solid var(--hair);white-space:nowrap}
+.ol .o-title{font-size:17px;font-weight:600;letter-spacing:-.2px;margin-right:8px}
+.ol .o-filt{display:flex;border:1px solid var(--hair);border-radius:999px;padding:2px}
+.ol .o-filt span{height:26px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:6px}
+.ol .o-filt span.on{background:var(--ink);color:#fff}
+.ol .o-filt .n{font:500 11px/1 var(--mono)}
+.ol .o-pill{height:30px;padding:0 14px;border-radius:999px;display:flex;align-items:center;gap:6px;font-weight:500;white-space:nowrap}
+.ol .o-pill.pri{background:var(--ink);color:#fff}
+.ol .o-pill.sec{border:1px solid var(--hair)}
+.ol table{width:100%;border-collapse:collapse;table-layout:fixed}
+.ol th{height:28px;text-align:left;font:400 10.5px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase;border-bottom:1px solid var(--hair);padding:0 10px;white-space:nowrap}
+.ol th.r,.ol td.r{text-align:right}
+.ol td{height:30px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ol td.m{color:var(--meta);font-variant-numeric:tabular-nums}
+.ol td.mono{font-family:var(--mono);font-size:12px}
+.ol tr.done td{color:var(--meta)}
+.ol tr.hov td{background:var(--soft)}
+.ol .o-nm{display:flex;align-items:center;gap:8px;overflow:hidden}
+.ol .o-nm span.t{overflow:hidden;text-overflow:ellipsis}
+.ol .o-nm .sub{color:var(--meta);flex-shrink:0}
+.ol .o-ck{width:14px;height:14px;border:1px solid #c4c4c4;border-radius:4px;display:block;background:#fff}
+.ol tr:not(.hov) .o-ck{opacity:0}
+.ol .o-chip{display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:500;flex-shrink:0;color:#000}
+.ol .o-chip.dl{background:var(--sel)}
+.ol .o-chip.tr{background:var(--mint)}
+.ol .o-chip.err{background:var(--coral)}
+.ol .o-chip.ok{background:var(--soft);color:var(--meta)}
+.ol .o-chip.wait{background:var(--soft)}
+.ol .o-bar{display:flex;align-items:center;gap:8px}
+.ol .o-bar .t{flex:1;height:4px;background:var(--hair);border-radius:2px;overflow:hidden}
+.ol .o-bar .t i{display:block;height:100%;background:var(--ink)}
+.ol .o-bar .p{font:500 11.5px/1 var(--mono);min-width:38px;text-align:right}
+.ol .o-act{display:flex;gap:4px}
+.ol .o-act span{height:22px;padding:0 9px;border-radius:999px;display:flex;align-items:center;border:1px solid var(--hair);font-size:12px;color:var(--ink)}
+.ol .o-act span.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+.ol .o-sbar{height:28px;border-top:1px solid var(--hair);display:flex;align-items:center;padding:0 12px;gap:16px;font-size:12px;color:var(--meta);flex-shrink:0;margin-top:auto}
+.ol .o-sbar b{color:var(--ink);font-weight:500}
+.ol .o-chev{width:12px;display:grid;place-items:center;color:var(--meta)}
+/* dialog */
+.dlg-wrap{background:#5b5b5b;border-radius:12px;padding:36px 20px;display:flex;justify-content:center;margin:12px 0 28px}
+.dlg{width:600px;background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:20px 22px 18px}
+.dlg .hd{display:flex;align-items:center;margin-bottom:14px}
+.dlg .hd b{font-size:17px;font-weight:600;letter-spacing:-.2px}
+.dlg .fl{font:400 10.5px/1 var(--mono);letter-spacing:.6px;text-transform:uppercase;margin:12px 0 6px}
+.dlg .ta{border:1px solid var(--hair);border-radius:8px;padding:9px 12px;font:12.5px/1.6 var(--mono);height:96px;color:#000;white-space:pre;overflow:hidden;box-shadow:0 0 0 3px rgba(0,0,0,.06);border-color:#000}
+.dlg .hint{display:flex;justify-content:space-between;font-size:12px;color:var(--meta);margin-top:6px}
+.dlg .hint b{color:#000;font-weight:500}
+.dlg .row{display:flex;align-items:center;gap:10px;margin-top:12px}
+.dlg .row .k{width:64px;flex-shrink:0;font-weight:500}
+.dlg .in{flex:1;height:32px;border:1px solid var(--hair);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px}
+.dlg .tools{display:flex;gap:6px;flex-wrap:wrap}
+.dlg .tools>span{height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--hair);display:flex;align-items:center;gap:6px}
+.dlg .tools>span.on{background:#000;color:#fff;border-color:#000}
+.dlg .sel{height:32px;border:1px solid var(--hair);border-radius:8px;display:flex;align-items:center;gap:8px;padding:0 10px;width:220px;justify-content:space-between}
+.dlg .note{font-size:12px;color:var(--meta);margin:6px 0 0 74px}
+.dlg .ft{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.o-tag{display:inline-block;font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:999px;background:#000;color:#fff;margin-left:6px;vertical-align:2px}
+.o-lead{font-size:.95rem;margin:4px 0 2px}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="o-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="o-moon" viewBox="0 0 16 16"><path d="M13.2 9.6A5.6 5.6 0 1 1 6.4 2.8a4.4 4.4 0 0 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+<symbol id="o-down" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-right" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="o-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="o-dl" viewBox="0 0 16 16"><path d="M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-ul" viewBox="0 0 16 16"><path d="M8 11V3M4.5 6.5L8 3l3.5 3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="o-cp" viewBox="0 0 16 16"><path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="o-zip" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9zM8 2.5v2M8 5.5v1M8 7.5v1M7 9.5h2v2H7z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="o-all" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="o-folder" viewBox="0 0 16 16"><path d="M1.75 3.75c0-.55.45-1 1-1h3.4l1.6 1.75h5.5c.55 0 1 .45 1 1v6.75c0 .55-.45 1-1 1H2.75c-.55 0-1-.45-1-1z" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/></symbol>
+<symbol id="o-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4L5 11M11 5l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+</defs></svg>
+
+<h2>传输中心</h2>
+<div class="subtitle">点顶栏「传输」进入。离线下载、上传、复制 / 移动、解压都在这一页；文件页工具栏里的「离线下载」打开的是同一个新建窗口，保存位置默认填当前文件夹。下面两张图看完，最底下有一个问题要你选。</div>
+
+<div class="o-lead"><b>① 传输页</b>　下载和转存合进一张表；速度和剩余时间由前端根据进度变化算出来；失败的任务就地显示原因，可以直接重试。</div>
+<div class="ol" style="height:440px">
+  <div class="o-top">
+    <div class="o-logo"><i></i>OpenList</div>
+    <div class="o-nav"><span>文件</span><span>媒体库</span><span class="on">传输<span class="o-cnt">3</span></span><span>管理</span></div>
+    <div class="o-sp"></div>
+    <div class="o-search"><svg class="o-i s"><use href="#o-search"/></svg>搜索文件</div>
+    <div class="o-ib"><svg class="o-i"><use href="#o-moon"/></svg></div>
+    <div class="o-user"><span class="o-av">A</span>admin<svg class="o-i s"><use href="#o-down"/></svg></div>
+  </div>
+  <div class="o-body">
+    <div class="o-side">
+      <div class="o-cap">任务</div>
+      <div class="o-ti"><svg class="o-i"><use href="#o-all"/></svg>全部<span class="n">4</span></div>
+      <div class="o-ti on"><svg class="o-i"><use href="#o-dl"/></svg>离线下载<span class="n">3</span></div>
+      <div class="o-ti"><svg class="o-i"><use href="#o-ul"/></svg>上传<span class="n">1</span></div>
+      <div class="o-ti"><svg class="o-i"><use href="#o-cp"/></svg>复制 / 移动</div>
+      <div class="o-ti"><svg class="o-i"><use href="#o-zip"/></svg>解压</div>
+      <div class="o-cap" style="margin-top:6px">下载器 <em>仅管理员</em></div>
+      <div class="o-ti"><span class="o-dot"></span>aria2<span class="v">1.37.0</span></div>
+      <div class="o-ti"><span class="o-dot"></span>qBittorrent<span class="v">5.0.2</span></div>
+      <div class="o-ti"><span class="o-dot off"></span>Transmission<span class="v">未配置</span></div>
+      <div class="o-ti"><span class="o-dot off"></span>115 / PikPak / 迅雷…<span class="v">未配置</span></div>
+      <div class="o-ti"><svg class="o-i"><use href="#o-gear"/></svg>下载器设置</div>
+    </div>
+    <div class="o-main">
+      <div class="o-h">
+        <span class="o-title">离线下载</span>
+        <div class="o-filt"><span class="on">全部 <span class="n">5</span></span><span>进行中 <span class="n">3</span></span><span>失败 <span class="n">1</span></span><span>已完成 <span class="n">1</span></span></div>
+        <div class="o-sp"></div>
+        <span class="o-pill sec">重试失败</span>
+        <span class="o-pill sec">清除已完成</span>
+        <span class="o-pill pri"><svg class="o-i s"><use href="#o-plus"/></svg>新建下载</span>
+      </div>
+      <table>
+        <colgroup><col style="width:32px"><col><col style="width:96px"><col style="width:128px"><col style="width:96px"><col style="width:64px"><col style="width:104px"><col style="width:112px"></colgroup>
+        <thead><tr><th></th><th>名称</th><th>工具</th><th>进度</th><th class="r">速度</th><th class="r">剩余</th><th class="r">大小</th><th>保存到</th></tr></thead>
+        <tbody>
+          <tr><td><span class="o-ck"></span></td><td><div class="o-nm"><span class="o-chip dl">下载中</span><span class="t">ubuntu-24.04.1-desktop-amd64.iso</span></div></td><td class="m">aria2</td><td><div class="o-bar"><span class="t"><i style="width:42%"></i></span><span class="p">42%</span></div></td><td class="r mono">11.8 MB/s</td><td class="r m">4 分钟</td><td class="r m">2.4 / 5.7 GB</td><td class="m">本地存储/下载</td></tr>
+          <tr class="hov"><td><span class="o-ck"></span></td><td><div class="o-nm"><span class="o-chev"><svg class="o-i s"><use href="#o-right"/></svg></span><span class="o-chip tr">转存中</span><span class="t">某剧 第一季</span><span class="sub">· 12 个文件</span></div></td><td class="m">→ 115 网盘</td><td><div class="o-bar"><span class="t"><i style="width:42%"></i></span><span class="p">5/12</span></div></td><td class="r mono">8.1 MB/s</td><td class="r m">6 分钟</td><td class="r m">20.3 / 48.6 GB</td><td class="m">115 网盘/剧集</td></tr>
+          <tr><td><span class="o-ck"></span></td><td><div class="o-nm"><span class="o-chip wait">排队中</span><span class="t">Big.Buck.Bunny.2160p（磁力链接）</span></div></td><td class="m">qBittorrent</td><td class="m">等待空闲槽位</td><td class="r m">—</td><td class="r m">—</td><td class="r m">—</td><td class="m">本地存储/下载</td></tr>
+          <tr><td><span class="o-ck"></span></td><td><div class="o-nm"><span class="o-chip err">失败</span><span class="t">https://example.com/files/archive.zip</span></div></td><td class="m">HTTP</td><td class="m" style="color:#000">404 Not Found</td><td colspan="3"><div class="o-act" style="justify-content:flex-end"><span class="pri">重试</span><span>复制链接</span><span>删除</span></div></td><td class="m">本地存储/下载</td></tr>
+          <tr class="done"><td><span class="o-ck"></span></td><td><div class="o-nm"><span class="o-chip ok">已完成</span><span class="t">debian-12.8.0-amd64-netinst.iso</span></div></td><td class="m">aria2</td><td><div class="o-bar"><span class="t"><i style="width:100%;background:#b8b8b8"></i></span><span class="p">100%</span></div></td><td class="r m">—</td><td class="r m">10:42</td><td class="r m">631 MB</td><td class="m" style="text-decoration:underline;text-underline-offset:2px">本地存储/下载</td></tr>
+        </tbody>
+      </table>
+      <div class="o-sbar"><span><b>3</b> 个进行中</span><span>总速度 <b>19.9 MB/s</b></span><span class="o-sp"></span><span>每 2 秒自动刷新</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="o-lead"><b>② 新建下载</b>　传输页和文件页工具栏都能打开；粘贴后立刻识别链接类型；只列出当前已经连上、而且能写进所选位置的下载器。</div>
+<div class="dlg-wrap">
+  <div class="dlg ol" style="border:0;margin:0;display:block;border-radius:16px">
+    <div class="hd"><b>新建离线下载</b><span style="flex:1"></span><span class="o-ib plain"><svg class="o-i"><use href="#o-x"/></svg></span></div>
+    <div class="fl">链接</div>
+    <div class="ta">magnet:?xt=urn:btih:9f3c5d0e…e21a&amp;dn=Big.Buck.Bunny.2160p
+https://releases.ubuntu.com/24.04/ubuntu-24.04.1-desktop-amd64.iso
+</div>
+    <div class="hint"><span>每行一个，也可以把 .torrent 文件拖进来</span><span>识别到 <b>2</b> 个：磁力 1 · HTTP 1</span></div>
+    <div class="row"><span class="k">保存到</span><span class="in"><svg class="o-i" style="fill:var(--cream)"><use href="#o-folder"/></svg>本地存储 / 下载</span><span class="o-pill sec">浏览…</span></div>
+    <div class="row"><span class="k">下载器</span><div class="tools"><span class="on"><span class="o-dot" style="background:#7ee08f"></span>aria2</span><span><span class="o-dot"></span>qBittorrent</span><span><span class="o-dot"></span>HTTP</span></div></div>
+    <div class="row"><span class="k">临时文件</span><span class="sel">转存成功后删除<svg class="o-i s"><use href="#o-down"/></svg></span></div>
+    <div class="note">下载会先存到临时目录，转存到「保存到」之后再按这里的规则清理。</div>
+    <div class="ft"><span class="o-pill sec">取消</span><span class="o-pill pri">开始下载 · 2</span></div>
+  </div>
+</div>
+
+<h3 style="margin-top:6px">问题：下载器的配置（aria2 地址和密钥、qBittorrent 地址、115 / PikPak / 迅雷临时目录…）放在哪？</h3>
+<div class="subtitle" style="margin-bottom:.8rem">现在它们混在「设置 → 其他」里，和重置令牌放在一起。</div>
+<div class="options">
+  <div class="option" data-choice="cfg-transfer" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>放在传输页里<span class="o-tag">我推荐</span></h3><p>如上图左栏「下载器」：管理员能直接看到每个下载器有没有连上，点进去就能改，和任务放在一起。普通用户看不到这一栏。</p></div>
+  </div>
+  <div class="option" data-choice="cfg-manage" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>放在 管理 → 设置 → 离线下载</h3><p>所有配置统一在后台；传输页只管任务。从「设置 → 其他」里拆出来成单独一节。</p></div>
+  </div>
+</div>

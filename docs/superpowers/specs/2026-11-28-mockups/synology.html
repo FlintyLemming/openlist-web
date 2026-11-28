@@ -1,0 +1,403 @@
+<style>
+.dx{--blue:#057feb;--blue-h:#0470d1;--sel:#dcebfc;--hov:#f0f6fd;--t1:#2b3542;--t2:#5e6a78;--t3:#8d98a5;--off:#b6bfc9;--line:#d5dce4;--line2:#e6eaef;--panel:#f5f7fa;--head:#f7f9fb;--danger:#e5484d;--ok:#26a65b;--teal:#0f9f9a;--warn:#f29b16;
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Segoe UI","Microsoft YaHei",Roboto,system-ui,sans-serif;
+  font-size:13px;line-height:1.35;color:var(--t1);background:#fff;text-align:left;-webkit-font-smoothing:antialiased;
+  border:1px solid #cfd6de;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;margin:12px 0 30px;box-shadow:0 2px 10px rgba(30,45,60,.08)}
+.dx *{box-sizing:border-box}
+.dx .i{width:16px;height:16px;flex-shrink:0;display:block}
+.dx .i.s{width:14px;height:14px}
+.dx .i.xs{width:12px;height:12px}
+/* top bar */
+.dx .top{height:46px;display:flex;align-items:center;gap:6px;padding:0 12px 0 14px;flex-shrink:0}
+.dx .top.dark{background:#273240;color:#e8edf2}
+.dx .top.light{background:#fff;border-bottom:1px solid var(--line2)}
+.dx .logo{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px;margin-right:18px;letter-spacing:-.1px}
+.dx .logo b{width:24px;height:24px;border-radius:6px;background:linear-gradient(180deg,#2b95f5,#057feb);display:grid;place-items:center;color:#fff}
+.dx .tab{height:46px;padding:0 14px;display:flex;align-items:center;gap:6px;position:relative;font-size:13.5px}
+.dx .top.dark .tab{color:#b9c4cf}
+.dx .top.dark .tab.on{color:#fff;background:rgba(255,255,255,.09)}
+.dx .top.dark .tab.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:#3a9dfa}
+.dx .top.light .tab{color:var(--t2)}
+.dx .top.light .tab.on{color:var(--blue);font-weight:600}
+.dx .top.light .tab.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;background:var(--blue);border-radius:2px 2px 0 0}
+.dx .badge{min-width:17px;height:17px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;font-weight:600;line-height:17px;text-align:center;padding:0 5px}
+.dx .sp{flex:1}
+.dx .tib{width:32px;height:32px;border-radius:4px;display:grid;place-items:center}
+.dx .top.dark .tib{color:#c9d3dd}
+.dx .top.light .tib{color:var(--t2)}
+.dx .user{display:flex;align-items:center;gap:7px;height:32px;padding:0 8px 0 4px;border-radius:4px;margin-left:2px}
+.dx .top.dark .user{color:#e8edf2}
+.dx .av{width:26px;height:26px;border-radius:50%;background:#5aa9f2;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:600}
+/* body */
+.dx .body{flex:1;display:flex;min-height:0}
+.dx .side{width:214px;background:var(--panel);border-right:1px solid var(--line2);padding:8px 6px;flex-shrink:0;display:flex;flex-direction:column;overflow:hidden}
+.dx .sh{font-size:12px;color:var(--t3);padding:10px 8px 5px;display:flex;align-items:center;gap:6px}
+.dx .sh em{font-style:normal;font-size:11px;color:var(--t3);border:1px solid var(--line);border-radius:3px;padding:0 4px;line-height:16px}
+.dx .ti{height:28px;display:flex;align-items:center;gap:6px;padding:0 8px;border-radius:4px;white-space:nowrap;overflow:hidden;color:var(--t1)}
+.dx .ti.on{background:var(--sel);color:#0b5cad;font-weight:500}
+.dx .ti .ar{width:12px;display:grid;place-items:center;color:var(--t3);flex-shrink:0}
+.dx .ti .n{margin-left:auto;font-size:12px;color:var(--t3);font-variant-numeric:tabular-nums}
+.dx .ti.on .n{color:#0b5cad}
+.dx .ti .v{margin-left:auto;font-size:11.5px;color:var(--t3)}
+.dx .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex-shrink:0;margin:0 2px 0 2px}
+.dx .dot.off{background:#c3cbd4}
+.dx .sfoot{margin-top:auto;display:flex;align-items:center;gap:6px;color:var(--t3);font-size:12px;padding:6px 8px}
+.dx .main{flex:1;display:flex;flex-direction:column;min-width:0;background:#fff}
+.dx .bar1{height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;flex-shrink:0}
+.dx .nb{width:28px;height:28px;border:1px solid var(--line);border-radius:3px;display:grid;place-items:center;color:var(--t2);background:#fff}
+.dx .nb.off{color:var(--off)}
+.dx .path{flex:1;height:28px;border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;gap:5px;padding:0 8px;white-space:nowrap;overflow:hidden;color:var(--t1)}
+.dx .path .c{color:var(--t3)}
+.dx .path .seg{padding:2px 4px;border-radius:3px}
+.dx .path .seg.last{font-weight:600}
+.dx .search{width:220px;height:28px;border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;gap:6px;padding:0 8px;color:var(--t3);background:#fff}
+.dx .bar2{height:42px;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--line2);flex-shrink:0;white-space:nowrap;overflow:hidden}
+.dx .btn{height:28px;padding:0 10px;border:1px solid var(--line);border-radius:3px;background:#fff;display:inline-flex;align-items:center;gap:5px;color:var(--t1);flex-shrink:0}
+.dx .btn .i{color:var(--t2)}
+.dx .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:500}
+.dx .btn.pri .i{color:#fff}
+.dx .btn.off{color:var(--off)}
+.dx .btn.off .i{color:var(--off)}
+.dx .vsep{width:1px;height:18px;background:var(--line2);margin:0 4px;flex-shrink:0}
+.dx .seg2{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;flex-shrink:0}
+.dx .seg2 span{width:30px;height:26px;display:grid;place-items:center;color:var(--t2);background:#fff}
+.dx .seg2 span+span{border-left:1px solid var(--line)}
+.dx .seg2 span.on{background:var(--sel);color:var(--blue)}
+.dx .grid{flex:1;overflow:hidden}
+.dx table{width:100%;border-collapse:collapse;table-layout:fixed}
+.dx th{height:28px;background:var(--head);border-bottom:1px solid var(--line2);font-weight:500;font-size:12px;color:var(--t2);text-align:left;padding:0 10px;white-space:nowrap;position:relative}
+.dx th+th::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:1px;background:var(--line)}
+.dx th .so{color:var(--blue);margin-left:4px;font-size:10px}
+.dx td{height:28px;padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #f1f3f6}
+.dx td.m{color:var(--t2);font-variant-numeric:tabular-nums}
+.dx td.r,.dx th.r{text-align:right}
+.dx tr.hov td{background:var(--hov)}
+.dx tr.sel td{background:var(--sel)}
+.dx .nm{display:flex;align-items:center;gap:8px;overflow:hidden}
+.dx .nm span{overflow:hidden;text-overflow:ellipsis}
+.dx .ck{width:14px;height:14px;border:1px solid #b7c2ce;border-radius:3px;background:#fff;display:block;position:relative}
+.dx tr.sel .ck{background:var(--blue);border-color:var(--blue)}
+.dx tr.sel .ck::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+.dx tr:not(.sel):not(.hov) .ck{visibility:hidden}
+.dx .stat{height:28px;border-top:1px solid var(--line2);background:var(--head);display:flex;align-items:center;gap:14px;padding:0 12px;font-size:12px;color:var(--t2);flex-shrink:0}
+.dx .stat b{font-weight:600;color:var(--t1)}
+.dx .meter{width:96px;height:6px;border-radius:3px;background:#e1e6ec;overflow:hidden}
+.dx .meter i{display:block;height:100%;width:67%;background:var(--blue)}
+/* transfer */
+.dx .fil{display:flex;border:1px solid var(--line);border-radius:3px;overflow:hidden;flex-shrink:0}
+.dx .fil span{height:26px;padding:0 11px;display:flex;align-items:center;gap:5px;background:#fff;color:var(--t1)}
+.dx .fil span+span{border-left:1px solid var(--line)}
+.dx .fil span.on{background:var(--sel);color:#0b5cad;font-weight:500}
+.dx .fil .n{font-size:11.5px;color:var(--t3)}
+.dx .fil span.on .n{color:#0b5cad}
+.dx .st{display:inline-flex;align-items:center;gap:5px;font-weight:500}
+.dx .st.dl{color:var(--blue)} .dx .st.tr{color:var(--teal)} .dx .st.err{color:var(--danger)} .dx .st.ok{color:var(--ok)} .dx .st.wait{color:var(--t3)}
+.dx .pb{display:flex;align-items:center;gap:8px}
+.dx .pb .t{flex:1;height:8px;border-radius:4px;background:#e4e9ef;overflow:hidden}
+.dx .pb .t i{display:block;height:100%;border-radius:4px;background:var(--blue)}
+.dx .pb .t i.tr{background:var(--teal)}
+.dx .pb .t i.ok{background:var(--ok)}
+.dx .pb .p{width:36px;text-align:right;font-size:12px;color:var(--t2);font-variant-numeric:tabular-nums}
+.dx .lk{color:var(--blue)}
+.dx .mini{display:inline-flex;gap:4px}
+.dx .mini span{height:22px;padding:0 8px;border:1px solid var(--line);border-radius:3px;display:inline-flex;align-items:center;font-size:12px;background:#fff}
+.dx .mini span.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+/* dialog */
+.dwrap{background:#8a96a3;border-radius:8px;padding:34px 20px;display:flex;justify-content:center;margin:12px 0 30px}
+.dlg{width:560px;background:#fff;border-radius:6px;box-shadow:0 10px 36px rgba(20,30,45,.32);overflow:hidden;font-size:13px}
+.dlg .hd{height:46px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid var(--line2);font-size:15px;font-weight:600}
+.dlg .bd{padding:14px 18px 6px}
+.dlg .lb{color:var(--t2);font-size:12.5px;margin:10px 0 5px}
+.dlg .ta{height:92px;border:1px solid var(--blue);box-shadow:0 0 0 2px rgba(5,127,235,.15);border-radius:3px;padding:7px 9px;font:12.5px/1.6 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre;overflow:hidden;color:var(--t1)}
+.dlg .hint{display:flex;justify-content:space-between;font-size:12px;color:var(--t3);margin-top:5px}
+.dlg .hint b{color:var(--t1);font-weight:600}
+.dlg .row{display:flex;align-items:center;gap:8px;margin-top:12px}
+.dlg .row .k{width:70px;color:var(--t2);flex-shrink:0}
+.dlg .in{flex:1;height:30px;border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;gap:7px;padding:0 9px}
+.dlg .rad{display:flex;gap:16px}
+.dlg .rad span{display:flex;align-items:center;gap:6px}
+.dlg .rad i{width:14px;height:14px;border-radius:50%;border:1px solid #b7c2ce;display:block;position:relative}
+.dlg .rad i.on{border-color:var(--blue)}
+.dlg .rad i.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--blue)}
+.dlg .sel{width:230px;height:30px;border:1px solid var(--line);border-radius:3px;display:flex;align-items:center;justify-content:space-between;padding:0 9px}
+.dlg .note{font-size:12px;color:var(--t3);margin:6px 0 0 78px}
+.dlg .ft{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line2);background:var(--head);margin-top:16px}
+.dlg .b{height:30px;min-width:76px;padding:0 14px;border:1px solid var(--line);border-radius:3px;background:#fff;display:inline-flex;align-items:center;justify-content:center}
+.dlg .b.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:500}
+.lead{font-size:.95rem;margin:6px 0 0}
+.ytag{display:inline-block;font-size:.7rem;font-weight:600;padding:1px 8px;border-radius:999px;background:#057feb;color:#fff;margin-left:6px;vertical-align:2px}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="g-back" viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-fwd" viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-ref" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="g-dn" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-rt" viewBox="0 0 16 16"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-up" viewBox="0 0 16 16"><path d="M8 11.5V3M4.5 6.5L8 3l3.5 3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="g-down" viewBox="0 0 16 16"><path d="M8 2.5V11M4.5 7.5L8 11l3.5-3.5M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-edit" viewBox="0 0 16 16"><path d="M3 13l.6-2.7 7.3-7.3 2.1 2.1-7.3 7.3zM9.6 4.3l2.1 2.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+<symbol id="g-copy" viewBox="0 0 16 16"><path d="M5.5 5.5h7v7h-7zM3.5 10.5v-7h7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+<symbol id="g-move" viewBox="0 0 16 16"><path d="M2.5 8h9M8.5 4.5L12 8l-3.5 3.5M13.5 3v10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-del" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-share" viewBox="0 0 16 16"><circle cx="4" cy="8" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="4" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="12" r="1.8" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5.6 7.1l4.8-2.3M5.6 8.9l4.8 2.3" stroke="currentColor" stroke-width="1.3"/></symbol>
+<symbol id="g-list" viewBox="0 0 16 16"><path d="M3 4.5h10M3 8h10M3 11.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="g-thumb" viewBox="0 0 16 16"><path d="M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3zM9 9h4v4H9z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="g-moon" viewBox="0 0 16 16"><path d="M13.2 9.6A5.6 5.6 0 1 1 6.4 2.8a4.4 4.4 0 0 0 6.8 6.8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+<symbol id="g-bell" viewBox="0 0 16 16"><path d="M4 11.5h8l-1-1.5V7a3 3 0 0 0-6 0v3zM6.8 13.2a1.3 1.3 0 0 0 2.4 0" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+<symbol id="g-side" viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM6 3.5v9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="g-all" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="g-zip" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9zM8 2.5v2M8 5.5v1M8 7.5v1M7 9.5h2v2H7z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
+<symbol id="g-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1.8v2M8 12.2v2M1.8 8h2M12.2 8h2M3.6 3.6l1.4 1.4M11 11l1.4 1.4M3.6 12.4L5 11M11 5l1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+<symbol id="g-x" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+<symbol id="g-retry" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.46-3.54M3 2.5v3h3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="g-stop" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M6 6h4v4H6z" fill="currentColor"/></symbol>
+<symbol id="g-broom" viewBox="0 0 16 16"><path d="M9.5 2.5l-3 6M4 9.5h6l1 4H3z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+<!-- file-type icons (DSM-like flat colour) -->
+<symbol id="f-folder" viewBox="0 0 16 16"><path d="M1.5 3.6c0-.5.4-.9.9-.9h3.7l1.4 1.5h6.1c.5 0 .9.4.9.9v1.1H1.5z" fill="#e9a823"/><path d="M1.5 5.6h13v6.8c0 .5-.4.9-.9.9H2.4a.9.9 0 0 1-.9-.9z" fill="#ffc64a"/></symbol>
+<symbol id="f-video" viewBox="0 0 16 16"><path d="M3.2 1.5h6.3l3.3 3.3v9c0 .4-.3.7-.7.7H3.2a.7.7 0 0 1-.7-.7V2.2c0-.4.3-.7.7-.7z" fill="#8a63e6"/><path d="M9.5 1.5v3.3h3.3z" fill="#c4b0f5"/><path d="M6.4 7.4v4l3.3-2z" fill="#fff"/></symbol>
+<symbol id="f-image" viewBox="0 0 16 16"><path d="M3.2 1.5h6.3l3.3 3.3v9c0 .4-.3.7-.7.7H3.2a.7.7 0 0 1-.7-.7V2.2c0-.4.3-.7.7-.7z" fill="#27ae6b"/><path d="M9.5 1.5v3.3h3.3z" fill="#9adbb9"/><path d="M4.5 12.2l2.2-3 1.6 1.9 1.1-1.3 2 2.4z" fill="#fff"/><circle cx="6" cy="7.3" r=".9" fill="#fff"/></symbol>
+<symbol id="f-zip" viewBox="0 0 16 16"><path d="M3.2 1.5h6.3l3.3 3.3v9c0 .4-.3.7-.7.7H3.2a.7.7 0 0 1-.7-.7V2.2c0-.4.3-.7.7-.7z" fill="#c98a2e"/><path d="M9.5 1.5v3.3h3.3z" fill="#ecc78f"/><path d="M6.6 3.2h1.2v1H6.6zM7.8 4.2H9v1H7.8zM6.6 5.2h1.2v1H6.6zM7.8 6.2H9v1H7.8zM6.6 8h2.4v2.6H6.6z" fill="#fff"/></symbol>
+<symbol id="f-text" viewBox="0 0 16 16"><path d="M3.2 1.5h6.3l3.3 3.3v9c0 .4-.3.7-.7.7H3.2a.7.7 0 0 1-.7-.7V2.2c0-.4.3-.7.7-.7z" fill="#7d8b99"/><path d="M9.5 1.5v3.3h3.3z" fill="#c5cdd5"/><path d="M4.8 7.5h6.4M4.8 9.5h6.4M4.8 11.5h4" stroke="#fff" stroke-width="1"/></symbol>
+<symbol id="f-doc" viewBox="0 0 16 16"><path d="M3.2 1.5h6.3l3.3 3.3v9c0 .4-.3.7-.7.7H3.2a.7.7 0 0 1-.7-.7V2.2c0-.4.3-.7.7-.7z" fill="#3a86e8"/><path d="M9.5 1.5v3.3h3.3z" fill="#a9cbf6"/><path d="M4.8 7.5h6.4M4.8 9.5h6.4M4.8 11.5h4" stroke="#fff" stroke-width="1"/></symbol>
+<symbol id="f-pdf" viewBox="0 0 16 16"><path d="M3.2 1.5h6.3l3.3 3.3v9c0 .4-.3.7-.7.7H3.2a.7.7 0 0 1-.7-.7V2.2c0-.4.3-.7.7-.7z" fill="#e2453c"/><path d="M9.5 1.5v3.3h3.3z" fill="#f4aaa5"/><path d="M4.6 11.6c1.8-.9 3.6-3.6 3.4-5-.2-1-1.3-.7-1.1.3.3 1.6 2.4 3.9 4.6 4.3" fill="none" stroke="#fff" stroke-width=".9"/></symbol>
+<symbol id="f-nas" viewBox="0 0 16 16"><rect x="2" y="2.5" width="12" height="11" rx="1.6" fill="#55687c"/><rect x="3.6" y="4.3" width="8.8" height="2.2" rx=".6" fill="#8fa3b7"/><rect x="3.6" y="7.4" width="8.8" height="2.2" rx=".6" fill="#8fa3b7"/><circle cx="11.6" cy="11.6" r=".8" fill="#5ee38a"/></symbol>
+<symbol id="f-cloud" viewBox="0 0 16 16"><path d="M4.6 12.6h7a3 3 0 0 0 .5-5.97 4.1 4.1 0 0 0-7.9 1.1A2.45 2.45 0 0 0 4.6 12.6z" fill="#3a9bf0"/></symbol>
+</defs></svg>
+
+<h2>群晖风格重做</h2>
+<div class="subtitle">页面结构不变（顶栏 + 文件夹树 + 表格 + 状态栏；传输中心；全屏查看器），只换视觉：参照 DSM 7 的 File Station 和 Download Station —— 蓝色强调色、浅灰蓝面板、3px 小圆角的描边按钮、彩色扁平文件图标、带分隔线的灰色表头。下面先是文件页的两种顶栏，再是传输页和新建下载窗口。</div>
+
+<div class="lead"><b>A · 深色顶栏</b>　像 DSM 桌面的任务栏，导航区和内容区对比强烈。</div>
+<div class="dx" style="height:560px">
+  <div class="top dark">
+    <div class="logo"><b><svg class="i s"><use href="#g-down"/></svg></b>OpenList</div>
+    <div class="tab on">文件</div>
+    <div class="tab">传输 <span class="badge">3</span></div>
+    <div class="tab">管理</div>
+    <div class="sp"></div>
+    <div class="tib"><svg class="i"><use href="#g-moon"/></svg></div>
+    <div class="user"><span class="av">A</span>admin<svg class="i xs"><use href="#g-dn"/></svg></div>
+  </div>
+  <div class="body">
+    <div class="side">
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-dn"/></svg></span><svg class="i"><use href="#f-nas"/></svg>本地存储</div>
+      <div class="ti" style="padding-left:24px"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-folder"/></svg>下载</div>
+      <div class="ti" style="padding-left:24px"><span class="ar"><svg class="i xs"><use href="#g-dn"/></svg></span><svg class="i"><use href="#f-folder"/></svg>影视</div>
+      <div class="ti" style="padding-left:40px"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-folder"/></svg>电影</div>
+      <div class="ti" style="padding-left:40px"><span class="ar"><svg class="i xs"><use href="#g-dn"/></svg></span><svg class="i"><use href="#f-folder"/></svg>剧集</div>
+      <div class="ti on" style="padding-left:56px"><span class="ar"></span><svg class="i"><use href="#f-folder"/></svg>某剧 第一季</div>
+      <div class="ti" style="padding-left:56px"><span class="ar"></span><svg class="i"><use href="#f-folder"/></svg>另一部剧</div>
+      <div class="ti" style="padding-left:24px"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-folder"/></svg>音乐</div>
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-cloud"/></svg>115 网盘</div>
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-cloud"/></svg>阿里云盘</div>
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-cloud"/></svg>OneDrive</div>
+      <div class="sfoot"><svg class="i s"><use href="#g-side"/></svg>收起</div>
+    </div>
+    <div class="main">
+      <div class="bar1">
+        <span class="nb"><svg class="i s"><use href="#g-back"/></svg></span>
+        <span class="nb off"><svg class="i s"><use href="#g-fwd"/></svg></span>
+        <span class="path"><span class="seg">本地存储</span><span class="c">›</span><span class="seg">影视</span><span class="c">›</span><span class="seg">剧集</span><span class="c">›</span><span class="seg last">某剧 第一季</span></span>
+        <span class="nb"><svg class="i s"><use href="#g-ref"/></svg></span>
+        <span class="search"><svg class="i s"><use href="#g-search"/></svg>搜索当前文件夹</span>
+      </div>
+      <div class="bar2">
+        <span class="btn pri"><svg class="i s"><use href="#g-up"/></svg>上传<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="btn"><svg class="i s"><use href="#g-plus"/></svg>新增<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="vsep"></span>
+        <span class="btn"><svg class="i s"><use href="#g-down"/></svg>下载</span>
+        <span class="btn"><svg class="i s"><use href="#g-edit"/></svg>重命名</span>
+        <span class="btn"><svg class="i s"><use href="#g-copy"/></svg>复制到</span>
+        <span class="btn"><svg class="i s"><use href="#g-move"/></svg>移动到</span>
+        <span class="btn"><svg class="i s"><use href="#g-del"/></svg>删除</span>
+        <span class="btn"><svg class="i s"><use href="#g-share"/></svg>分享</span>
+        <span class="btn">更多<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="sp"></span>
+        <span class="seg2"><span class="on"><svg class="i s"><use href="#g-list"/></svg></span><span><svg class="i s"><use href="#g-thumb"/></svg></span></span>
+      </div>
+      <div class="grid">
+        <table>
+          <colgroup><col style="width:32px"><col><col style="width:92px"><col style="width:124px"><col style="width:148px"></colgroup>
+          <thead><tr><th></th><th>名称<span class="so">▲</span></th><th class="r">大小</th><th>文件类型</th><th>修改日期</th></tr></thead>
+          <tbody>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-folder"/></svg><span>Extras</span></div></td><td class="m r"></td><td class="m">文件夹</td><td class="m">2024-11-02 21:14</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-folder"/></svg><span>字幕</span></div></td><td class="m r"></td><td class="m">文件夹</td><td class="m">2024-11-02 21:10</td></tr>
+            <tr class="sel"><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E01.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">4.21 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 20:55</td></tr>
+            <tr class="sel"><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E02.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">4.08 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 20:58</td></tr>
+            <tr class="hov"><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E03.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">3.97 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 21:01</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E04.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">4.33 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 21:04</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-zip"/></svg><span>Extras.zip</span></div></td><td class="m r">1.62 GB</td><td class="m">ZIP 压缩文件</td><td class="m">2024-11-02 21:15</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-image"/></svg><span>poster.jpg</span></div></td><td class="m r">1.2 MB</td><td class="m">JPG 图片</td><td class="m">2024-11-02 21:16</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-image"/></svg><span>fanart.jpg</span></div></td><td class="m r">2.8 MB</td><td class="m">JPG 图片</td><td class="m">2024-11-02 21:16</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-pdf"/></svg><span>episode-guide.pdf</span></div></td><td class="m r">860 KB</td><td class="m">PDF 文档</td><td class="m">2024-11-01 18:02</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-text"/></svg><span>tvshow.nfo</span></div></td><td class="m r">4 KB</td><td class="m">NFO 文件</td><td class="m">2024-11-02 21:17</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-doc"/></svg><span>README.md</span></div></td><td class="m r">2 KB</td><td class="m">Markdown 文档</td><td class="m">2024-11-01 09:30</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="stat"><span>已选择 <b>2</b> 个项目（8.29 GB）</span><span class="sp"></span><span>本地存储 · 可用 1.21 TB / 3.64 TB</span><span class="meter"><i></i></span><span>共 <b>12</b> 个项目</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="lead"><b>B · 白色顶栏</b><span class="ytag">我推荐</span>　像群晖自己的网页应用（Synology Drive、Photos），更轻，注意力留给文件。</div>
+<div class="dx" style="height:560px">
+  <div class="top light">
+    <div class="logo"><b><svg class="i s"><use href="#g-down"/></svg></b>OpenList</div>
+    <div class="tab on">文件</div>
+    <div class="tab">传输 <span class="badge">3</span></div>
+    <div class="tab">管理</div>
+    <div class="sp"></div>
+    <div class="tib"><svg class="i"><use href="#g-moon"/></svg></div>
+    <div class="user"><span class="av">A</span>admin<svg class="i xs"><use href="#g-dn"/></svg></div>
+  </div>
+  <div class="body">
+    <div class="side">
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-dn"/></svg></span><svg class="i"><use href="#f-nas"/></svg>本地存储</div>
+      <div class="ti" style="padding-left:24px"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-folder"/></svg>下载</div>
+      <div class="ti" style="padding-left:24px"><span class="ar"><svg class="i xs"><use href="#g-dn"/></svg></span><svg class="i"><use href="#f-folder"/></svg>影视</div>
+      <div class="ti" style="padding-left:40px"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-folder"/></svg>电影</div>
+      <div class="ti" style="padding-left:40px"><span class="ar"><svg class="i xs"><use href="#g-dn"/></svg></span><svg class="i"><use href="#f-folder"/></svg>剧集</div>
+      <div class="ti on" style="padding-left:56px"><span class="ar"></span><svg class="i"><use href="#f-folder"/></svg>某剧 第一季</div>
+      <div class="ti" style="padding-left:56px"><span class="ar"></span><svg class="i"><use href="#f-folder"/></svg>另一部剧</div>
+      <div class="ti" style="padding-left:24px"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-folder"/></svg>音乐</div>
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-cloud"/></svg>115 网盘</div>
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-cloud"/></svg>阿里云盘</div>
+      <div class="ti"><span class="ar"><svg class="i xs"><use href="#g-rt"/></svg></span><svg class="i"><use href="#f-cloud"/></svg>OneDrive</div>
+      <div class="sfoot"><svg class="i s"><use href="#g-side"/></svg>收起</div>
+    </div>
+    <div class="main">
+      <div class="bar1">
+        <span class="nb"><svg class="i s"><use href="#g-back"/></svg></span>
+        <span class="nb off"><svg class="i s"><use href="#g-fwd"/></svg></span>
+        <span class="path"><span class="seg">本地存储</span><span class="c">›</span><span class="seg">影视</span><span class="c">›</span><span class="seg">剧集</span><span class="c">›</span><span class="seg last">某剧 第一季</span></span>
+        <span class="nb"><svg class="i s"><use href="#g-ref"/></svg></span>
+        <span class="search"><svg class="i s"><use href="#g-search"/></svg>搜索当前文件夹</span>
+      </div>
+      <div class="bar2">
+        <span class="btn pri"><svg class="i s"><use href="#g-up"/></svg>上传<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="btn"><svg class="i s"><use href="#g-plus"/></svg>新增<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="vsep"></span>
+        <span class="btn"><svg class="i s"><use href="#g-down"/></svg>下载</span>
+        <span class="btn"><svg class="i s"><use href="#g-edit"/></svg>重命名</span>
+        <span class="btn"><svg class="i s"><use href="#g-copy"/></svg>复制到</span>
+        <span class="btn"><svg class="i s"><use href="#g-move"/></svg>移动到</span>
+        <span class="btn"><svg class="i s"><use href="#g-del"/></svg>删除</span>
+        <span class="btn"><svg class="i s"><use href="#g-share"/></svg>分享</span>
+        <span class="btn">更多<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="sp"></span>
+        <span class="seg2"><span class="on"><svg class="i s"><use href="#g-list"/></svg></span><span><svg class="i s"><use href="#g-thumb"/></svg></span></span>
+      </div>
+      <div class="grid">
+        <table>
+          <colgroup><col style="width:32px"><col><col style="width:92px"><col style="width:124px"><col style="width:148px"></colgroup>
+          <thead><tr><th></th><th>名称<span class="so">▲</span></th><th class="r">大小</th><th>文件类型</th><th>修改日期</th></tr></thead>
+          <tbody>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-folder"/></svg><span>Extras</span></div></td><td class="m r"></td><td class="m">文件夹</td><td class="m">2024-11-02 21:14</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-folder"/></svg><span>字幕</span></div></td><td class="m r"></td><td class="m">文件夹</td><td class="m">2024-11-02 21:10</td></tr>
+            <tr class="sel"><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E01.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">4.21 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 20:55</td></tr>
+            <tr class="sel"><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E02.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">4.08 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 20:58</td></tr>
+            <tr class="hov"><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E03.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">3.97 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 21:01</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Show.S01E04.2160p.WEB-DL.H265.mkv</span></div></td><td class="m r">4.33 GB</td><td class="m">MKV 视频</td><td class="m">2024-11-02 21:04</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-zip"/></svg><span>Extras.zip</span></div></td><td class="m r">1.62 GB</td><td class="m">ZIP 压缩文件</td><td class="m">2024-11-02 21:15</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-image"/></svg><span>poster.jpg</span></div></td><td class="m r">1.2 MB</td><td class="m">JPG 图片</td><td class="m">2024-11-02 21:16</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-image"/></svg><span>fanart.jpg</span></div></td><td class="m r">2.8 MB</td><td class="m">JPG 图片</td><td class="m">2024-11-02 21:16</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-pdf"/></svg><span>episode-guide.pdf</span></div></td><td class="m r">860 KB</td><td class="m">PDF 文档</td><td class="m">2024-11-01 18:02</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-text"/></svg><span>tvshow.nfo</span></div></td><td class="m r">4 KB</td><td class="m">NFO 文件</td><td class="m">2024-11-02 21:17</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-doc"/></svg><span>README.md</span></div></td><td class="m r">2 KB</td><td class="m">Markdown 文档</td><td class="m">2024-11-01 09:30</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="stat"><span>已选择 <b>2</b> 个项目（8.29 GB）</span><span class="sp"></span><span>本地存储 · 可用 1.21 TB / 3.64 TB</span><span class="meter"><i></i></span><span>共 <b>12</b> 个项目</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="lead"><b>传输页</b>　按 Download Station 的样子：左栏分类，蓝色进度条，状态用彩色文字，失败的行直接给「重试」。</div>
+<div class="dx" style="height:430px">
+  <div class="top light">
+    <div class="logo"><b><svg class="i s"><use href="#g-down"/></svg></b>OpenList</div>
+    <div class="tab">文件</div>
+    <div class="tab on">传输 <span class="badge">3</span></div>
+    <div class="tab">管理</div>
+    <div class="sp"></div>
+    <div class="tib"><svg class="i"><use href="#g-moon"/></svg></div>
+    <div class="user"><span class="av">A</span>admin<svg class="i xs"><use href="#g-dn"/></svg></div>
+  </div>
+  <div class="body">
+    <div class="side" style="width:200px">
+      <div class="sh">任务</div>
+      <div class="ti"><svg class="i s" style="color:#5e6a78"><use href="#g-all"/></svg>全部<span class="n">4</span></div>
+      <div class="ti on"><svg class="i s"><use href="#g-down"/></svg>离线下载<span class="n">3</span></div>
+      <div class="ti"><svg class="i s" style="color:#5e6a78"><use href="#g-up"/></svg>上传<span class="n">1</span></div>
+      <div class="ti"><svg class="i s" style="color:#5e6a78"><use href="#g-copy"/></svg>复制 / 移动</div>
+      <div class="ti"><svg class="i s" style="color:#5e6a78"><use href="#g-zip"/></svg>解压</div>
+      <div class="sh" style="margin-top:6px">下载器 <em>管理员</em></div>
+      <div class="ti"><span class="dot"></span>aria2<span class="v">1.37.0</span></div>
+      <div class="ti"><span class="dot"></span>qBittorrent<span class="v">5.0.2</span></div>
+      <div class="ti"><span class="dot off"></span>Transmission<span class="v">未配置</span></div>
+      <div class="ti"><span class="dot off"></span>115 / PikPak / 迅雷…<span class="v">未配置</span></div>
+      <div class="ti"><svg class="i s" style="color:#5e6a78"><use href="#g-gear"/></svg>下载器设置</div>
+    </div>
+    <div class="main">
+      <div class="bar2" style="height:46px">
+        <span class="btn pri"><svg class="i s"><use href="#g-plus"/></svg>新增下载</span>
+        <span class="vsep"></span>
+        <span class="btn off"><svg class="i s"><use href="#g-retry"/></svg>重试</span>
+        <span class="btn off"><svg class="i s"><use href="#g-stop"/></svg>取消</span>
+        <span class="btn off"><svg class="i s"><use href="#g-del"/></svg>删除</span>
+        <span class="btn"><svg class="i s"><use href="#g-broom"/></svg>清除已完成<svg class="i xs"><use href="#g-dn"/></svg></span>
+        <span class="sp"></span>
+        <span class="fil"><span class="on">全部 <span class="n">5</span></span><span>进行中 <span class="n">3</span></span><span>失败 <span class="n">1</span></span><span>已完成 <span class="n">1</span></span></span>
+      </div>
+      <div class="grid">
+        <table>
+          <colgroup><col style="width:32px"><col><col style="width:92px"><col style="width:150px"><col style="width:92px"><col style="width:72px"><col style="width:110px"><col style="width:118px"></colgroup>
+          <thead><tr><th></th><th>名称</th><th>状态</th><th>进度</th><th class="r">速度</th><th class="r">剩余时间</th><th class="r">大小</th><th>保存到</th></tr></thead>
+          <tbody>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-zip"/></svg><span>ubuntu-24.04.1-desktop-amd64.iso</span></div></td><td><span class="st dl"><svg class="i xs"><use href="#g-down"/></svg>下载中</span></td><td><div class="pb"><span class="t"><i style="width:42%"></i></span><span class="p">42%</span></div></td><td class="m r">11.8 MB/s</td><td class="m r">4 分钟</td><td class="m r">2.4 / 5.7 GB</td><td class="m">本地存储/下载</td></tr>
+            <tr class="hov"><td><span class="ck"></span></td><td><div class="nm"><svg class="i xs" style="color:#8d98a5"><use href="#g-rt"/></svg><svg class="i"><use href="#f-folder"/></svg><span>某剧 第一季</span><span style="color:#8d98a5;flex-shrink:0">· 12 个文件</span></div></td><td><span class="st tr"><svg class="i xs"><use href="#g-up"/></svg>转存中</span></td><td><div class="pb"><span class="t"><i class="tr" style="width:42%"></i></span><span class="p">5/12</span></div></td><td class="m r">8.1 MB/s</td><td class="m r">6 分钟</td><td class="m r">20.3 / 48.6 GB</td><td class="m">115 网盘/剧集</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-video"/></svg><span>Big.Buck.Bunny.2160p（磁力链接）</span></div></td><td><span class="st wait">等待中</span></td><td class="m">—</td><td class="m r">—</td><td class="m r">—</td><td class="m r">—</td><td class="m">本地存储/下载</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-zip"/></svg><span>https://example.com/files/archive.zip</span></div></td><td><span class="st err">失败</span></td><td style="color:#e5484d">404 Not Found</td><td colspan="3" class="r"><span class="mini"><span class="pri">重试</span><span>复制链接</span><span>删除</span></span></td><td class="m">本地存储/下载</td></tr>
+            <tr><td><span class="ck"></span></td><td><div class="nm"><svg class="i"><use href="#f-zip"/></svg><span>debian-12.8.0-amd64-netinst.iso</span></div></td><td><span class="st ok">已完成</span></td><td><div class="pb"><span class="t"><i class="ok" style="width:100%"></i></span><span class="p">100%</span></div></td><td class="m r">—</td><td class="m r">10:42</td><td class="m r">631 MB</td><td><span class="lk">本地存储/下载</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="stat"><span><b>3</b> 个进行中</span><span>总速度 <b>19.9 MB/s</b></span><span class="sp"></span><span>每 2 秒自动刷新</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="lead"><b>新增下载窗口</b>　群晖对话框的样子：标题栏、灰底按钮区、蓝色「确定」在右下角。</div>
+<div class="dwrap">
+  <div class="dlg dx" style="border:0;margin:0;display:block;box-shadow:0 10px 36px rgba(20,30,45,.32)">
+    <div class="hd">新增下载任务<span class="sp"></span><svg class="i" style="color:#8d98a5"><use href="#g-x"/></svg></div>
+    <div class="bd">
+      <div class="lb">链接（每行一个，也可以把 .torrent 文件拖进来）</div>
+      <div class="ta">magnet:?xt=urn:btih:9f3c5d0e…e21a&amp;dn=Big.Buck.Bunny.2160p
+https://releases.ubuntu.com/24.04/ubuntu-24.04.1-desktop-amd64.iso</div>
+      <div class="hint"><span></span><span>识别到 <b>2</b> 个：磁力 1 · HTTP 1</span></div>
+      <div class="row"><span class="k">保存到</span><span class="in"><svg class="i"><use href="#f-folder"/></svg>本地存储 / 下载</span><span class="b" style="min-width:0">浏览…</span></div>
+      <div class="row"><span class="k">下载器</span><span class="rad"><span><i class="on"></i>aria2</span><span><i></i>qBittorrent</span><span><i></i>HTTP</span></span></div>
+      <div class="row"><span class="k">临时文件</span><span class="sel">转存成功后删除<svg class="i xs" style="color:#8d98a5"><use href="#g-dn"/></svg></span></div>
+      <div class="note">下载会先存到临时目录，转存到「保存到」之后再按这里的规则清理。</div>
+    </div>
+    <div class="ft"><span class="b">取消</span><span class="b pri">确定</span></div>
+  </div>
+</div>
+
+<h3>问题：顶栏用哪种？</h3>
+<div class="subtitle" style="margin-bottom:.8rem">其他部分两版完全一样。点选后，对整体风格（颜色、图标、按钮、密度）的意见直接在对话里说。</div>
+<div class="options">
+  <div class="option" data-choice="dark-top" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content"><h3>深色顶栏（DSM 任务栏风格）</h3><p>导航和内容对比强，像在用 DSM 本身。</p></div>
+  </div>
+  <div class="option" data-choice="light-top" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content"><h3>白色顶栏（Synology Drive 风格）<span class="ytag">我推荐</span></h3><p>整页更轻更干净，蓝色只出现在选中项和主按钮上。</p></div>
+  </div>
+</div>
