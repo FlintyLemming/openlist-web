@@ -1,15 +1,15 @@
-export function readJSON<T>(key: string, fallback: T, store: Storage = localStorage): T {
+export function readJSON<T>(key: string, fallback: T, store?: Storage): T {
   try {
-    const raw = store.getItem(key)
+    const raw = (store ?? localStorage).getItem(key)
     return raw === null ? fallback : (JSON.parse(raw) as T)
   } catch {
     return fallback
   }
 }
 
-export function writeJSON(key: string, value: unknown, store: Storage = localStorage): void {
+export function writeJSON(key: string, value: unknown, store?: Storage): void {
   try {
-    store.setItem(key, JSON.stringify(value))
+    ;(store ?? localStorage).setItem(key, JSON.stringify(value))
   } catch {
     // quota exceeded or storage unavailable: ignore
   }
