@@ -15,7 +15,7 @@ export interface User {
   id: number
   username: string
   base_path: string
-  role: number[]
+  role: number
   permission: number
   disabled: boolean
   otp?: boolean
