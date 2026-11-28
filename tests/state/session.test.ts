@@ -33,6 +33,7 @@ describe('boot', () => {
     })
     const r = await boot()
     expect(r).toEqual({ initialized: false, meStatus: 'unauthorized' })
+    expect(setting('site_title')).toBe('')
   })
   it('loads guest user and settings', async () => {
     mockFetch({
@@ -48,6 +49,31 @@ describe('boot', () => {
     expect(settingNum('n', 1)).toBe(5)
     expect(settingNum('missing', 9)).toBe(9)
     expect(settingBool('flag')).toBe(true)
+  })
+  const meGuest = ok({ id: 2, username: 'guest', base_path: '/', role: 1, permission: 0, disabled: false })
+  it('reports a 500 settings response as an error', async () => {
+    mockFetch({
+      '/public/settings': { code: 500, message: 'db down', data: null },
+      '/public/init_status': ok({ initialized: true }),
+      '/me': meGuest,
+    })
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'error', error: 'db down' })
+  })
+  it('reports a settings network failure as an error', async () => {
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('/public/settings')) throw new Error('offline')
+      const path = new URL(url).pathname.replace(/^.*\/api/, '')
+      return new Response(JSON.stringify(path === '/me' ? meGuest : ok({ initialized: true })))
+    })
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'error', error: 'offline' })
+  })
+  it('treats 503 settings as no error and leaves settings empty', async () => {
+    mockFetch({
+      '/public/settings': { code: 503, message: 'loading', data: null },
+      '/public/init_status': ok({ initialized: true }),
+      '/me': meGuest,
+    })
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'ok' })
   })
   it('reports other /me failures as error', async () => {
     mockFetch({

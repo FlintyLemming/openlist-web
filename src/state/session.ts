@@ -93,17 +93,21 @@ configureHttp({ apiBase: appConfig.apiBase, getToken: token, onUnauthorized })
 
 export async function boot(): Promise<{ initialized: boolean; meStatus: 'ok' | 'unauthorized' | 'error'; error?: string }> {
   const [s, init, m] = await Promise.all([fetchPublicSettings(), fetchInitStatus(), fetchMe()])
+  let error: string | undefined
   if (s.code === 200 && s.data) setSettings(s.data)
+  // 503 means storages are still loading (spec 7.3): proceed with empty settings, not an error.
+  else if (s.code !== 503) error = s.message || 'failed to load settings'
+  // Deliberate: a failed init_status falls back to "initialized" so users are not trapped on the init page.
   const initialized = init.code === 200 ? init.data.initialized !== false : true
   let meStatus: 'ok' | 'unauthorized' | 'error' = 'error'
-  let error: string | undefined
   if (m.code === 200 && m.data) {
     setMe(m.data)
     meStatus = 'ok'
   } else if (m.code === 401) {
     setMe(null)
     meStatus = 'unauthorized'
-  } else error = m.message
+  } else error ??= m.message
+  if (s.code !== 200 && s.code !== 503) meStatus = 'error'
   return error === undefined ? { initialized, meStatus } : { initialized, meStatus, error }
 }
 
