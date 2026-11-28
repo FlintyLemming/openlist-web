@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { formatClock, formatDate, formatSize } from '~/lib/format'
+
+describe('format', () => {
+  it('formatSize', () => {
+    expect(formatSize(0)).toBe('0 B')
+    expect(formatSize(1023)).toBe('1023 B')
+    expect(formatSize(1536)).toBe('1.5 KB')
+    expect(formatSize(880640)).toBe('860 KB')
+    expect(formatSize(1258291)).toBe('1.2 MB')
+    expect(formatSize(4520452079)).toBe('4.21 GB')
+    expect(formatSize(4002266349568)).toBe('3.64 TB')
+  })
+  it('formatDate', () => {
+    expect(formatDate('2024-11-02T20:55:00+08:00')).toBe('2024-11-02 12:55')
+    expect(formatDate('0001-01-01T00:00:00Z')).toBe('')
+    expect(formatDate('garbage')).toBe('')
+  })
+  it('formatClock', () => {
+    expect(formatClock(723)).toBe('12:03')
+    expect(formatClock(3723)).toBe('1:02:03')
+    expect(formatClock(5)).toBe('0:05')
+  })
+})
