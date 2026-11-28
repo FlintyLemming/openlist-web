@@ -4,6 +4,8 @@ import type { Obj } from '~/api/types'
 import { isHidden, parseHideRules } from '~/lib/hide'
 import { joinPath, normalizePath } from '~/lib/path'
 import { readJSON, writeJSON } from '~/lib/storage'
+import { t } from '~/i18n'
+import { toast } from '~/ui/Toast'
 import { setting, settingNum } from './session'
 
 export type DirState =
@@ -31,6 +33,10 @@ export interface DirData {
 const PWD_KEY = 'olw.pwd'
 const CACHE_SIZE = 20
 
+const [pwdVersion, setPwdVersion] = createSignal(0)
+/** Bumps whenever the password table changes, so views that failed can retry. */
+export { pwdVersion }
+
 const readPwds = (): Record<string, string> => readJSON<Record<string, string>>(PWD_KEY, {}, sessionStorage)
 
 export function setStoredPassword(path: string, pwd: string): void {
@@ -39,6 +45,7 @@ export function setStoredPassword(path: string, pwd: string): void {
   if (pwd) m[p] = pwd
   else delete m[p]
   writeJSON(PWD_KEY, m, sessionStorage)
+  setPwdVersion((v) => v + 1)
 }
 
 /** Password of the nearest ancestor-or-self that has one, or ''. */
@@ -114,7 +121,7 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
       if (pwd) setStoredPassword(path, '')
       setData(null)
       setState({ kind: 'need-password' })
-    } else if (isNoStorage(resp.message)) {
+    } else if (path === '/' && isNoStorage(resp.message)) {
       setData(null)
       setState({ kind: 'no-storage' })
     } else {
@@ -149,7 +156,10 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
     const resp = await deps.list({ path: d.path, password: passwordFor(d.path, readPwds()), page: next, perPage: deps.pageSize() })
     if (id !== seq || cur.path !== d.path) return
     loadingMore = false
-    if (resp.code !== 200) return
+    if (resp.code !== 200) {
+      if (resp.code !== -1) toast.error(`${t('files.load_failed')}: ${resp.message}`, { label: t('common.retry'), onClick: () => void loadMore() })
+      return
+    }
     const all = [...d.allObjs, ...(resp.data.content ?? [])]
     const nd = build(d.path, next, all, resp.data)
     cacheSet(keyOf(d.path, 1), nd)

@@ -1,9 +1,9 @@
-import { createEffect, For, on, Show } from 'solid-js'
+import { createEffect, For, on, Show, untrack } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { fsDirs } from '~/api/fs'
 import { t } from '~/i18n'
 import { joinPath } from '~/lib/path'
-import { storedPasswordFor } from '~/state/files'
+import { pwdVersion, storedPasswordFor } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
 import { FileIcon } from './FileIcon'
 import { Icon } from './Icon'
@@ -12,7 +12,7 @@ type Node = { names: string[]; status: 'loading' | 'ready' | 'failed' }
 const [nodes, setNodes] = createStore<Record<string, Node>>({})
 
 async function loadChildren(path: string): Promise<void> {
-  if (nodes[path]) return
+  if (nodes[path] && nodes[path]!.status !== 'failed') return
   setNodes(path, { names: [], status: 'loading' })
   const r = await fsDirs(path, storedPasswordFor(path))
   if (r.code === 200) setNodes(path, { names: (r.data ?? []).map((d) => d.name), status: 'ready' })
@@ -30,7 +30,8 @@ function TreeNode(props: Props & { path: string; name: string; depth: number; ic
   const open = () => prefs.expanded.includes(props.path)
   const node = () => nodes[props.path]
   createEffect(() => {
-    if (open()) void loadChildren(props.path)
+    pwdVersion() // a newly stored password retries a failed node
+    if (open()) untrack(() => void loadChildren(props.path))
   })
   const toggle = (e: Event) => {
     e.stopPropagation()
@@ -78,7 +79,10 @@ export function FolderTree(props: Props) {
       },
     ),
   )
-  void loadChildren('/')
+  createEffect(() => {
+    pwdVersion()
+    untrack(() => void loadChildren('/'))
+  })
   return (
     <div class="tree" role="tree" aria-label={t('files.tree')}>
       <div class="ti" classList={{ on: props.current === '/' }} role="treeitem" aria-selected={props.current === '/'} onClick={() => props.onSelect('/')}>
@@ -86,6 +90,12 @@ export function FolderTree(props: Props) {
         <FileIcon kind="folder" />
         <span class="tn">{t('files.root')}</span>
       </div>
+      <Show when={nodes['/']?.status === 'failed'}>
+        <div class="ti tree-fail">
+          <span class="tn">{t('files.load_failed')}</span>
+          <button type="button" class="seg" onClick={() => void loadChildren('/')}>{t('common.retry')}</button>
+        </div>
+      </Show>
       <Show when={nodes['/']}>
         <For each={nodes['/']!.names}>
           {(n) => <TreeNode {...props} path={'/' + n} name={n} depth={1} icon={props.rootIconFor?.(n) ?? 'nas'} />}

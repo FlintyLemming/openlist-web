@@ -430,3 +430,18 @@
   font-size: 12px;
   color: var(--t3);
 }
+.tree-fail {
+  color: var(--t3);
+  cursor: default;
+}
+.tree-fail:hover {
+  background: transparent;
+}
+.tree-fail .seg {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}

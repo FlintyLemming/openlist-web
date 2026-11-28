@@ -94,6 +94,31 @@ describe('dir store', () => {
     }
   })
 
+  it('storage-not-found below the root is a plain error', async () => {
+    const s = createDirStore(deps(async () => ({ code: 500, message: 'storage not found', data: null })))
+    await s.open('/xyz')
+    expect(s.state()).toEqual({ kind: 'error', message: 'storage not found', code: 500 })
+  })
+
+  it('loadMore failure surfaces as an error toast with retry', async () => {
+    const { toast } = await import('~/ui/Toast')
+    const spy = vi.spyOn(toast, 'error').mockImplementation(() => {})
+    let fail = false
+    const list = vi.fn(async (a: Args) =>
+      fail && (a.page ?? 1) > 1 ? { code: 500, message: 'boom', data: null } : ok(['1', '2'], { total: 5 }))
+    const s = createDirStore(deps(list, { pageSize: () => 2 }))
+    await s.open('/a')
+    fail = true
+    await s.loadMore()
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(spy.mock.calls[0]![0]).toContain('boom')
+    expect(s.data()!.objs).toHaveLength(2)
+    fail = false
+    spy.mock.calls[0]![1]!.onClick()
+    await flush()
+    expect(s.data()!.objs).toHaveLength(4)
+  })
+
   it('maps network error to error state; retry reloads', async () => {
     let fail = true
     const list = vi.fn(async () => (fail ? { code: 0, message: 'Failed to fetch', data: null } : ok(['a'])))
