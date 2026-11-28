@@ -31,7 +31,7 @@ export default defineConfig({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: { alias: { '~': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
-    proxy: Object.fromEntries(proxied.map((p) => [p, { target: backend, changeOrigin: true }])),
+    proxy: Object.fromEntries(proxied.map((p) => [`^${p}(/|$)`, { target: backend, changeOrigin: true }])),
   },
   test: { environment: 'jsdom' },
 })

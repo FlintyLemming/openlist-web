@@ -24,6 +24,10 @@ for (const p of placeholders) {
   if (n !== 1) fail(`dist/index.html must contain ${JSON.stringify(p)} exactly once, found ${n}`)
 }
 
+if (/(src|href)="\.\/assets\//.test(html)) fail('dist/index.html still has static ./assets/ tags')
+if (!html.includes('OPENLIST_CONFIG.cdn')) fail('dist/index.html is missing the asset loader')
+console.log('check-dist: placeholders ok, loader injected, no static asset tags')
+
 for (const d of ['assets', 'images', 'static', 'streamer']) {
   if (!existsSync(new URL(`${d}/`, dist))) fail(`dist/${d}/ is missing`)
 }
