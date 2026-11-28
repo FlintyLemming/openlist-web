@@ -1,0 +1,81 @@
+import { Show } from 'solid-js'
+import { locale, setLocale, t, type Locale } from '~/i18n'
+import { loc, navigate } from '~/state/router'
+import { isGuest, logout, me } from '~/state/session'
+import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
+import { Button, IconButton } from '~/ui/Button'
+import { Icon } from '~/ui/Icon'
+import { openMenu, type MenuItem } from '~/ui/Menu'
+
+const LOCALES: { id: Locale; label: string }[] = [
+  { id: 'zh-CN', label: '中文' },
+  { id: 'en', label: 'English' },
+]
+const THEMES: { id: ThemeMode; key: 'theme.system' | 'theme.light' | 'theme.dark' }[] = [
+  { id: 'system', key: 'theme.system' },
+  { id: 'light', key: 'theme.light' },
+  { id: 'dark', key: 'theme.dark' },
+]
+
+function buildItems(): MenuItem[] {
+  return [
+    ...LOCALES.map<MenuItem>((l) => ({
+      id: 'lang-' + l.id,
+      label: `${t('user.language')} · ${l.label}`,
+      icon: locale() === l.id ? 'check' : undefined,
+      onSelect: () => void setLocale(l.id),
+    })),
+    { separator: true },
+    ...THEMES.map<MenuItem>((m) => ({
+      id: 'theme-' + m.id,
+      label: `${t('user.theme')} · ${t(m.key)}`,
+      icon: themeMode() === m.id ? 'check' : undefined,
+      onSelect: () => setThemeMode(m.id),
+    })),
+    { separator: true },
+    {
+      id: 'logout',
+      label: t('user.logout'),
+      icon: 'logout',
+      onSelect: () => {
+        void logout().then(() => navigate('/@login'))
+      },
+    },
+  ]
+}
+
+// Reads the resolved theme off <html> so 'system' mode flips to the opposite of what is shown.
+const isDark = (): boolean => themeMode() !== 'light' && (themeMode() === 'dark' || document.documentElement.dataset.theme === 'dark')
+const toggleTheme = (): void => setThemeMode(isDark() ? 'light' : 'dark')
+
+export function UserMenu() {
+  const openUser = (e: MouseEvent) => {
+    openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), buildItems())
+  }
+  return (
+    <>
+      <IconButton variant="ghost" icon={isDark() ? 'sun' : 'moon'} label={t('theme.toggle')} onClick={toggleTheme} />
+      <Show
+        when={!isGuest() && me()}
+        fallback={
+          <Button
+            variant="primary"
+            onClick={() => navigate('/@login', { query: { redirect: loc().path } })}
+          >
+            {t('user.login')}
+          </Button>
+        }
+      >
+        {(u) => (
+          <button type="button" class="topbar-user" aria-label={t('user.menu')} aria-haspopup="menu" onClick={openUser}>
+            <span class="topbar-avatar" aria-hidden="true">
+              {u().username.slice(0, 1).toUpperCase()}
+            </span>
+            <span>{u().username}</span>
+            <Icon name="chevron-down" size={12} />
+          </button>
+        )}
+      </Show>
+    </>
+  )
+}

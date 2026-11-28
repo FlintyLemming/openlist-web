@@ -1,0 +1,178 @@
+import { createSignal, onCleanup, onMount, Show } from 'solid-js'
+import { loginHash, loginLdap } from '~/api/auth'
+import { appConfig } from '~/config'
+import { t } from '~/i18n'
+import { readJSON, writeJSON } from '~/lib/storage'
+import { reboot } from '~/shell/bootstate'
+import { loc } from '~/state/router'
+import { isGuest, me, setToken, setting, settingBool } from '~/state/session'
+import { Button } from '~/ui/Button'
+import { Checkbox, Switch, TextInput } from '~/ui/Field'
+import { InfoBar } from '~/ui/Feedback'
+import { AuthCard } from './AuthCard'
+import { acceptSsoMessage, goRedirect, hashPassword, interpretLogin } from './flow'
+import { conditionalAvailable, passkeyLogin, passkeySupported } from './passkey'
+
+const USERNAME_KEY = 'olw.username'
+const apiOrigin = () => new URL(appConfig.apiBase, location.origin).origin
+
+export function LoginPage() {
+  const saved = readJSON<string>(USERNAME_KEY, '')
+  const [username, setUsername] = createSignal(saved)
+  const [password, setPassword] = createSignal('')
+  const [otp, setOtp] = createSignal('')
+  const [needOtp, setNeedOtp] = createSignal(false)
+  const [remember, setRemember] = createSignal(saved !== '')
+  const [ldap, setLdap] = createSignal(false)
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal('')
+  let otpEl: HTMLInputElement | undefined
+  let passkeyAbort: AbortController | null = null
+
+  const finish = async (token: string) => {
+    setToken(token)
+    await reboot()
+    goRedirect(loc().query)
+  }
+
+  const submit = async (e: Event) => {
+    e.preventDefault()
+    if (busy() || !username() || !password()) return
+    setBusy(true)
+    setError('')
+    try {
+      const body = { username: username(), otp_code: otp() }
+      const resp = ldap()
+        ? await loginLdap({ ...body, password: password() })
+        : await loginHash({ ...body, password: await hashPassword(password()) })
+      const out = interpretLogin(resp)
+      if (out.kind === 'ok') {
+        if (remember()) writeJSON(USERNAME_KEY, username())
+        else localStorage.removeItem(USERNAME_KEY)
+        await finish(out.token)
+      } else if (out.kind === 'need-otp') {
+        setNeedOtp(true)
+        setError(otp() ? resp.message : t('login.otp_required'))
+        queueMicrotask(() => otpEl?.focus())
+      } else if (out.kind === 'too-many') setError(t('login.too_many'))
+      else setError(resp.code === 0 ? t('login.network_error') : out.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const runPasskey = async (conditional: boolean) => {
+    if (!conditional && !passkeySupported()) {
+      setError(t('login.passkey_unsupported'))
+      return
+    }
+    passkeyAbort?.abort()
+    const ctl = new AbortController()
+    passkeyAbort = ctl
+    if (!conditional) setError('')
+    const r = await passkeyLogin(conditional ? '' : username(), conditional, ctl.signal)
+    if (r.kind === 'ok') await finish(r.token)
+    else if (r.kind === 'error' && !ctl.signal.aborted) setError(r.message)
+  }
+
+  const onSsoMessage = (e: MessageEvent) => {
+    const tok = acceptSsoMessage(e, apiOrigin())
+    if (tok) void finish(tok)
+  }
+  const sso = () => {
+    const url = appConfig.apiBase + '/api/auth/sso?method=sso_get_token'
+    if (settingBool('sso_compatibility_mode')) location.href = url
+    else window.open(url, 'authPopup', 'width=500,height=600')
+  }
+
+  onMount(() => {
+    const tok = loc().query.get('token')
+    if (tok) return void finish(tok)
+    if (me() && !isGuest()) return goRedirect(loc().query)
+    window.addEventListener('message', onSsoMessage)
+    if (settingBool('webauthn_login_enabled') && passkeySupported()) {
+      void conditionalAvailable().then((ok) => {
+        if (ok) void runPasskey(true)
+      })
+    }
+  })
+  onCleanup(() => {
+    window.removeEventListener('message', onSsoMessage)
+    passkeyAbort?.abort()
+  })
+
+  return (
+    <AuthCard title={t('login.title')} siteTitle={setting('site_title') || 'OpenList'}>
+      <form class="auth-form" onSubmit={submit}>
+        <TextInput
+          value={username()}
+          onInput={setUsername}
+          placeholder={t('login.username')}
+          aria-label={t('login.username')}
+          autocomplete="username webauthn"
+          name="username"
+          autofocus={saved === ''}
+        />
+        <TextInput
+          type="password"
+          value={password()}
+          onInput={setPassword}
+          placeholder={t('login.password')}
+          aria-label={t('login.password')}
+          autocomplete="current-password"
+          name="password"
+          autofocus={saved !== ''}
+        />
+        <Show when={needOtp()}>
+          <TextInput
+            ref={(el) => (otpEl = el)}
+            value={otp()}
+            onInput={setOtp}
+            placeholder={t('login.otp')}
+            aria-label={t('login.otp')}
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            name="otp"
+          />
+        </Show>
+        <Show when={settingBool('ldap_login_enabled')}>
+          <Switch checked={ldap()} onChange={setLdap} label={t('login.ldap')} />
+          <Show when={ldap() && setting('ldap_login_tips')}>
+            <div class="auth-hint">{setting('ldap_login_tips')}</div>
+          </Show>
+        </Show>
+        <Checkbox checked={remember()} onChange={setRemember} label={t('login.remember')} />
+        <Show when={error()}>
+          <InfoBar>{error()}</InfoBar>
+        </Show>
+        <Button type="submit" variant="primary" class="auth-submit" disabled={busy() || !username() || !password()}>
+          {t('login.submit')}
+        </Button>
+      </form>
+      <div class="auth-alt">
+        <Show when={settingBool('webauthn_login_enabled')}>
+          <Button class="auth-wide" icon="lock" onClick={() => void runPasskey(false)}>
+            {t('login.passkey')}
+          </Button>
+        </Show>
+        <Show when={settingBool('sso_login_enabled')}>
+          <Button class="auth-wide" icon="user" onClick={sso}>
+            {t('login.sso')}
+          </Button>
+        </Show>
+        <Show when={isGuest()}>
+          <a
+            class="auth-guest"
+            href={appConfig.basePath === '/' ? '/' : appConfig.basePath}
+            onClick={(e) => {
+              e.preventDefault()
+              goRedirect(loc().query)
+            }}
+          >
+            {t('login.guest')}
+          </a>
+        </Show>
+      </div>
+    </AuthCard>
+  )
+}

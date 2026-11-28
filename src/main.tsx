@@ -2,10 +2,14 @@ import './styles/tokens.css'
 import './styles/base.css'
 import './styles/components.css'
 import './styles/overlay.css'
+import './styles/shell.css'
 import { render } from 'solid-js/web'
 import { appConfig } from '~/config'
 import { initI18n } from '~/i18n'
+import { App } from '~/App'
+import { setBootInfo } from '~/shell/bootstate'
 import { initRouter, route } from '~/state/router'
+import { boot } from '~/state/session'
 import { initTheme } from '~/state/theme'
 
 initTheme()
@@ -19,5 +23,6 @@ if (import.meta.env.DEV && route().name === 'dev') {
   const { UiGallery } = await import('./pages/dev/UiGallery')
   render(() => <UiGallery />, root)
 } else {
-  render(() => <div>OpenList</div>, root)
+  setBootInfo(await boot())
+  render(() => <App />, root)
 }

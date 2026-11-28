@@ -18,11 +18,15 @@ export const loginHash = (b: LoginBody): Promise<Resp<{ token: string }>> =>
 export const loginLdap = (b: LoginBody): Promise<Resp<{ token: string }>> =>
   post('/auth/login/ldap', b, { skipAuthRedirect: true })
 export const logoutApi = () => get<null>('/auth/logout', { skipAuthRedirect: true })
+export interface WebauthnBegin {
+  session: string
+  options: { publicKey: PublicKeyCredentialRequestOptionsJSON }
+}
 export const webauthnBeginLogin = (username: string) =>
-  get<unknown>('/authn/webauthn_begin_login', { query: { username }, skipAuthRedirect: true })
+  get<WebauthnBegin>('/authn/webauthn_begin_login', { query: { username }, skipAuthRedirect: true })
 export const webauthnFinishLogin = (username: string, session: string, credentialJSON: string) =>
   post<{ token: string }>('/authn/webauthn_finish_login', credentialJSON, {
     query: { username },
-    headers: { session },
+    headers: { session, 'Content-Type': 'application/json' },
     skipAuthRedirect: true,
   })

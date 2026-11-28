@@ -1,0 +1,80 @@
+import { createEffect, Match, Switch, type JSX } from 'solid-js'
+import { t } from '~/i18n'
+import { InitPage } from '~/pages/login/InitPage'
+import { LoginPage } from '~/pages/login/LoginPage'
+import { bootInfo, reboot } from '~/shell/bootstate'
+import { TopBar } from '~/shell/TopBar'
+import { UserMenu } from '~/shell/UserMenu'
+import { loc, navigate, route, type RouteName } from '~/state/router'
+import { me, setting } from '~/state/session'
+import { Button } from '~/ui/Button'
+import { InfoBar } from '~/ui/Feedback'
+
+const OPEN_ROUTES: RouteName[] = ['login', 'init', 'share']
+
+function Placeholder(props: { children: JSX.Element }) {
+  return <div class="app-placeholder">{props.children}</div>
+}
+
+function Shell(props: { active: 'files' | 'transfer' | 'manage'; children: JSX.Element }) {
+  return (
+    <div class="app-shell">
+      <TopBar items={[{ id: 'files', label: t('nav.files'), href: '/' }]} active={props.active}>
+        <UserMenu />
+      </TopBar>
+      <main class="app-main">{props.children}</main>
+    </div>
+  )
+}
+
+export function App() {
+  const info = bootInfo
+  const needLogin = () => info().meStatus === 'unauthorized' && !me()
+
+  createEffect(() => {
+    document.title = setting('site_title') || 'OpenList'
+  })
+
+  createEffect(() => {
+    const name = route().name
+    if (info().meStatus === 'error') return
+    if (!info().initialized) {
+      if (name !== 'init') navigate('/@init', { replace: true })
+    } else if (needLogin() && !OPEN_ROUTES.includes(name)) {
+      const l = loc()
+      const search = l.query.toString()
+      navigate('/@login', { replace: true, query: { redirect: l.path + (search ? '?' + search : '') } })
+    }
+  })
+
+  return (
+    <Switch>
+      <Match when={info().meStatus === 'error'}>
+        <div class="app-error">
+          <h1>{t('app.load_failed')}</h1>
+          <InfoBar>{info().error}</InfoBar>
+          <Button variant="primary" onClick={() => void reboot()}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      </Match>
+      <Match when={route().name === 'init'}>
+        <InitPage />
+      </Match>
+      <Match when={!info().initialized || (needLogin() && !OPEN_ROUTES.includes(route().name))}>{null}</Match>
+      <Match when={route().name === 'login'}>
+        <LoginPage />
+      </Match>
+      <Match when={route().name === 'files'}>
+        <Shell active="files">
+          <Placeholder>{t('app.files_placeholder')}</Placeholder>
+        </Shell>
+      </Match>
+      <Match when={true}>
+        <Shell active={route().name === 'transfer' ? 'transfer' : route().name === 'manage' ? 'manage' : 'files'}>
+          <Placeholder>{t('app.coming_soon')}</Placeholder>
+        </Shell>
+      </Match>
+    </Switch>
+  )
+}
