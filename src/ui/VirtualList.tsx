@@ -1,0 +1,66 @@
+import { createMemo, createSignal, For, onCleanup, onMount, type JSX } from 'solid-js'
+import { visibleRange } from '~/lib/virtual'
+
+export type VirtualListApi = { scrollToIndex(i: number): void; scrollTop(): number }
+
+/** Fixed-row-height list: only rows near the viewport are mounted. Scroll container holds `before`, the rows, then `after`. */
+export function VirtualList(props: {
+  count: number
+  rowHeight: number
+  overscan?: number
+  class?: string
+  renderRow: (i: number) => JSX.Element
+  before?: JSX.Element
+  after?: JSX.Element
+  ref?: (api: VirtualListApi) => void
+}) {
+  let box!: HTMLDivElement
+  let area!: HTMLDivElement
+  const [top, setTop] = createSignal(0)
+  const [height, setHeight] = createSignal(0)
+
+  // Scroll offset relative to the row area, so a tall `before` block is accounted for.
+  const sync = () => {
+    setTop(box.scrollTop - area.offsetTop)
+    setHeight(box.clientHeight)
+  }
+
+  onMount(() => {
+    sync()
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(sync)
+      ro.observe(box)
+      onCleanup(() => ro.disconnect())
+    }
+    props.ref?.({
+      scrollTop: () => box.scrollTop,
+      scrollToIndex(i) {
+        const rowTop = area.offsetTop + i * props.rowHeight
+        const rowBottom = rowTop + props.rowHeight
+        if (rowTop < box.scrollTop) box.scrollTop = rowTop
+        else if (rowBottom > box.scrollTop + box.clientHeight) box.scrollTop = rowBottom - box.clientHeight
+        sync()
+      },
+    })
+  })
+
+  const range = createMemo(() => visibleRange(top(), height(), props.rowHeight, props.count, props.overscan))
+  const indices = createMemo(() => {
+    const { start, end } = range()
+    return Array.from({ length: end - start }, (_, k) => start + k)
+  })
+
+  return (
+    <div ref={box} class={['vlist', props.class ?? ''].filter(Boolean).join(' ')} onScroll={sync}>
+      {props.before}
+      <div
+        ref={area}
+        class="vlist-area"
+        style={{ height: `${props.count * props.rowHeight}px`, 'padding-top': `${range().start * props.rowHeight}px` }}
+      >
+        <For each={indices()}>{(i) => props.renderRow(i)}</For>
+      </div>
+      {props.after}
+    </div>
+  )
+}

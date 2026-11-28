@@ -9,6 +9,11 @@ import { Badge, InfoBar, ProgressBar, Spinner, StatusDot } from '~/ui/Feedback'
 import { Checkbox, Radio, Select, Switch, TextInput } from '~/ui/Field'
 import { FileIcon, fileIconKinds, type FileIconKind } from '~/ui/FileIcon'
 import { Icon, iconNames } from '~/ui/Icon'
+import { Dialog, confirmDialog, promptDialog } from '~/ui/Dialog'
+import { Markdown } from '~/ui/Markdown'
+import { openMenu } from '~/ui/Menu'
+import { toast } from '~/ui/Toast'
+import { VirtualList } from '~/ui/VirtualList'
 import { Segmented } from '~/ui/Segmented'
 
 const css = `
@@ -34,6 +39,9 @@ const css = `
 .g-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 0 8px; }
 .g-icon { height: 28px; display: flex; align-items: center; gap: 8px; font-size: 12px; }
 .g-icon .icon { color: var(--t2); }
+.g-vl { height: 280px; width: 320px; border: 1px solid var(--line2); }
+.g-vl-row { height: 28px; display: flex; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--row-line); }
+.g-md { max-width: 520px; padding: 10px 14px; border: 1px solid var(--line2); }
 `
 
 function Section(props: { title: string; children: JSX.Element }) {
@@ -63,6 +71,18 @@ export function UiGallery() {
   const [ldap, setLdap] = createSignal(true)
   const [spinKey, setSpinKey] = createSignal(0)
   const [notice, setNotice] = createSignal(true)
+  const [dlgOpen, setDlgOpen] = createSignal(false)
+  const [lastResult, setLastResult] = createSignal('')
+  const demoMenu = (anchor: { x: number; y: number } | DOMRect) =>
+    openMenu(anchor, [
+      { id: 'open', label: '打开', icon: 'folder-tree', shortcut: 'Enter', onSelect: () => toast.info('打开') },
+      { id: 'dl', label: '下载', icon: 'download', onSelect: () => toast.success('已开始下载') },
+      { separator: true },
+      { id: 'ren', label: '重命名', icon: 'edit', shortcut: 'F2', onSelect: () => toast.info('重命名') },
+      { id: 'share', label: '分享', icon: 'share', disabled: true, onSelect: () => {} },
+      { separator: true },
+      { id: 'del', label: '删除', icon: 'delete', danger: true, shortcut: 'Del', onSelect: () => toast.error('已删除 1 个项目', { label: '撤销', onClick: () => toast.info('已撤销') }) },
+    ])
 
   return (
     <div class="g">
@@ -202,6 +222,33 @@ export function UiGallery() {
                 欢迎使用 OpenList。这是一条可以关闭的公告，内容来自站点设置，<a href="#notice">支持 Markdown 链接</a>。
               </InfoBar>
             </Show>
+          </div>
+        </div>
+      </Section>
+
+      <Section title="浮层 · 菜单 · 提示">
+        <div class="g-row">
+          <Button variant="primary" onClick={() => setDlgOpen(true)}>打开对话框</Button>
+          <Button onClick={async () => setLastResult(String(await confirmDialog({ title: '删除', message: '确定要删除选中的 3 个项目吗？', okText: '删除', danger: true })))}>确认框</Button>
+          <Button onClick={async () => setLastResult(String(await promptDialog({ title: '重命名', label: '新名称', initial: 'Big.Buck.Bunny.mp4', selectBase: true, validate: (v) => (v.includes('/') ? '名称不能包含 /' : null) })))}>输入框</Button>
+          <Button caret onClick={(e) => demoMenu(e.currentTarget.getBoundingClientRect())}>菜单</Button>
+          <span style={{ padding: '6px 14px', border: '1px dashed var(--line)' }} onContextMenu={(e) => { e.preventDefault(); demoMenu({ x: e.clientX, y: e.clientY }) }}>右键此处</span>
+          <Button onClick={() => toast.info('已复制链接')}>提示</Button>
+          <Button onClick={() => toast.success('上传完成', { label: '查看', onClick: () => {} })}>带操作</Button>
+          <Button onClick={() => toast.error('网络错误，请重试')}>错误</Button>
+          <span>结果：{lastResult()}</span>
+        </div>
+        <Dialog open={dlgOpen()} title="新增下载" width={560} onClose={() => setDlgOpen(false)} onConfirm={() => setDlgOpen(false)}>
+          <TextInput value={link()} onInput={setLink} mono style={{ width: '100%' }} />
+          <p style={{ color: 'var(--t3)', 'font-size': '12px' }}>按 Esc 关闭，Enter 确定。</p>
+        </Dialog>
+      </Section>
+
+      <Section title="虚拟列表（10000 行）· Markdown">
+        <div class="g-row" style={{ 'align-items': 'flex-start' }}>
+          <VirtualList class="g-vl" count={10000} rowHeight={28} renderRow={(i) => <div class="g-vl-row">第 {i + 1} 行</div>} />
+          <div class="g-md">
+            <Markdown source={'## 公告\n\n欢迎使用 **OpenList**，详见 [文档](https://example.com)。\n\n- 条目一\n- `代码`\n\n<script>alert(1)</script>'} />
           </div>
         </div>
       </Section>

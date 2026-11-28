@@ -13,5 +13,7 @@ export const en: Record<keyof typeof zh, string> = {
   'status.total': '{n} items',
   'common.loading': 'Loading…',
   'common.retry': 'Retry',
+  'common.ok': 'OK',
+  'common.cancel': 'Cancel',
   'common.close': 'Close',
 }

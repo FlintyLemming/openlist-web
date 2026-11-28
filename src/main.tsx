@@ -1,6 +1,7 @@
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/components.css'
+import './styles/overlay.css'
 import { render } from 'solid-js/web'
 import { appConfig } from '~/config'
 import { initI18n } from '~/i18n'
