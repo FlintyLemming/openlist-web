@@ -1,3 +1,22 @@
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/components.css'
 import { render } from 'solid-js/web'
+import { appConfig } from '~/config'
+import { initI18n } from '~/i18n'
+import { initRouter, route } from '~/state/router'
+import { initTheme } from '~/state/theme'
 
-render(() => <div>OpenList</div>, document.getElementById('root')!)
+initTheme()
+await initI18n()
+initRouter(appConfig.basePath)
+
+const root = document.getElementById('root')!
+
+// import.meta.env.DEV is false in production builds, so the gallery chunk is never emitted there.
+if (import.meta.env.DEV && route().name === 'dev') {
+  const { UiGallery } = await import('./pages/dev/UiGallery')
+  render(() => <UiGallery />, root)
+} else {
+  render(() => <div>OpenList</div>, root)
+}

@@ -11,4 +11,5 @@ export const zh = {
   'status.total': '共 {n} 个项目',
   'common.loading': '加载中…',
   'common.retry': '重试',
+  'common.close': '关闭',
 } as const

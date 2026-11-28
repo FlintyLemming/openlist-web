@@ -1,0 +1,90 @@
+/* Design tokens (spec §6.1, §6.2). Light values are the spec's; dark values start from the spec and are tuned here. */
+:root {
+  color-scheme: light;
+
+  --blue: #057feb;
+  --blue-hover: #0470d1;
+  --blue-active: #0362b8;
+  --sel: #dcebfc;
+  --sel-text: #0b5cad;
+  --hover: #f0f6fd;
+  --t1: #2b3542;
+  --t2: #5e6a78;
+  --t3: #8d98a5;
+  --off: #b6bfc9;
+  --line: #d5dce4;
+  --line2: #e6eaef;
+  --row-line: #f1f3f6;
+  --panel: #f5f7fa;
+  --head: #f7f9fb;
+  --canvas: #ffffff;
+  --ok: #26a65b;
+  --danger: #e5484d;
+  --warn: #f29b16;
+  --teal: #0f9f9a;
+
+  /* Derived from the approved mockup (synology.html). */
+  --blue-fill: #057feb; /* filled blue under white text: primary button, badge, checked box */
+  --danger-hover: #d63e43;
+  --danger-active: #c3363b;
+  --ctl: #ffffff; /* face of buttons, inputs and segments */
+  --ctl-line: #b7c2ce; /* checkbox and radio outline, switch track */
+  --track: #e4e9ef; /* progress track */
+  --dot-off: #c3cbd4;
+  --info-bg: #eaf4fe;
+  --focus-glow: rgba(5, 127, 235, 0.15);
+  --scroll: #c9d1da;
+  --scroll-hover: #a9b4c0;
+  --shadow-menu: 0 4px 14px rgba(20, 30, 45, 0.14);
+  --shadow-dlg: 0 10px 36px rgba(20, 30, 45, 0.32);
+  --mask: rgba(30, 40, 50, 0.45);
+
+  --font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", Roboto, system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  --h-top: 46px;
+  --h-addr: 44px;
+  --h-tool: 42px;
+  --h-row: 28px;
+  --h-ctl: 28px;
+  --radius: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --canvas: #1c2129;
+  --panel: #232a33;
+  --head: #262d37;
+  --line: #3a4450;
+  --line2: #2f3742;
+  --row-line: #262d36;
+  --t1: #e6ebf0;
+  --t2: #a7b2bf;
+  --t3: #7f8b98;
+  --off: #58636f;
+  --sel: #1d3a5c;
+  --sel-text: #8cc4ff;
+  --hover: #242f3c;
+  --blue: #3a9dfa;
+  /* Fills keep the brand blue so white text stays readable; hover lightens on a dark page. */
+  --blue-fill: #057feb;
+  --blue-hover: #1a8cf0;
+  --blue-active: #0470d1;
+  --danger-hover: #ec5a5f;
+  --danger-active: #d63e43;
+
+  --ctl: #20262f;
+  --ctl-line: #5a6673;
+  --track: #333c47;
+  --dot-off: #4f5965;
+  --info-bg: #1b2d42;
+  --focus-glow: rgba(58, 157, 250, 0.25);
+  --scroll: #424c58;
+  --scroll-hover: #566270;
+  --shadow-menu: 0 4px 14px rgba(0, 0, 0, 0.4);
+  --shadow-dlg: 0 10px 36px rgba(0, 0, 0, 0.55);
+  --mask: rgba(0, 0, 0, 0.55);
+}
