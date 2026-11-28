@@ -60,7 +60,11 @@ function DialogBody(props: DialogProps) {
 
   return (
     <Portal>
-      <div class="scrim">
+      <div
+        class="scrim"
+        // Clicking the scrim is inert; keep it from stealing focus so Esc/Enter/Tab handling stays alive.
+        onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}
+      >
         <div
           ref={box}
           class="dlg"

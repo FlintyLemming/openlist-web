@@ -35,6 +35,18 @@ describe('Dialog', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('keeps Esc working after the scrim is clicked and does not close on it', () => {
+    const onClose = vi.fn()
+    render(() => <Dialog open title="x" onClose={onClose}>body</Dialog>)
+    const scrim = document.querySelector('.scrim')!
+    expect(fireEvent.mouseDown(scrim)).toBe(false) // default prevented: focus stays in the dialog
+    fireEvent.click(scrim)
+    expect(onClose).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true)
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
+
   it('restores focus to the opener when closed', async () => {
     const btn = document.createElement('button')
     document.body.append(btn)
@@ -110,6 +122,66 @@ describe('Menu', () => {
   })
 })
 
+describe('Menu close paths', () => {
+  const open = () => openMenu({ x: 0, y: 0 }, [{ id: 'a', label: 'A', onSelect: () => {} }])
+  it('closes on outside pointerdown but not on pointerdown inside', () => {
+    open()
+    fireEvent.pointerDown(screen.getByRole('menuitem'))
+    expect(screen.queryByRole('menu')).not.toBeNull()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+  it('closes on page scroll', () => {
+    open()
+    fireEvent.scroll(document)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+  it('closes on window blur', () => {
+    open()
+    fireEvent.blur(window)
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+})
+
+describe('VirtualList scrolling', () => {
+  const mount = (api?: (a: any) => void) => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(280)
+    return render(() => (
+      <VirtualList
+        count={1000}
+        rowHeight={28}
+        ref={api}
+        before={<div class="b">before</div>}
+        after={<div class="a">after</div>}
+        renderRow={(i) => <div class="r">{i}</div>}
+      />
+    ))
+  }
+  const rows = (c: HTMLElement) => [...c.querySelectorAll('.r')].map((e) => Number(e.textContent))
+  afterEach(() => vi.restoreAllMocks())
+
+  it('renders the right rows after a scroll and keeps before -> rows -> after order', () => {
+    const { container } = mount()
+    const box = container.querySelector('.vlist') as HTMLElement
+    expect(rows(container)[0]).toBe(0)
+    box.scrollTop = 2800
+    fireEvent.scroll(box)
+    const r = rows(container)
+    expect(r[0]).toBe(90)
+    expect(r[r.length - 1]).toBe(119)
+    const kids = [...box.children].map((e) => e.className)
+    expect(kids).toEqual(['b', 'vlist-area', 'a'])
+  })
+
+  it('scrollToIndex brings a far row into view', () => {
+    let api: any
+    const { container } = mount((a) => (api = a))
+    api.scrollToIndex(500)
+    expect(api.scrollTop()).toBe(501 * 28 - 280 + 0)
+    expect(rows(container)).toContain(500)
+  })
+})
+
 describe('Toast', () => {
   it('shows at most 3, expires after 4s (errors 6s) and runs the action', () => {
     vi.useFakeTimers()
@@ -128,5 +200,13 @@ describe('Toast', () => {
     fireEvent.click(screen.getByText('Undo'))
     expect(onClick).toHaveBeenCalledTimes(1)
     expect(texts()).toEqual([])
+  })
+
+  it('still caps at 3 after the host element was removed and re-created', () => {
+    toast.info('a'); toast.info('b')
+    document.body.innerHTML = ''
+    toast.info('c'); toast.info('d')
+    const texts = [...document.querySelectorAll('.toast-msg')].map((e) => e.textContent)
+    expect(texts).toEqual(['b', 'c', 'd'])
   })
 })
