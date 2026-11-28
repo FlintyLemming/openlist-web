@@ -1,0 +1,70 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const request = vi.fn()
+vi.mock('~/api/http', () => ({
+  request: (...a: unknown[]) => request(...a),
+  get: vi.fn(),
+  post: (path: string, body: unknown, o?: object) => request('POST', path, { ...o, body }),
+}))
+
+import { fsCopy, fsDecompress, fsList, fsMove, fsPutText, fsSearch } from '~/api/fs'
+
+beforeEach(() => {
+  request.mockReset()
+  request.mockResolvedValue({ code: 200, message: 'success', data: null })
+})
+
+describe('fs api', () => {
+  it('fsCopy maps merge conflict', async () => {
+    await fsCopy({ srcDir: '/a', dstDir: '/b', names: ['x'], conflict: 'merge' })
+    expect(request).toHaveBeenCalledWith('POST', '/fs/copy', {
+      body: { src_dir: '/a', dst_dir: '/b', names: ['x'], overwrite: false, skip_existing: false, merge: true },
+    })
+  })
+
+  it('fsMove maps skip conflict', async () => {
+    await fsMove({ srcDir: '/a', dstDir: '/b', names: ['x'], conflict: 'skip' })
+    expect(request).toHaveBeenCalledWith('POST', '/fs/move', {
+      body: { src_dir: '/a', dst_dir: '/b', names: ['x'], overwrite: false, skip_existing: true, merge: false },
+    })
+  })
+
+  it('fsList sends defaults and the signal', async () => {
+    const ac = new AbortController()
+    await fsList({ path: '/a', perPage: 0 }, ac.signal)
+    expect(request).toHaveBeenCalledWith('POST', '/fs/list', {
+      body: { path: '/a', password: '', page: 1, per_page: 0, refresh: false },
+      signal: ac.signal,
+    })
+  })
+
+  it('fsDecompress', async () => {
+    await fsDecompress({ srcDir: '/a', dstDir: '/b', names: ['x.zip'], archivePass: 'p', putIntoNewDir: true, overwrite: false })
+    expect(request).toHaveBeenCalledWith('POST', '/fs/archive/decompress', {
+      body: {
+        src_dir: '/a', dst_dir: '/b', name: ['x.zip'], archive_pass: 'p', inner_path: '/',
+        cache_full: true, put_into_new_dir: true, overwrite: false,
+      },
+    })
+  })
+
+  it('fsSearch', async () => {
+    await fsSearch({ parent: '/a', keywords: 'k', page: 2, perPage: 50 })
+    expect(request).toHaveBeenCalledWith('POST', '/fs/search', {
+      body: { parent: '/a', keywords: 'k', scope: 0, page: 2, per_page: 50, password: '' },
+    })
+  })
+
+  it('fsPutText encodes the path header', async () => {
+    await fsPutText('/a/新 建.txt', 'hi', { overwrite: true })
+    expect(request).toHaveBeenCalledWith('PUT', '/fs/put', {
+      headers: {
+        'File-Path': '%2Fa%2F%E6%96%B0%20%E5%BB%BA.txt',
+        Overwrite: 'true',
+        'Content-Type': 'text/plain; charset=utf-8',
+        Password: '',
+      },
+      body: 'hi',
+    })
+  })
+})

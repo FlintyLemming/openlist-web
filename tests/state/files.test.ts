@@ -1,0 +1,149 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Obj } from '~/api/types'
+
+const obj = (name: string, is_dir = false): Obj => ({
+  name, size: 1, is_dir, modified: '2024-01-01T00:00:00Z', created: '2024-01-01T00:00:00Z', sign: '', thumb: '', type: 0,
+})
+const ok = (names: string[], extra: object = {}) => ({
+  code: 200, message: 'success',
+  data: { content: names.map((n) => obj(n)), total: names.length, readme: '', header: '', write: true, provider: 'Local', ...extra },
+})
+
+type Args = { path: string; password?: string; page?: number; perPage?: number; refresh?: boolean }
+let createDirStore: typeof import('~/state/files').createDirStore
+let passwordFor: typeof import('~/state/files').passwordFor
+
+beforeEach(async () => {
+  sessionStorage.clear()
+  vi.resetModules()
+  ;({ createDirStore, passwordFor } = await import('~/state/files'))
+})
+
+const flush = () => new Promise((r) => setTimeout(r, 0))
+const deps = (list: (a: Args, s?: AbortSignal) => Promise<unknown>, extra: object = {}) =>
+  ({ list: list as never, hideRules: () => [], pageSize: () => 30, ...extra })
+
+describe('dir store', () => {
+  it('serves cached listing immediately then revalidates', async () => {
+    let n = 0
+    const list = vi.fn(async () => ok(n++ === 0 ? ['a.txt'] : ['b.txt']))
+    const s = createDirStore(deps(list))
+    await s.open('/a')
+    expect(s.data()!.objs.map((o) => o.name)).toEqual(['a.txt'])
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    list.mockImplementationOnce(async () => {
+      await gate
+      return ok(['b.txt'])
+    })
+    const p = s.open('/a')
+    expect(s.state().kind).toBe('ready')
+    expect(s.data()!.objs.map((o) => o.name)).toEqual(['a.txt'])
+    release()
+    await p
+    expect(s.data()!.objs.map((o) => o.name)).toEqual(['b.txt'])
+  })
+
+  it('aborts the previous request when opening another path', async () => {
+    const signals: AbortSignal[] = []
+    const list = vi.fn((_a: Args, sig?: AbortSignal) => {
+      signals.push(sig!)
+      return new Promise((r) => sig!.addEventListener('abort', () => r({ code: -1, message: 'aborted', data: null })))
+    })
+    const s = createDirStore(deps(list))
+    void s.open('/a')
+    void s.open('/b')
+    await flush()
+    expect(signals[0]!.aborted).toBe(true)
+    expect(signals[1]!.aborted).toBe(false)
+    expect(s.state().kind).toBe('loading')
+  })
+
+  it('maps 403 password error to need-password and retries with the stored password', async () => {
+    const list = vi.fn(async (a: Args) =>
+      a.password === 'p' ? ok(['x']) : { code: 403, message: 'password is incorrect or you have no permission', data: null })
+    const s = createDirStore(deps(list))
+    await s.open('/a')
+    expect(s.state().kind).toBe('need-password')
+    await s.submitPassword('p')
+    expect(list.mock.calls.at(-1)![0].password).toBe('p')
+    expect(s.state().kind).toBe('ready')
+    await s.open('/a/b')
+    expect(list.mock.calls.at(-1)![0]).toMatchObject({ path: '/a/b', password: 'p' })
+  })
+
+  it('keeps need-password (never loading) while a wrong password is retried', async () => {
+    const list = vi.fn(async (_a: Args) => ({ code: 403, message: 'password is incorrect', data: null }))
+    const s = createDirStore(deps(list))
+    await s.open('/a')
+    const kinds: string[] = []
+    const p = s.submitPassword('bad')
+    kinds.push(s.state().kind)
+    await p
+    kinds.push(s.state().kind)
+    expect(kinds).toEqual(['need-password', 'need-password'])
+    await s.open('/a/b')
+    expect(list.mock.calls.at(-1)![0]).toMatchObject({ password: '' })
+  })
+
+  it('maps storage-not-found to no-storage', async () => {
+    for (const message of ['please add a storage first', 'storage not found']) {
+      const s = createDirStore(deps(async () => ({ code: 500, message, data: null })))
+      await s.open('/')
+      expect(s.state().kind).toBe('no-storage')
+    }
+  })
+
+  it('maps network error to error state; retry reloads', async () => {
+    let fail = true
+    const list = vi.fn(async () => (fail ? { code: 0, message: 'Failed to fetch', data: null } : ok(['a'])))
+    const s = createDirStore(deps(list))
+    await s.open('/a')
+    expect(s.state()).toEqual({ kind: 'error', message: 'Failed to fetch', code: 0 })
+    fail = false
+    await s.retry()
+    expect(list).toHaveBeenCalledTimes(2)
+    expect(s.state().kind).toBe('ready')
+  })
+
+  it('applies hide_files rules', async () => {
+    const s = createDirStore(deps(async () => ok(['README.md', 'a.txt']), { hideRules: () => [/\/README.md/i] }))
+    await s.open('/a')
+    expect(s.data()!.objs.map((o) => o.name)).toEqual(['a.txt'])
+    expect(s.data()!.allObjs.map((o) => o.name)).toEqual(['README.md', 'a.txt'])
+  })
+
+  it('load_more appends the next page', async () => {
+    const pages: Record<number, string[]> = { 1: ['1', '2'], 2: ['3', '4'], 3: ['5'] }
+    const list = vi.fn(async (a: Args) => ok(pages[a.page ?? 1]!, { total: 5 }))
+    const s = createDirStore(deps(list, { pageSize: () => 2 }))
+    await s.open('/a')
+    expect(s.data()!.hasMore).toBe(true)
+    await s.loadMore()
+    expect(s.data()!.objs).toHaveLength(4)
+    expect(s.data()!.hasMore).toBe(true)
+    await s.loadMore()
+    expect(s.data()!.objs).toHaveLength(5)
+    expect(s.data()!.hasMore).toBe(false)
+  })
+
+  it('invalidate drops cache so the next open shows loading', async () => {
+    const list = vi.fn(async () => ok(['a']))
+    const s = createDirStore(deps(list))
+    await s.open('/a')
+    s.invalidate('/a')
+    const p = s.open('/a')
+    expect(s.state().kind).toBe('loading')
+    await p
+  })
+})
+
+describe('passwordFor', () => {
+  it('picks the nearest ancestor-or-self', () => {
+    const m = { '/a': 'x', '/a/b': 'y' }
+    expect(passwordFor('/a/b/c', m)).toBe('y')
+    expect(passwordFor('/a/b', m)).toBe('y')
+    expect(passwordFor('/a', m)).toBe('x')
+    expect(passwordFor('/z', m)).toBe('')
+  })
+})

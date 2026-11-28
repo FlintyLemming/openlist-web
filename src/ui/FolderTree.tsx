@@ -1,0 +1,96 @@
+import { createEffect, For, on, Show } from 'solid-js'
+import { createStore } from 'solid-js/store'
+import { fsDirs } from '~/api/fs'
+import { t } from '~/i18n'
+import { joinPath } from '~/lib/path'
+import { storedPasswordFor } from '~/state/files'
+import { prefs, setPref } from '~/state/prefs'
+import { FileIcon } from './FileIcon'
+import { Icon } from './Icon'
+
+type Node = { names: string[]; status: 'loading' | 'ready' | 'failed' }
+const [nodes, setNodes] = createStore<Record<string, Node>>({})
+
+async function loadChildren(path: string): Promise<void> {
+  if (nodes[path]) return
+  setNodes(path, { names: [], status: 'loading' })
+  const r = await fsDirs(path, storedPasswordFor(path))
+  if (r.code === 200) setNodes(path, { names: (r.data ?? []).map((d) => d.name), status: 'ready' })
+  else setNodes(path, { names: [], status: 'failed' })
+}
+
+/** Forget loaded children so the next expand reloads them (after create, rename, delete). */
+export function resetTree(...paths: string[]): void {
+  for (const p of paths) setNodes(p, undefined as never)
+}
+
+type Props = { current: string; onSelect: (path: string) => void; rootIconFor?: (name: string) => 'nas' | 'cloud' }
+
+function TreeNode(props: Props & { path: string; name: string; depth: number; icon: 'folder' | 'nas' | 'cloud' }) {
+  const open = () => prefs.expanded.includes(props.path)
+  const node = () => nodes[props.path]
+  createEffect(() => {
+    if (open()) void loadChildren(props.path)
+  })
+  const toggle = (e: Event) => {
+    e.stopPropagation()
+    setPref('expanded', open() ? prefs.expanded.filter((p) => p !== props.path) : [...prefs.expanded, props.path])
+  }
+  const leaf = () => node()?.status === 'ready' && node()!.names.length === 0
+  return (
+    <>
+      <div
+        class="ti"
+        classList={{ on: props.current === props.path }}
+        style={{ 'padding-left': `${8 + props.depth * 14}px` }}
+        role="treeitem"
+        aria-selected={props.current === props.path}
+        aria-expanded={leaf() ? undefined : open()}
+        onClick={() => props.onSelect(props.path)}
+      >
+        <span class="ar" onClick={toggle}>
+          <Show when={!leaf()}>
+            <Icon name={open() ? 'chevron-down' : 'chevron-right'} size={12} />
+          </Show>
+        </span>
+        <FileIcon kind={props.icon} />
+        <span class="tn">{props.name}</span>
+      </div>
+      <Show when={open() && node()}>
+        <For each={node()!.names}>
+          {(n) => <TreeNode {...props} path={joinPath(props.path, n)} name={n} depth={props.depth + 1} icon="folder" />}
+        </For>
+      </Show>
+    </>
+  )
+}
+
+/** Lazy folder tree rooted at `/`; ancestors of `current` expand automatically. */
+export function FolderTree(props: Props) {
+  createEffect(
+    on(
+      () => props.current,
+      (cur) => {
+        const segs = cur.split('/').filter(Boolean)
+        const ancestors = segs.slice(0, -1).map((_, i) => '/' + segs.slice(0, i + 1).join('/'))
+        const missing = ancestors.filter((p) => !prefs.expanded.includes(p))
+        if (missing.length) setPref('expanded', [...prefs.expanded, ...missing])
+      },
+    ),
+  )
+  void loadChildren('/')
+  return (
+    <div class="tree" role="tree" aria-label={t('files.tree')}>
+      <div class="ti" classList={{ on: props.current === '/' }} role="treeitem" aria-selected={props.current === '/'} onClick={() => props.onSelect('/')}>
+        <span class="ar" />
+        <FileIcon kind="folder" />
+        <span class="tn">{t('files.root')}</span>
+      </div>
+      <Show when={nodes['/']}>
+        <For each={nodes['/']!.names}>
+          {(n) => <TreeNode {...props} path={'/' + n} name={n} depth={1} icon={props.rootIconFor?.(n) ?? 'nas'} />}
+        </For>
+      </Show>
+    </div>
+  )
+}

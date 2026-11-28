@@ -1,0 +1,192 @@
+import { createSignal } from 'solid-js'
+import { fsList } from '~/api/fs'
+import type { Obj } from '~/api/types'
+import { isHidden, parseHideRules } from '~/lib/hide'
+import { joinPath, normalizePath } from '~/lib/path'
+import { readJSON, writeJSON } from '~/lib/storage'
+import { setting, settingNum } from './session'
+
+export type DirState =
+  | { kind: 'loading' }
+  | { kind: 'ready' }
+  | { kind: 'need-password' }
+  | { kind: 'no-storage' }
+  | { kind: 'error'; message: string; code: number }
+
+export interface DirData {
+  path: string
+  /** After `hide_files` rules. */
+  objs: Obj[]
+  /** The unfiltered listing. */
+  allObjs: Obj[]
+  total: number
+  readme: string
+  header: string
+  write: boolean
+  provider: string
+  page: number
+  hasMore: boolean
+}
+
+const PWD_KEY = 'olw.pwd'
+const CACHE_SIZE = 20
+
+const readPwds = (): Record<string, string> => readJSON<Record<string, string>>(PWD_KEY, {}, sessionStorage)
+
+export function setStoredPassword(path: string, pwd: string): void {
+  const m = readPwds()
+  const p = normalizePath(path)
+  if (pwd) m[p] = pwd
+  else delete m[p]
+  writeJSON(PWD_KEY, m, sessionStorage)
+}
+
+/** Password of the nearest ancestor-or-self that has one, or ''. */
+export function passwordFor(path: string, map: Record<string, string>): string {
+  let p = normalizePath(path)
+  for (;;) {
+    if (map[p]) return map[p]!
+    if (p === '/') return ''
+    p = p.slice(0, p.lastIndexOf('/')) || '/'
+  }
+}
+
+const isNoStorage = (msg: string) => /please add a storage|storage not found/i.test(msg)
+const isPasswordError = (code: number, msg: string) => code === 403 && /password/i.test(msg)
+
+export function createDirStore(deps: { list: typeof fsList; hideRules: () => RegExp[]; pageSize: () => number }) {
+  const [state, setState] = createSignal<DirState>({ kind: 'loading' })
+  const [data, setData] = createSignal<DirData | null>(null)
+  const cache = new Map<string, DirData>()
+  let ctrl: AbortController | null = null
+  let seq = 0
+  let cur = { path: '/', page: 1 }
+  let loadingMore = false
+
+  const keyOf = (path: string, page: number) => (page > 1 ? `${path}#${page}` : path)
+  const cacheGet = (k: string) => {
+    const v = cache.get(k)
+    if (v) {
+      cache.delete(k)
+      cache.set(k, v)
+    }
+    return v
+  }
+  const cacheSet = (k: string, v: DirData) => {
+    cache.delete(k)
+    cache.set(k, v)
+    if (cache.size > CACHE_SIZE) cache.delete(cache.keys().next().value!)
+  }
+
+  const filter = (path: string, all: Obj[]) => {
+    const rules = deps.hideRules()
+    return rules.length ? all.filter((o) => !isHidden(joinPath(path, o.name), rules)) : all
+  }
+
+  const build = (path: string, page: number, all: Obj[], r: { total: number; readme: string; header: string; write: boolean; provider: string }): DirData => {
+    const size = deps.pageSize()
+    return {
+      path, page, allObjs: all, objs: filter(path, all), total: r.total, readme: r.readme, header: r.header,
+      write: r.write, provider: r.provider, hasMore: size > 0 && page * size < r.total,
+    }
+  }
+
+  async function load(path: string, page: number, refresh: boolean): Promise<void> {
+    ctrl?.abort()
+    const mine = new AbortController()
+    ctrl = mine
+    const id = ++seq
+    const pwd = passwordFor(path, readPwds())
+    const resp = await deps.list({ path, password: pwd, page, perPage: deps.pageSize(), refresh }, mine.signal)
+    if (id !== seq || resp.code === -1) return
+    if (resp.code === 200) {
+      const all = resp.data.content ?? []
+      const d = build(path, page, all, resp.data)
+      cacheSet(keyOf(path, page), d)
+      setData(d)
+      setState({ kind: 'ready' })
+      return
+    }
+    const hadView = untrackedReady()
+    if (resp.code === 0 && hadView) return // keep showing the cached listing when offline
+    cache.delete(keyOf(path, page))
+    if (isPasswordError(resp.code, resp.message)) {
+      if (pwd) setStoredPassword(path, '')
+      setData(null)
+      setState({ kind: 'need-password' })
+    } else if (isNoStorage(resp.message)) {
+      setData(null)
+      setState({ kind: 'no-storage' })
+    } else {
+      setData(null)
+      setState({ kind: 'error', message: resp.message, code: resp.code })
+    }
+  }
+  const untrackedReady = () => state().kind === 'ready' && data() !== null
+
+  async function open(path: string, o: { page?: number; refresh?: boolean } = {}): Promise<void> {
+    const p = normalizePath(path)
+    const page = o.page ?? 1
+    cur = { path: p, page }
+    loadingMore = false
+    const cached = o.refresh ? undefined : cacheGet(keyOf(p, page))
+    if (cached) {
+      setData(cached)
+      setState({ kind: 'ready' })
+    } else {
+      setData(null)
+      setState({ kind: 'loading' })
+    }
+    await load(p, page, o.refresh ?? false)
+  }
+
+  async function loadMore(): Promise<void> {
+    const d = data()
+    if (!d || !d.hasMore || loadingMore) return
+    loadingMore = true
+    const id = seq
+    const next = d.page + 1
+    const resp = await deps.list({ path: d.path, password: passwordFor(d.path, readPwds()), page: next, perPage: deps.pageSize() })
+    if (id !== seq || cur.path !== d.path) return
+    loadingMore = false
+    if (resp.code !== 200) return
+    const all = [...d.allObjs, ...(resp.data.content ?? [])]
+    const nd = build(d.path, next, all, resp.data)
+    cacheSet(keyOf(d.path, 1), nd)
+    setData(nd)
+  }
+
+  const retry = () => open(cur.path, { page: cur.page, refresh: true })
+
+  async function submitPassword(pwd: string): Promise<void> {
+    setStoredPassword(cur.path, pwd)
+    // Stay in need-password while the retry runs so the prompt can report a rejected password.
+    await load(cur.path, cur.page, false)
+  }
+
+  function invalidate(...paths: string[]): void {
+    for (const raw of paths) {
+      const p = normalizePath(raw)
+      for (const k of [...cache.keys()]) if (k === p || k.startsWith(p + '#')) cache.delete(k)
+    }
+  }
+
+  /** Storage usage of a first-level storage, known only when the root listing was loaded. */
+  const mountDetails = (path: string): Obj['mount_details'] => {
+    const first = normalizePath(path).split('/')[1]
+    return first ? cache.get('/')?.allObjs.find((o) => o.name === first)?.mount_details : undefined
+  }
+
+  return { state, data, open, loadMore, retry, submitPassword, invalidate, mountDetails }
+}
+
+export const dir = createDirStore({
+  list: fsList,
+  // UI-only hiding for every user (spec 8.6); the backend enforces its own per-user rules.
+  hideRules: () => parseHideRules(setting('hide_files')),
+  pageSize: () => (setting('pagination_type') === 'all' ? 0 : settingNum('default_page_size', 30)),
+})
+
+
+/** Password to send for `path`, from this session's password table. */
+export const storedPasswordFor = (path: string): string => passwordFor(path, readPwds())

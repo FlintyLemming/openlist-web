@@ -1,5 +1,6 @@
 import { createEffect, Match, Switch, type JSX } from 'solid-js'
 import { t } from '~/i18n'
+import { FilePage } from '~/pages/files/FilePage'
 import { InitPage } from '~/pages/login/InitPage'
 import { LoginPage } from '~/pages/login/LoginPage'
 import { bootInfo, reboot } from '~/shell/bootstate'
@@ -67,7 +68,7 @@ export function App() {
       </Match>
       <Match when={route().name === 'files'}>
         <Shell active="files">
-          <Placeholder>{t('app.files_placeholder')}</Placeholder>
+          <FilePage />
         </Shell>
       </Match>
       <Match when={true}>

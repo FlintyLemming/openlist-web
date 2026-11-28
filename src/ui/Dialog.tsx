@@ -108,7 +108,7 @@ export function Dialog(props: DialogProps) {
 }
 
 /** Mounts `view` in its own root; `done(value)` resolves the promise and tears it down. */
-function openModal<T>(view: (done: (v: T) => void) => JSX.Element): Promise<T> {
+export function openModal<T>(view: (done: (v: T) => void) => JSX.Element): Promise<T> {
   return new Promise<T>((resolve) => {
     const host = document.createElement('div')
     document.body.append(host)
