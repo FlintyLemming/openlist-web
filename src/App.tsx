@@ -1,6 +1,7 @@
 import { createEffect, Match, Switch, type JSX } from 'solid-js'
 import { t } from '~/i18n'
 import { FilePage } from '~/pages/files/FilePage'
+import { UploadPanel } from '~/pages/files/upload/UploadPanel'
 import { InitPage } from '~/pages/login/InitPage'
 import { LoginPage } from '~/pages/login/LoginPage'
 import { bootInfo, reboot } from '~/shell/bootstate'
@@ -49,33 +50,37 @@ export function App() {
   })
 
   return (
-    <Switch>
-      <Match when={info().meStatus === 'error'}>
-        <div class="app-error">
-          <h1>{t('app.load_failed')}</h1>
-          <InfoBar>{info().error}</InfoBar>
-          <Button variant="primary" onClick={() => void reboot()}>
-            {t('common.retry')}
-          </Button>
-        </div>
-      </Match>
-      <Match when={route().name === 'init'}>
-        <InitPage />
-      </Match>
-      <Match when={!info().initialized || (needLogin() && !OPEN_ROUTES.includes(route().name))}>{null}</Match>
-      <Match when={route().name === 'login'}>
-        <LoginPage />
-      </Match>
-      <Match when={route().name === 'files'}>
-        <Shell active="files">
-          <FilePage />
-        </Shell>
-      </Match>
-      <Match when={true}>
-        <Shell active={route().name === 'transfer' ? 'transfer' : route().name === 'manage' ? 'manage' : 'files'}>
-          <Placeholder>{t('app.coming_soon')}</Placeholder>
-        </Shell>
-      </Match>
-    </Switch>
+    <>
+      <Switch>
+        <Match when={info().meStatus === 'error'}>
+          <div class="app-error">
+            <h1>{t('app.load_failed')}</h1>
+            <InfoBar>{info().error}</InfoBar>
+            <Button variant="primary" onClick={() => void reboot()}>
+              {t('common.retry')}
+            </Button>
+          </div>
+        </Match>
+        <Match when={route().name === 'init'}>
+          <InitPage />
+        </Match>
+        <Match when={!info().initialized || (needLogin() && !OPEN_ROUTES.includes(route().name))}>{null}</Match>
+        <Match when={route().name === 'login'}>
+          <LoginPage />
+        </Match>
+        <Match when={route().name === 'files'}>
+          <Shell active="files">
+            <FilePage />
+          </Shell>
+        </Match>
+        <Match when={true}>
+          <Shell active={route().name === 'transfer' ? 'transfer' : route().name === 'manage' ? 'manage' : 'files'}>
+            <Placeholder>{t('app.coming_soon')}</Placeholder>
+          </Shell>
+        </Match>
+      </Switch>
+      {/* Outside the routes: uploads keep going, and stay in view, while the user moves around the app. */}
+      <UploadPanel />
+    </>
   )
 }

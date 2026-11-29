@@ -22,10 +22,14 @@ export function EmptyState(props: { kind: 'empty' | 'no-storage' }) {
         </Button>
       </Show>
       <Show when={writable()}>
-        {/* The upload button joins in Task 12. */}
-        <Button icon="plus" onClick={() => void runAction('mkdir', buildCtx(undefined, 'blank'))}>
-          {t('act.mkdir')}
-        </Button>
+        <div class="empty-acts">
+          <Button variant="primary" icon="upload" onClick={() => void runAction('upload', buildCtx(undefined, 'blank'))}>
+            {t('tool.upload')}
+          </Button>
+          <Button icon="plus" onClick={() => void runAction('mkdir', buildCtx(undefined, 'blank'))}>
+            {t('act.mkdir')}
+          </Button>
+        </div>
       </Show>
     </div>
   )

@@ -8,8 +8,10 @@ import { joinPath } from '~/lib/path'
 import { isValidName } from '~/lib/rename'
 import { clearClip, setClip } from '~/state/clipboard'
 import { dir, storedPasswordFor } from '~/state/files'
+import { prefs } from '~/state/prefs'
 import { me } from '~/state/session'
 import { selectOnOpen } from '~/state/selection'
+import { uploadQueue } from '~/state/uploads'
 import { confirmDialog, promptDialog } from '~/ui/Dialog'
 import { toast } from '~/ui/Toast'
 import type { ActionCtx } from './actions'
@@ -20,6 +22,7 @@ import { deleteDialog } from './dialogs/DeleteDialog'
 import { detailsDialog } from './dialogs/DetailsDialog'
 import { pasteDialog } from './dialogs/PasteDialog'
 import { failed, noteTasks, refreshDirs } from './ops'
+import { pickFiles } from './upload/pick'
 
 const namesIn = (c: ActionCtx) => c.selection.map((o) => o.name)
 /** Paths of the selected folders in `folder`: what goes stale when they are renamed, moved, deleted or overwritten. */
@@ -48,6 +51,12 @@ export async function mkdir(c: ActionCtx): Promise<void> {
   if (name === null || failed(await fsMkdir(joinPath(c.dir, name)))) return
   selectOnOpen(c.dir, name)
   await refreshDirs([c.dir])
+}
+
+/** Picks files (or one folder, keeping its structure) and queues them for the folder on screen. */
+export async function upload(c: ActionCtx, folder: boolean): Promise<void> {
+  const files = await pickFiles(folder)
+  if (files.length) uploadQueue.enqueue(files, c.dir, { overwrite: prefs.uploadOverwrite, asTask: prefs.uploadAsTask })
 }
 
 export async function newFile(c: ActionCtx): Promise<void> {

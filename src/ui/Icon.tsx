@@ -4,7 +4,7 @@
  * (synology.html `g-*` symbols) keep their original stroke widths.
  */
 export type IconName =
-  | 'back' | 'forward' | 'up' | 'refresh' | 'search' | 'chevron-down' | 'chevron-right' | 'upload' | 'plus' | 'download'
+  | 'back' | 'forward' | 'up' | 'refresh' | 'search' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'upload' | 'plus' | 'download'
   | 'edit' | 'copy' | 'move' | 'delete' | 'share' | 'list' | 'grid' | 'moon' | 'sun' | 'close' | 'more' | 'retry' | 'stop'
   | 'broom' | 'gear' | 'link' | 'info' | 'folder-tree' | 'check' | 'warning' | 'play' | 'pause' | 'zoom-in' | 'zoom-out'
   | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock'
@@ -16,6 +16,7 @@ const ICONS: Record<IconName, string> = {
   refresh: '<path d="M13 8a5 5 0 1 1-1.46-3.54M13 2.5v3h-3"/>',
   search: '<circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/>',
   'chevron-down': '<path d="M4 6l4 4 4-4"/>',
+  'chevron-up': '<path d="M4 10l4-4 4 4"/>',
   'chevron-right': '<path d="M6 4l4 4-4 4"/>',
   upload: '<path d="M8 11.5V3M4.5 6.5L8 3l3.5 3.5M3 13.5h10"/>',
   plus: '<path d="M8 3v10M3 8h10" stroke-width="1.6"/>',

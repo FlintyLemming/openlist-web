@@ -1,0 +1,156 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { UploadHooks, UploadOpts } from '~/api/upload'
+import { batchDirs, createUploadQueue, MAX_CONCURRENT } from '~/state/uploads'
+
+const flush = () => new Promise((r) => setTimeout(r, 0))
+const fileOf = (name: string) => new File(['x'], name)
+const opts = { overwrite: false, asTask: false }
+
+/** An upload function the test finishes by hand: `done(i)` resolves the i-th call, `fail(i, msg)` rejects it. */
+function controllable() {
+  const calls: { file: File; dst: string; o: UploadOpts; h: UploadHooks; resolve: () => void; reject: (e: unknown) => void }[] = []
+  const uploadFn = vi.fn(
+    (file: File, dst: string, o: UploadOpts, h: UploadHooks) =>
+      new Promise<void>((resolve, reject) => {
+        calls.push({ file, dst, o, h, resolve, reject })
+        h.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+      }),
+  )
+  return { calls, uploadFn, done: (i: number) => calls[i]!.resolve(), fail: (i: number, msg: string) => calls[i]!.reject(new Error(msg)) }
+}
+
+function setup(passwordFor = (_dir: string) => '') {
+  const c = controllable()
+  const onFinished = vi.fn()
+  const q = createUploadQueue({ uploadFn: c.uploadFn, onFinished, passwordFor })
+  return { ...c, onFinished, q }
+}
+
+const statuses = (q: ReturnType<typeof createUploadQueue>) => q.uploads().map((u) => u.status)
+
+describe('upload queue', () => {
+  it('runs at most two uploads at once', async () => {
+    const { q, uploadFn, done } = setup()
+    q.enqueue(['a', 'b', 'c', 'd', 'e'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+    expect(MAX_CONCURRENT).toBe(2)
+    expect(statuses(q)).toEqual(['uploading', 'uploading', 'pending', 'pending', 'pending'])
+    expect(q.activeCount()).toBe(5)
+    done(0)
+    await flush()
+    expect(statuses(q)).toEqual(['done', 'uploading', 'uploading', 'pending', 'pending'])
+    expect(uploadFn).toHaveBeenCalledTimes(3)
+    for (let i = 1; i < 5; i++) {
+      done(i)
+      await flush()
+      expect(statuses(q).filter((s) => s === 'uploading').length).toBeLessThanOrEqual(2)
+    }
+    expect(statuses(q)).toEqual(['done', 'done', 'done', 'done', 'done'])
+    expect(q.activeCount()).toBe(0)
+  })
+
+  it('cancel aborts the signal and marks canceled', async () => {
+    const { q, calls, uploadFn } = setup()
+    q.enqueue(['a', 'b', 'c', 'd'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+    const [a, , , d] = q.uploads().map((u) => u.id)
+    q.cancel(d!) // queued: it never starts
+    q.cancel(a!) // running: its request is aborted and its slot goes to the next one
+    expect(calls[0]!.h.signal.aborted).toBe(true)
+    await flush()
+    expect(statuses(q)).toEqual(['canceled', 'uploading', 'uploading', 'canceled'])
+    expect(uploadFn).toHaveBeenCalledTimes(3)
+    expect(q.activeCount()).toBe(2)
+  })
+
+  it('retry re-queues a failed item', async () => {
+    const { q, calls, uploadFn, fail, done } = setup()
+    q.enqueue([{ file: fileOf('a'), relPath: 'a' }], '/d', opts)
+    calls[0]!.h.onProgress(40, 1000)
+    fail(0, 'no space')
+    await flush()
+    expect(q.uploads()[0]).toMatchObject({ status: 'error', error: 'no space', speed: 0 })
+    q.retry(q.uploads()[0]!.id)
+    expect(q.uploads()[0]).toMatchObject({ status: 'uploading', progress: 0 })
+    expect(q.uploads()[0]!.error).toBeUndefined()
+    expect(uploadFn).toHaveBeenCalledTimes(2)
+    expect(calls[1]!.file).toBe(calls[0]!.file)
+    done(1)
+    await flush()
+    expect(statuses(q)).toEqual(['done'])
+  })
+
+  it('retry can take new options, e.g. overwrite after "file exists"', async () => {
+    const { q, calls, fail } = setup()
+    q.enqueue([{ file: fileOf('a'), relPath: 'a' }], '/d', opts)
+    fail(0, 'file exists')
+    await flush()
+    q.retry(q.uploads()[0]!.id, { overwrite: true, asTask: false })
+    expect(calls[1]!.o).toEqual({ overwrite: true, asTask: false, password: '' })
+  })
+
+  it('builds the destination path from targetDir and relPath', () => {
+    const { q, calls } = setup((d) => (d === '/本地存储' ? 'pw' : ''))
+    q.enqueue([{ file: fileOf('b.txt'), relPath: 'A/b.txt' }], '/本地存储', { overwrite: true, asTask: true })
+    expect(calls[0]!.dst).toBe('/本地存储/A/b.txt')
+    expect(calls[0]!.o).toEqual({ overwrite: true, asTask: true, password: 'pw' })
+    expect(q.uploads()[0]).toMatchObject({ name: 'b.txt', relPath: 'A/b.txt', dir: '/本地存储', size: 1, status: 'uploading' })
+  })
+
+  it('invalidates the target directory when an upload finishes', async () => {
+    const { q, onFinished, done } = setup()
+    q.enqueue([{ file: fileOf('b.txt'), relPath: 'b.txt' }], '/本地存储', opts)
+    expect(onFinished).not.toHaveBeenCalled()
+    done(0)
+    await flush()
+    expect(onFinished.mock.calls).toEqual([['/本地存储']])
+  })
+
+  it('also refreshes each folder created on the way to the file', async () => {
+    const { q, onFinished, done } = setup()
+    q.enqueue([{ file: fileOf('d.txt'), relPath: 'A/C/d.txt' }], '/x', opts)
+    done(0)
+    await flush()
+    expect(onFinished.mock.calls).toEqual([['/x'], ['/x/A'], ['/x/A/C']])
+  })
+
+  it('never moves progress backwards and clears the speed in the backend phase', () => {
+    const { q, calls } = setup()
+    q.enqueue([{ file: fileOf('a'), relPath: 'a' }], '/d', opts)
+    const h = calls[0]!.h
+    h.onProgress(60, 500)
+    h.onProgress(30, 400)
+    expect(q.uploads()[0]).toMatchObject({ progress: 60, speed: 400 })
+    h.onStatus('backending')
+    expect(q.uploads()[0]).toMatchObject({ status: 'backending', speed: 0 })
+  })
+
+  it('clears finished items and keeps running ones', async () => {
+    const { q, done, fail } = setup()
+    q.enqueue(['a', 'b', 'c'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+    done(0)
+    fail(1, 'boom')
+    await flush()
+    expect(statuses(q)).toEqual(['done', 'error', 'uploading'])
+    q.clearFinished()
+    expect(q.uploads().map((u) => u.name)).toEqual(['c'])
+  })
+})
+
+describe('batchDirs', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('re-lists finished folders together, at most once a second', async () => {
+    vi.useFakeTimers()
+    const run = vi.fn()
+    const add = batchDirs(run)
+    add('/a')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(run.mock.calls).toEqual([[['/a']]])
+    add('/a')
+    add('/b')
+    add('/a')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(run).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(run.mock.calls[1]).toEqual([['/a', '/b']])
+  })
+})

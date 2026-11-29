@@ -59,6 +59,19 @@ export function contextMenu(c: ActionCtx): MenuItem[] {
   return c.target === 'blank' ? [...items, ...(items.length ? [{ separator: true } as const] : []), ...viewItems()] : items
 }
 
+/** The toolbar's 上传 menu: files or a folder, then the two options every upload uses, remembered (spec §8.9). */
+export function uploadMenu(c: ActionCtx): MenuItem[] {
+  const opt = (key: 'uploadOverwrite' | 'uploadAsTask', label: string): MenuItem => ({
+    id: key, label, icon: prefs[key] ? 'check' : undefined, onSelect: () => setPref(key, !prefs[key]),
+  })
+  return [
+    ...menuItems(['upload', 'uploadFolder'], c, false),
+    { separator: true },
+    opt('uploadOverwrite', t('upload.overwrite')),
+    opt('uploadAsTask', t('upload.as_task')),
+  ]
+}
+
 /** List / grid and row height, shared by the toolbar's view menu and the blank-area menu. */
 export function viewItems(): MenuItem[] {
   const pick = (id: string, label: string, on: boolean, set: () => void): MenuItem => ({ id, label, icon: on ? 'check' : undefined, onSelect: set })

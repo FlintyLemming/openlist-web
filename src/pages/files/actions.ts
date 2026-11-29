@@ -90,8 +90,8 @@ const DEFS: Def[] = [
   { id: 'details', label: 'act.details', icon: 'info', perm: always, shape: single, run: ops.details },
   { id: 'mkdir', label: 'act.mkdir', icon: 'plus', perm: canWrite, shape: (c) => c.target === 'blank', run: ops.mkdir },
   { id: 'newFile', label: 'act.newFile', perm: canWrite, shape: (c) => c.target === 'blank', run: ops.newFile },
-  { id: 'upload', label: 'act.upload', icon: 'upload', perm: canWrite, shape: (c) => c.target === 'blank', run: () => {} }, // Task 12
-  { id: 'uploadFolder', label: 'act.uploadFolder', perm: canWrite, shape: (c) => c.target === 'blank', run: () => {} }, // Task 12
+  { id: 'upload', label: 'act.upload', icon: 'upload', perm: canWrite, shape: (c) => c.target === 'blank', run: (c) => ops.upload(c, false) },
+  { id: 'uploadFolder', label: 'act.uploadFolder', perm: canWrite, shape: (c) => c.target === 'blank', run: (c) => ops.upload(c, true) },
   {
     id: 'paste', label: 'act.paste', shortcut: `${MOD}V`,
     perm: (c) => !!c.clip && canWrite(c) && c.can(c.clip.mode === 'cut' ? Perm.Move : Perm.Copy),

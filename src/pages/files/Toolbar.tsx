@@ -7,7 +7,7 @@ import { Segmented } from '~/ui/Segmented'
 import { openMenu } from '~/ui/Menu'
 import type { IconName } from '~/ui/Icon'
 import { actionById, runAction, type ActionId } from './actions'
-import { buildCtx, menuItems, viewItems } from './menus'
+import { buildCtx, menuItems, uploadMenu, viewItems } from './menus'
 
 interface Tool {
   id: ActionId
@@ -110,7 +110,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           icon="upload"
           caret
           onMouseDown={keepFocus}
-          onClick={(e) => openMenu(rect(e), menuItems(['upload', 'uploadFolder'], buildCtx(props.open, 'blank'), false))}
+          onClick={(e) => openMenu(rect(e), uploadMenu(buildCtx(props.open, 'blank')))}
         >
           {t('tool.upload')}
         </Button>

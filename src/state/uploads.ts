@@ -1,0 +1,167 @@
+import type { Accessor } from 'solid-js'
+import { createStore } from 'solid-js/store'
+import { uploadFile } from '~/api/multipart'
+import { NetworkError, type UploadHooks, type UploadOpts } from '~/api/upload'
+import { t } from '~/i18n'
+import { basename, joinPath, normalizePath } from '~/lib/path'
+import { refreshDirs } from '~/pages/files/ops'
+import { storedPasswordFor } from './files'
+
+export type UploadStatus = 'pending' | 'uploading' | 'backending' | 'done' | 'error' | 'canceled'
+
+export interface UploadItem {
+  id: string
+  name: string
+  /** Path below `dir`, with the folders of a folder upload (`A/b.txt`). */
+  relPath: string
+  /** The folder the upload was started in. */
+  dir: string
+  size: number
+  status: UploadStatus
+  /** 0–100, never backwards within one attempt. */
+  progress: number
+  /** Bytes per second while uploading, else 0. */
+  speed: number
+  error?: string
+}
+
+export const MAX_CONCURRENT = 2
+
+type UploadFn = (file: File, dstPath: string, o: UploadOpts, h: UploadHooks) => Promise<void>
+
+export const isActive = (s: UploadStatus): boolean => s === 'pending' || s === 'uploading' || s === 'backending'
+const isRunning = (s: UploadStatus) => s === 'uploading' || s === 'backending'
+
+/** The folder the upload started in and every folder on the way to the file: their listings change when it lands. */
+function foldersTouched(dir: string, relPath: string): string[] {
+  const out = [dir]
+  for (const seg of relPath.split('/').slice(0, -1)) out.push(joinPath(out[out.length - 1]!, seg))
+  return out
+}
+
+const messageOf = (e: unknown): string =>
+  e instanceof NetworkError ? t('upload.network_error') : e instanceof Error && e.message ? e.message : String(e)
+
+/**
+ * The upload queue (spec §8.9): files wait in order and at most `max` upload at once. `onFinished(dir)` is called for each
+ * folder whose listing an upload changed.
+ */
+export function createUploadQueue(deps: { uploadFn: UploadFn; onFinished: (dir: string) => void; passwordFor: (dir: string) => string; max?: number }) {
+  const max = deps.max ?? MAX_CONCURRENT
+  const [state, setState] = createStore<{ items: UploadItem[] }>({ items: [] })
+  /** What an item needs to run again; `ctrl` belongs to its current attempt. */
+  const jobs = new Map<string, { file: File; o: { overwrite: boolean; asTask: boolean }; ctrl?: AbortController }>()
+  let seq = 0
+
+  const find = (id: string) => state.items.find((i) => i.id === id)
+  const patch = (id: string, p: Partial<UploadItem>) => setState('items', (i) => i.id === id, p)
+
+  const uploads: Accessor<UploadItem[]> = () => state.items
+  const activeCount: Accessor<number> = () => state.items.reduce((n, i) => n + (isActive(i.status) ? 1 : 0), 0)
+
+  function pump(): void {
+    let running = state.items.filter((i) => isRunning(i.status)).length
+    for (const it of state.items) {
+      if (running >= max) return
+      if (it.status !== 'pending') continue
+      running++
+      void run(it.id)
+    }
+  }
+
+  async function run(id: string): Promise<void> {
+    const job = jobs.get(id)
+    const it = find(id)
+    if (!job || !it) return
+    const ctrl = new AbortController()
+    job.ctrl = ctrl
+    const live = () => !ctrl.signal.aborted // a canceled attempt must not touch the item again
+    patch(id, { status: 'uploading', progress: 0, speed: 0, error: undefined })
+    try {
+      await deps.uploadFn(job.file, joinPath(it.dir, it.relPath), { ...job.o, password: deps.passwordFor(it.dir) }, {
+        signal: ctrl.signal,
+        onProgress: (p, speed) => {
+          if (live()) patch(id, { progress: Math.max(find(id)?.progress ?? 0, Math.min(100, p)), speed })
+        },
+        onStatus: (s) => {
+          if (live()) patch(id, s === 'backending' ? { status: s, speed: 0 } : { status: s })
+        },
+      })
+      if (!live()) return
+      patch(id, { status: 'done', progress: 100, speed: 0 })
+      for (const d of foldersTouched(it.dir, it.relPath)) deps.onFinished(d)
+    } catch (e) {
+      if (live()) patch(id, { status: 'error', speed: 0, error: messageOf(e) })
+    } finally {
+      if (job.ctrl === ctrl) job.ctrl = undefined
+      pump()
+    }
+  }
+
+  function enqueue(files: { file: File; relPath: string }[], targetDir: string, o: { overwrite: boolean; asTask: boolean }): void {
+    const dir = normalizePath(targetDir)
+    const added = files.map(({ file, relPath }): UploadItem => {
+      const id = `up${++seq}`
+      const rel = normalizePath(relPath).slice(1)
+      jobs.set(id, { file, o: { overwrite: o.overwrite, asTask: o.asTask } })
+      return { id, name: basename(rel), relPath: rel, dir, size: file.size, status: 'pending', progress: 0, speed: 0 }
+    })
+    setState('items', (l) => [...l, ...added])
+    pump()
+  }
+
+  /** Stops a queued or running upload; its slot goes to the next one in line. */
+  function cancel(id: string): void {
+    const it = find(id)
+    if (!it || !isActive(it.status)) return
+    patch(id, { status: 'canceled', speed: 0 })
+    jobs.get(id)?.ctrl?.abort()
+    pump()
+  }
+
+  /** Queues a failed or canceled upload again, from the start; `o` replaces its options (the user may have changed them). */
+  function retry(id: string, o?: { overwrite: boolean; asTask: boolean }): void {
+    const it = find(id)
+    const job = jobs.get(id)
+    if (!it || !job || (it.status !== 'error' && it.status !== 'canceled')) return
+    if (o) job.o = { overwrite: o.overwrite, asTask: o.asTask }
+    patch(id, { status: 'pending', progress: 0, speed: 0, error: undefined })
+    pump()
+  }
+
+  /** Drops everything that is no longer running: done, failed and canceled. */
+  function clearFinished(): void {
+    for (const i of state.items) if (!isActive(i.status)) jobs.delete(i.id)
+    setState('items', (l) => l.filter((i) => isActive(i.status)))
+  }
+
+  return { uploads, activeCount, enqueue, cancel, retry, clearFinished }
+}
+
+/**
+ * Collects folders and hands them to `run` together, at once for the first and then at most once per `gap` ms, so a
+ * 200-file folder upload re-lists its folders a few times rather than 200.
+ */
+export function batchDirs(run: (dirs: string[]) => unknown, gap = 1000): (dir: string) => void {
+  const pending = new Set<string>()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let last = -Infinity
+  return (dir) => {
+    pending.add(dir)
+    if (timer !== undefined) return
+    timer = setTimeout(() => {
+      timer = undefined
+      last = Date.now()
+      const dirs = [...pending]
+      pending.clear()
+      void run(dirs)
+    }, Math.max(0, last + gap - Date.now()))
+  }
+}
+
+/** The app's queue: finished uploads re-list their folders in place (scroll and selection stay) and in the folder tree. */
+export const uploadQueue = createUploadQueue({
+  uploadFn: uploadFile,
+  onFinished: batchDirs((dirs) => refreshDirs(dirs)),
+  passwordFor: storedPasswordFor,
+})

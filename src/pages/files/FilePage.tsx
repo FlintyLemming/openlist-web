@@ -28,6 +28,7 @@ import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
 import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
+import { DropZone } from './upload/DropZone'
 import type { FileViewApi, FileViewProps } from './view'
 
 const MIN_TREE = 160
@@ -256,6 +257,7 @@ export function FilePage() {
         </section>
       </div>
       <StatusBar count={count()} selected={selectedObjs()} details={dir.mountDetails(path())} pager={pager()} />
+      <DropZone />
     </div>
   )
 }
