@@ -71,6 +71,12 @@
 .ft-hb:hover {
   color: var(--t1);
 }
+.ft-hb.plain {
+  cursor: default;
+}
+.ft-hb.plain:hover {
+  color: inherit;
+}
 .ft-h.r .ft-hb {
   justify-content: flex-end;
 }
@@ -242,4 +248,109 @@
 .pager .icon-btn {
   width: 22px;
   height: 22px;
+}
+
+/* Search box (address row) */
+.search {
+  position: relative;
+  flex-shrink: 0;
+  width: 220px;
+  height: var(--h-ctl);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ctl);
+  color: var(--t3);
+}
+.search:focus-within {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px var(--focus-glow);
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--t1);
+}
+.search input::placeholder {
+  color: var(--t3);
+}
+.search-menu {
+  position: absolute;
+  top: calc(100% + 2px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  padding: 4px 0;
+  background: var(--canvas);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: var(--shadow-menu);
+}
+.search-opt {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 0 8px;
+  color: var(--t1);
+  white-space: nowrap;
+  cursor: default;
+}
+.search-opt:hover {
+  background: var(--hover);
+}
+.ft-loc {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ft-loc:hover {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+/* Folder header text and readme */
+.rm-box {
+  margin: 8px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  background: var(--canvas);
+}
+.rm-head {
+  padding: 8px 12px;
+}
+.rm-bar {
+  width: 100%;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  background: var(--head);
+  color: var(--t2);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.rm-body {
+  padding: 8px 14px 12px;
 }

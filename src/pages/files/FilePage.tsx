@@ -5,6 +5,7 @@ import { t } from '~/i18n'
 import { basename, dirname, joinPath } from '~/lib/path'
 import { dir, setStoredPassword } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
+import { search, setFilterText } from '~/state/search'
 import { hrefFor, loc, navigate } from '~/state/router'
 import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs } from '~/state/selection'
 import { setting, settingNum } from '~/state/session'
@@ -14,6 +15,7 @@ import { InfoBar, Spinner } from '~/ui/Feedback'
 import { FolderTree } from '~/ui/FolderTree'
 import { toast } from '~/ui/Toast'
 import { AddressBar } from './AddressBar'
+import { Announcement } from './Announcement'
 import { EmptyState } from './EmptyState'
 import { FileGrid } from './FileGrid'
 import { FileTable } from './FileTable'
@@ -21,6 +23,9 @@ import { runAction, type ActionId } from './actions'
 import { createListKeys } from './listKeys'
 import { buildCtx, contextMenu } from './menus'
 import { PasswordPrompt } from './PasswordPrompt'
+import { HeaderBlock, ReadmeBlock } from './ReadmePanel'
+import { SearchBox } from './SearchBox'
+import { SearchResults } from './SearchResults'
 import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
 import type { FileViewApi, FileViewProps } from './view'
@@ -32,6 +37,8 @@ export function FilePage() {
   const path = createMemo(() => loc().path)
   const mode = () => setting('pagination_type') || 'all'
   const page = createMemo(() => (mode() === 'pagination' ? Math.max(1, Math.floor(Number(loc().query.get('page'))) || 1) : 1))
+  const q = createMemo(() => loc().query.get('q') ?? '')
+  const searching = () => !!q()
   const [dragW, setDragW] = createSignal<number | null>(null)
   const treeW = () => dragW() ?? prefs.treeWidth
 
@@ -42,6 +49,9 @@ export function FilePage() {
       void dir.open(p, { page: pg })
     }),
   )
+  // A new folder starts unfiltered; keywords in the address run an index search below it.
+  createEffect(on(path, () => setFilterText('')))
+  createEffect(on([path, q], ([p, kw]) => (kw ? void search.start(p, kw) : search.stop())))
 
   let view: FileViewApi | undefined
   // Entering or leaving a folder from the list keeps focus (and keyboard mode) in the remounted list.
@@ -52,8 +62,13 @@ export function FilePage() {
     navigate(to)
   }
   const open = (o: Obj) => {
-    if (o.is_dir) go(joinPath(path(), o.name))
-    else toast.info(t('files.open_soon')) // Task 13 opens the viewer here
+    const full = joinPath(path(), o.name)
+    if (o.is_dir) go(full)
+    else if (searching()) {
+      // A hit: its folder opens with the file selected (Task 13 opens the viewer from here too).
+      selectOnOpen(dirname(full), basename(full))
+      go(dirname(full))
+    } else toast.info(t('files.open_soon')) // Task 13 opens the viewer here
   }
   const up = () => {
     const p = path()
@@ -74,7 +89,13 @@ export function FilePage() {
 
   // Auto load more: each fresh report that the list end is in view asks for one more page.
   const [near, setNear] = createSignal(false)
-  createEffect(on(near, (n) => n && mode() === 'auto_load_more' && dir.data()?.hasMore && void dir.loadMore()))
+  createEffect(
+    on(near, (n) => {
+      if (!n) return
+      if (searching()) void search.loadMore()
+      else if (mode() === 'auto_load_more' && dir.data()?.hasMore) void dir.loadMore()
+    }),
+  )
 
   const viewProps: FileViewProps = {
     get objs() {
@@ -84,16 +105,30 @@ export function FilePage() {
       return sel()
     },
     get onNearEnd() {
-      return mode() === 'auto_load_more' ? setNear : undefined
+      return searching() || mode() === 'auto_load_more' ? setNear : undefined
+    },
+    get where() {
+      return searching() ? { of: (o: Obj) => dirname(joinPath(path(), o.name)), go: (p: string) => navigate(p) } : undefined
+    },
+    // Non-keyed Show: the blocks stay mounted while pages append or the listing refreshes.
+    get before() {
+      return <Show when={!searching() && dir.data()}>{(d) => <HeaderBlock d={d()} />}</Show>
     },
     get after() {
       return (
-        <Show when={mode() === 'load_more' && dir.data()?.hasMore}>
-          <div class="fp-more">
-            <Button onMouseDown={(e) => e.preventDefault()} onClick={() => void dir.loadMore()}>
-              {t('files.load_more')}
-            </Button>
-          </div>
+        <Show when={!searching() && dir.data()}>
+          {(d) => (
+            <>
+              <Show when={mode() === 'load_more' && d().hasMore}>
+                <div class="fp-more">
+                  <Button onMouseDown={(e) => e.preventDefault()} onClick={() => void dir.loadMore()}>
+                    {t('files.load_more')}
+                  </Button>
+                </div>
+              </Show>
+              <ReadmeBlock d={d()} />
+            </>
+          )}
         </Show>
       )
     },
@@ -110,12 +145,13 @@ export function FilePage() {
   }
 
   const count = () => {
+    if (searching()) return search.hasMore() ? search.total() : visibleObjs().length
     const d = dir.data()
-    return !d ? 0 : d.hasMore || mode() === 'pagination' ? d.total : d.objs.length
+    return !d ? 0 : d.hasMore || mode() === 'pagination' ? d.total : visibleObjs().length
   }
   const pager = () => {
     const d = dir.data()
-    if (mode() !== 'pagination' || !d) return undefined
+    if (searching() || mode() !== 'pagination' || !d) return undefined
     const pages = Math.max(1, Math.ceil(d.total / settingNum('default_page_size', 30)))
     return { page: page(), pages, go: (p: number) => navigate(path(), { query: { page: p > 1 ? String(p) : undefined } }) }
   }
@@ -144,8 +180,9 @@ export function FilePage() {
 
   return (
     <div class="fp">
+      <Announcement />
       <AddressBar path={path()} onRefresh={() => void dir.open(path(), { page: page(), refresh: true })}>
-        {/* Task 11: search box */}
+        <SearchBox path={path()} q={q()} />
       </AddressBar>
       <div class="fp-tools">
         <Toolbar open={open} />
@@ -170,9 +207,6 @@ export function FilePage() {
         </Show>
         <section class="fp-main">
           <Switch>
-            <Match when={dir.state().kind === 'loading'}>
-              <div class="fp-center"><Spinner /></div>
-            </Match>
             <Match when={dir.state().kind === 'need-password'}>
               <PasswordPrompt onSubmit={dir.submitPassword} />
             </Match>
@@ -184,6 +218,12 @@ export function FilePage() {
                 <InfoBar>{t('files.load_failed')}: {(dir.state() as { message: string }).message}</InfoBar>
                 <Button variant="primary" onClick={() => void dir.retry()}>{t('common.retry')}</Button>
               </div>
+            </Match>
+            <Match when={searching()}>
+              <SearchResults view={viewProps} />
+            </Match>
+            <Match when={dir.state().kind === 'loading'}>
+              <div class="fp-center"><Spinner /></div>
             </Match>
             <Match when={dir.data()?.objs.length === 0 && !dir.data()?.hasMore}>
               <EmptyState kind="empty" />

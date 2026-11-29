@@ -3,6 +3,7 @@ import type { Obj } from '~/api/types'
 import { t, type DictKey } from '~/i18n'
 import { fileKind, typeLabel } from '~/lib/filetype'
 import { formatDate, formatSize } from '~/lib/format'
+import { basename } from '~/lib/path'
 import { nextSort, type SortKey } from '~/lib/sort'
 import { prefs, setPref, type Prefs } from '~/state/prefs'
 import { FileIcon } from '~/ui/FileIcon'
@@ -16,6 +17,7 @@ const CHECK_W = 32
 const NAME_MIN = 120
 const MIN_W = 48
 const MAX_W = 480
+const WHERE_W = 220
 const LABEL: Record<SortKey, DictKey> = {
   name: 'col.name',
   size: 'col.size',
@@ -35,11 +37,12 @@ export function FileTable(props: FileViewProps) {
   const isCursor = createSelector(() => props.sel.cursor)
   const rh = () => prefs.rowHeight
 
-  const cols = (): Col[] => (prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified'])
+  // Search hits have no dates, so their view swaps the date columns for the location.
+  const cols = (): Col[] => (props.where ? ['size', 'type'] : prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified'])
   const [drag, setDrag] = createSignal<{ col: Col; w: number } | null>(null)
   const width = (c: Col) => (drag()?.col === c ? drag()!.w : prefs.colWidths[c])
-  const tracks = () => `${CHECK_W}px minmax(${NAME_MIN}px, 1fr) ${cols().map((c) => `${width(c)}px`).join(' ')}`
-  const minWidth = () => CHECK_W + NAME_MIN + cols().reduce((s, c) => s + width(c), 0)
+  const tracks = () => `${CHECK_W}px minmax(${NAME_MIN}px, 1fr) ${props.where ? `${WHERE_W}px ` : ''}${cols().map((c) => `${width(c)}px`).join(' ')}`
+  const minWidth = () => CHECK_W + NAME_MIN + (props.where ? WHERE_W : 0) + cols().reduce((s, c) => s + width(c), 0)
 
   const startResize = (c: Col, e: PointerEvent & { currentTarget: HTMLElement }) => {
     e.preventDefault()
@@ -103,11 +106,18 @@ export function FileTable(props: FileViewProps) {
     <div class="ft-head" role="row" aria-rowindex="1" onContextMenu={headMenu}>
       <div class="ft-h" role="columnheader" />
       <Head by="name" />
+      <Show when={props.where}>
+        <div class="ft-h" role="columnheader">
+          <span class="ft-hb plain">{t('search.where')}</span>
+        </div>
+      </Show>
       <Head by="size" right col="size" />
       <Head by="type" col="type" />
-      <Head by="modified" col="modified" />
-      <Show when={prefs.showCreated}>
-        <Head by="created" col="created" />
+      <Show when={!props.where}>
+        <Head by="modified" col="modified" />
+        <Show when={prefs.showCreated}>
+          <Head by="created" col="created" />
+        </Show>
       </Show>
     </div>
   )
@@ -136,14 +146,36 @@ export function FileTable(props: FileViewProps) {
         <div class="ft-c ft-nm" role="gridcell">
           <FileIcon kind={fileKind(o())} />
           <a href={props.hrefOf(o())} tabindex="-1" draggable={false}>
-            {o().name}
+            {props.where ? basename(o().name) : o().name}
           </a>
         </div>
+        <Show when={props.where}>
+          {(w) => (
+            <div class="ft-c m" role="gridcell">
+              <button
+                type="button"
+                class="ft-loc"
+                tabindex="-1"
+                title={w().of(o())}
+                onMouseDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  w().go(w().of(o()))
+                }}
+                onDblClick={(e) => e.stopPropagation()}
+              >
+                {w().of(o())}
+              </button>
+            </div>
+          )}
+        </Show>
         <div class="ft-c m r" role="gridcell">{o().is_dir ? '' : formatSize(o().size)}</div>
         <div class="ft-c m" role="gridcell">{label(o())}</div>
-        <div class="ft-c m" role="gridcell">{formatDate(o().modified)}</div>
-        <Show when={prefs.showCreated}>
-          <div class="ft-c m" role="gridcell">{formatDate(o().created)}</div>
+        <Show when={!props.where}>
+          <div class="ft-c m" role="gridcell">{formatDate(o().modified)}</div>
+          <Show when={prefs.showCreated}>
+            <div class="ft-c m" role="gridcell">{formatDate(o().created)}</div>
+          </Show>
         </Show>
       </div>
     )
@@ -182,7 +214,12 @@ export function FileTable(props: FileViewProps) {
         count={props.objs.length}
         rowHeight={rh()}
         stickyTop={HEAD_H}
-        before={header}
+        before={
+          <>
+            {props.before}
+            {header}
+          </>
+        }
         after={
           <>
             {end}

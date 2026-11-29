@@ -47,14 +47,11 @@ export const fsRemove = (dir: string, names: string[]): Promise<Resp<null>> => p
 
 export const fsRemoveEmptyDirs = (srcDir: string): Promise<Resp<null>> => post('/fs/remove_empty_directory', { src_dir: srcDir })
 
-export const fsSearch = (o: {
-  parent: string
-  keywords: string
-  page: number
-  perPage: number
-  password?: string
-}): Promise<Resp<{ content: (Pick<Obj, 'name' | 'size' | 'is_dir' | 'type'> & { parent: string })[] | null; total: number }>> =>
-  post('/fs/search', { parent: o.parent, keywords: o.keywords, scope: 0, page: o.page, per_page: o.perPage, password: o.password ?? '' })
+export const fsSearch = (
+  o: { parent: string; keywords: string; page: number; perPage: number; password?: string },
+  signal?: AbortSignal,
+): Promise<Resp<{ content: (Pick<Obj, 'name' | 'size' | 'is_dir' | 'type'> & { parent: string })[] | null; total: number }>> =>
+  post('/fs/search', { parent: o.parent, keywords: o.keywords, scope: 0, page: o.page, per_page: o.perPage, password: o.password ?? '' }, signal)
 
 export const fsDecompress = (o: {
   srcDir: string

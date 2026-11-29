@@ -24,6 +24,20 @@ beforeEach(async () => {
 const names = () => [...S.sel().selected].sort()
 
 describe('selection state', () => {
+  it('applies the name filter to the visible list and drops selected names it hides', async () => {
+    const { setFilterText } = await import('~/state/search')
+    fsList.mockResolvedValue(ok([obj('Show.S01E01.mkv'), obj('Show.S01E02.mkv'), obj('poster.jpg')]))
+    await dir.open('/x')
+    S.dispatchSel({ t: 'all' })
+    setFilterText('e02')
+    expect(S.visibleOrder()).toEqual(['Show.S01E02.mkv'])
+    expect(names()).toEqual(['Show.S01E02.mkv'])
+    S.dispatchSel({ t: 'all' })
+    expect(S.selectedObjs().map((o) => o.name)).toEqual(['Show.S01E02.mkv'])
+    setFilterText('')
+    expect(S.visibleOrder()).toHaveLength(3)
+  })
+
   it('orders names by the current sort with folders first', async () => {
     fsList.mockResolvedValue(ok([obj('b.txt', false, 5), obj('a10.txt', false, 9), obj('a2.txt', false, 7), obj('zdir', true)]))
     await dir.open('/x')

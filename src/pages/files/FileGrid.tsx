@@ -110,6 +110,7 @@ export function FileGrid(props: FileViewProps) {
         class="fg-body"
         count={rows()}
         rowHeight={ROW_H}
+        before={props.before}
         after={
           <>
             {end}

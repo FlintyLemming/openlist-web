@@ -16,7 +16,11 @@ export interface FileViewProps {
   onKeyDown?: (e: KeyboardEvent) => void
   /** Reports whether the end of the list is within 5 rows of the viewport (auto load more). */
   onNearEnd?: (near: boolean) => void
+  /** Rendered above the column header (the folder's header text). */
+  before?: JSX.Element
   after?: JSX.Element
+  /** Search results: adds a 位置 column (the folder of each hit; `go` opens it) and shows names without their folder. */
+  where?: { of: (o: Obj) => string; go: (folder: string) => void }
   ref?: (api: FileViewApi) => void
 }
 

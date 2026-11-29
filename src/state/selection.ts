@@ -3,10 +3,12 @@ import type { Obj } from '~/api/types'
 import { locale, t, type DictKey } from '~/i18n'
 import { typeLabel } from '~/lib/filetype'
 import { normalizePath } from '~/lib/path'
+import { filterByName } from '~/lib/search'
 import { emptySel, reduceSel, type Sel, type SelAction } from '~/lib/selection'
 import { sortObjs } from '~/lib/sort'
 import { dir } from './files'
 import { prefs } from './prefs'
+import { filterText, search } from './search'
 
 const [sel, setSel] = createSignal<Sel>(emptySel)
 export { sel }
@@ -22,10 +24,12 @@ const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
 
 const derived = createRoot(() => {
   // Sorted once per listing / sort / language change; selection changes never re-sort.
-  const objs = createMemo<Obj[]>(() => {
+  const sorted = createMemo<Obj[]>(() => {
     const d = dir.data()
     return d ? sortObjs(d.objs, prefs.sort, locale(), label) : []
   })
+  // Search hits (server order) replace the folder listing; otherwise the box filters the sorted listing.
+  const objs = createMemo<Obj[]>(() => (search.query() ? search.objs() : filterByName(sorted(), filterText())))
   const order = createMemo(() => objs().map((o) => o.name))
   const index = createMemo(() => new Map(order().map((n, i) => [n, i])))
   // O(selected), in display order.
@@ -53,10 +57,14 @@ const derived = createRoot(() => {
       before = order()
     }),
   )
+  // Names that are no longer listed (filter typed, search started or left) drop out of the selection.
+  const prune = () => setSel((s) => reduceSel(s, { t: 'prune' }, order()))
+  createEffect(on(filterText, prune, { defer: true }))
+  createEffect(on(search.query, prune, { defer: true }))
   return { objs, order, index, selected }
 })
 
-/** The current listing in display order (sorted; Task 11 adds the name filter here). */
+/** The current listing in display order (sorted and name-filtered, or the search hits). */
 export const visibleObjs: Accessor<Obj[]> = derived.objs
 /** Names of `visibleObjs`, the order every selection action works against. */
 export const visibleOrder: Accessor<string[]> = derived.order
