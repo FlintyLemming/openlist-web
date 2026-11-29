@@ -34,7 +34,7 @@ describe('paste', () => {
     await runAction('paste', ctx({}))
     expect(api.fsMove).toHaveBeenCalledWith({ srcDir: '/x', dstDir: '/a', names: ['f'], conflict: 'overwrite' })
     expect(clip()).toBeNull()
-    expect(refresh).toHaveBeenCalledWith(['/x', '/a'])
+    expect(refresh).toHaveBeenCalledWith(['/x', '/a'], expect.objectContaining({ gone: ['/x/f', '/a/f'] }))
   })
 
   it('keeps a copy on the clipboard so it can be pasted again', async () => {
@@ -67,7 +67,20 @@ describe('other operations', () => {
     dialogs.del.mockResolvedValue(true)
     await runAction('delete', ctx({ target: 'multi', selection: [obj('a'), obj('b')] }))
     expect(api.fsRemove).toHaveBeenCalledWith('/a', ['a', 'b'])
-    expect(refresh).toHaveBeenCalledWith(['/a'])
+    expect(refresh).toHaveBeenCalledWith(['/a'], { gone: [] })
+  })
+
+  it('invalidates the whole subtree of deleted, renamed and moved folders', async () => {
+    dialogs.del.mockResolvedValue(true)
+    const sel = [obj('f'), obj('X', true)]
+    await runAction('delete', ctx({ target: 'multi', selection: sel }))
+    expect(refresh).toHaveBeenLastCalledWith(['/a'], { gone: ['/a/X'] })
+    dialogs.prompt.mockResolvedValue('Y')
+    await runAction('rename', ctx({ target: 'folder', selection: [obj('X', true)] }))
+    expect(refresh).toHaveBeenLastCalledWith(['/a'], { gone: ['/a/X'] })
+    dialogs.copyMove.mockResolvedValue({ dst: '/b', conflict: 'skip' })
+    await runAction('moveTo', ctx({ target: 'folder', selection: [obj('X', true)] }))
+    expect(refresh).toHaveBeenLastCalledWith(['/a', '/b'], { gone: ['/a/X', '/b/X'] })
   })
 
   it('does not delete when cancelled', async () => {
@@ -99,7 +112,7 @@ describe('other operations', () => {
     dialogs.copyMove.mockResolvedValue({ dst: '/b', conflict: 'merge' })
     await runAction('moveTo', ctx({ target: 'file', selection: [obj('a')] }))
     expect(api.fsMove).toHaveBeenCalledWith({ srcDir: '/a', dstDir: '/b', names: ['a'], conflict: 'skip' })
-    expect(refresh).toHaveBeenCalledWith(['/a', '/b'])
+    expect(refresh).toHaveBeenCalledWith(['/a', '/b'], { gone: [] })
   })
 
   it('does not report a failed rename as done', async () => {

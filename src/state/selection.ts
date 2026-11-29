@@ -40,6 +40,7 @@ const derived = createRoot(() => {
 
   // A new folder clears the selection; a refresh or appended page keeps what is still there.
   let shown: string | null = null
+  let before: string[] = []
   createEffect(
     on(dir.data, (d) => {
       if (!d) return // keep the selection while a refresh is loading
@@ -47,8 +48,9 @@ const derived = createRoot(() => {
       pick = null
       if (want !== null && index().has(want)) setSel(reduceSel(emptySel, { t: 'click', name: want }, order()))
       else if (d.path !== shown) setSel(emptySel)
-      else setSel((s) => reduceSel(s, { t: 'prune' }, order()))
+      else setSel((s) => reduceSel(s, { t: 'prune', prev: before }, order()))
       shown = d.path
+      before = order()
     }),
   )
   return { objs, order, index, selected }

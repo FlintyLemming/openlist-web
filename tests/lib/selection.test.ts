@@ -76,6 +76,13 @@ describe('reduceSel', () => {
     expect(reduceSel({ selected: new Set(['x']), anchor: 'x', cursor: 'x' }, { t: 'prune' }, O)).toMatchObject({ anchor: null, cursor: null })
   })
 
+  it('moves the cursor of a pruned item to its nearest surviving neighbour', () => {
+    const s = { selected: new Set(['c']), anchor: 'c', cursor: 'c' }
+    expect(reduceSel(s, { t: 'prune', prev: O }, ['a', 'b', 'd', 'e']).cursor).toBe('d')
+    expect(reduceSel({ ...s, cursor: 'e' }, { t: 'prune', prev: O }, ['a', 'b', 'c', 'd']).cursor).toBe('d')
+    expect(reduceSel(s, { t: 'prune', prev: O }, ['a', 'b', 'd', 'e']).selected.size).toBe(0)
+  })
+
   it('ignores keyboard moves in an empty list', () => {
     expect(reduceSel(emptySel, { t: 'move', delta: 1 }, [])).toEqual(emptySel)
     expect(reduceSel(emptySel, { t: 'end' }, [])).toEqual(emptySel)

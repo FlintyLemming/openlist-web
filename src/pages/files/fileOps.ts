@@ -22,6 +22,8 @@ import { pasteDialog } from './dialogs/PasteDialog'
 import { failed, noteTasks, refreshDirs } from './ops'
 
 const namesIn = (c: ActionCtx) => c.selection.map((o) => o.name)
+/** Paths of the selected folders in `folder`: what goes stale when they are renamed, moved, deleted or overwritten. */
+const foldersIn = (c: ActionCtx, folder = c.dir) => c.selection.filter((o) => o.is_dir).map((o) => joinPath(folder, o.name))
 /** Names already in the folder on screen (including ones hidden by `hide_files`). */
 const existingIn = (c: ActionCtx): string[] => (dir.data()?.path === c.dir ? dir.data()!.allObjs.map((o) => o.name) : [])
 
@@ -62,13 +64,13 @@ export async function rename(c: ActionCtx): Promise<void> {
   const name = await askName(c, t('act.rename'), o.name, !o.is_dir)
   if (name === null || failed(await fsRename(joinPath(c.dir, o.name), name))) return
   selectOnOpen(c.dir, name)
-  await refreshDirs([c.dir])
+  await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
 export async function batchRename(c: ActionCtx): Promise<void> {
   const pairs = await batchRenameDialog({ names: namesIn(c), existing: existingIn(c) })
   if (!pairs || failed(await fsBatchRename(c.dir, pairs))) return
-  await refreshDirs([c.dir])
+  await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
 export async function copyMove(c: ActionCtx, mode: 'copy' | 'move'): Promise<void> {
@@ -79,7 +81,8 @@ export async function copyMove(c: ActionCtx, mode: 'copy' | 'move'): Promise<voi
   const r = mode === 'copy' ? await fsCopy({ ...o, conflict: pick.conflict }) : await fsMove({ ...o, conflict: pick.conflict === 'merge' ? 'skip' : pick.conflict })
   if (failed(r)) return
   noteTasks(r)
-  await refreshDirs([c.dir, pick.dst])
+  // Folders that left, and same-named folders at the target that may have been replaced or merged into.
+  await refreshDirs([c.dir, pick.dst], { gone: [...(mode === 'move' ? foldersIn(c) : []), ...foldersIn(c, pick.dst)] })
 }
 
 export function toClip(c: ActionCtx, mode: 'copy' | 'cut'): void {
@@ -98,7 +101,8 @@ export async function paste(c: ActionCtx): Promise<void> {
   if (failed(r)) return
   noteTasks(r)
   if (clip.mode === 'cut') clearClip()
-  await refreshDirs([clip.dir, c.dir])
+  const under = (d: string) => clip.names.map((n) => joinPath(d, n))
+  await refreshDirs([clip.dir, c.dir], { gone: [...(clip.mode === 'cut' ? under(clip.dir) : []), ...under(c.dir)] })
 }
 
 export async function remove(c: ActionCtx): Promise<void> {
@@ -107,7 +111,7 @@ export async function remove(c: ActionCtx): Promise<void> {
   // A cut waiting to be pasted must not point at what is gone.
   const clip = c.clip
   if (clip && clip.dir === c.dir && clip.names.some((n) => names.includes(n))) clearClip()
-  await refreshDirs([c.dir])
+  await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
 export async function removeEmptyDirs(c: ActionCtx): Promise<void> {

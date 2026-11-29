@@ -20,7 +20,6 @@ import { FileTable } from './FileTable'
 import { runAction, type ActionId } from './actions'
 import { createListKeys } from './listKeys'
 import { buildCtx, contextMenu } from './menus'
-import { takeListFocus } from './ops'
 import { PasswordPrompt } from './PasswordPrompt'
 import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
@@ -105,8 +104,7 @@ export function FilePage() {
     onKeyDown,
     ref: (api) => {
       view = api
-      const keep = refocus ?? takeListFocus()
-      if (keep) api.focus(keep.keyboard)
+      if (refocus) api.focus(refocus.keyboard)
       refocus = null
     },
   }

@@ -19,7 +19,8 @@ export type SelAction =
   | { t: 'space' }
   | { t: 'all' }
   | { t: 'clear' }
-  | { t: 'prune' }
+  /** Drops names that left the list. `prev` (the order before) lets a cursor whose item is gone land on its nearest survivor. */
+  | { t: 'prune'; prev?: readonly string[] }
 
 const only = (name: string): Sel => ({ selected: new Set([name]), anchor: name, cursor: name })
 
@@ -80,7 +81,12 @@ export function reduceSel(s: Sel, a: SelAction, order: readonly string[]): Sel {
     case 'prune': {
       const present = new Set(order)
       const keep = (n: string | null) => (n !== null && present.has(n) ? n : null)
-      return { selected: new Set([...s.selected].filter((n) => present.has(n))), anchor: keep(s.anchor), cursor: keep(s.cursor) }
+      let cursor = keep(s.cursor)
+      if (cursor === null && s.cursor !== null && a.prev) {
+        const i = a.prev.indexOf(s.cursor)
+        cursor = a.prev.slice(i + 1).find((n) => present.has(n)) ?? a.prev.slice(0, Math.max(0, i)).reverse().find((n) => present.has(n)) ?? null
+      }
+      return { selected: new Set([...s.selected].filter((n) => present.has(n))), anchor: keep(s.anchor), cursor }
     }
   }
 }

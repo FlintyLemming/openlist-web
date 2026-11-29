@@ -10,7 +10,7 @@ import { Perm } from '~/state/session'
 import type { IconName } from '~/ui/Icon'
 import { toast } from '~/ui/Toast'
 import * as ops from './fileOps'
-import { holdListFocus, refreshDirs } from './ops'
+import { refreshDirs } from './ops'
 
 export type ActionTarget = 'file' | 'folder' | 'multi' | 'blank'
 
@@ -111,6 +111,5 @@ export const actionsFor = (c: ActionCtx): FileAction[] => ALL.filter((a) => a.wh
 export async function runAction(id: ActionId, c: ActionCtx): Promise<void> {
   const a = actionById(id)
   if (!a.when(c)) return
-  holdListFocus()
   await a.run(c)
 }

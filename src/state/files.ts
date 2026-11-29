@@ -99,23 +99,36 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
     }
   }
 
-  async function load(path: string, page: number, refresh: boolean): Promise<void> {
+  /** `silent` keeps whatever is on screen if the request fails; `span` > 1 re-fetches pages 1..span as one (load-more mode). */
+  async function load(path: string, page: number, refresh: boolean, o: { silent?: boolean; span?: number } = {}): Promise<void> {
+    const span = o.span ?? 1
     ctrl?.abort()
     const mine = new AbortController()
     ctrl = mine
     const id = ++seq
     const pwd = passwordFor(path, readPwds())
-    const resp = await deps.list({ path, password: pwd, page, perPage: deps.pageSize(), refresh }, mine.signal)
+    const merged = span > 1 && deps.pageSize() > 0
+    const resp = await deps.list(
+      merged
+        ? { path, password: pwd, page: 1, perPage: deps.pageSize() * span, refresh }
+        : { path, password: pwd, page, perPage: deps.pageSize(), refresh },
+      mine.signal,
+    )
     if (id !== seq || resp.code === -1) return
     if (resp.code === 200) {
       const all = resp.data.content ?? []
-      const d = build(path, page, all, resp.data)
-      cacheSet(keyOf(path, page), d)
+      const shown = merged ? span : page
+      const d = build(path, shown, all, resp.data)
+      cacheSet(keyOf(path, merged ? 1 : page), d)
       setData(d)
       setState({ kind: 'ready' })
       return
     }
     const hadView = untrackedReady()
+    if (o.silent && hadView) {
+      toast.error(`${t('files.load_failed')}: ${resp.message}`) // the old listing stays
+      return
+    }
     if (resp.code === 0 && hadView) return // keep showing the cached listing when offline
     cache.delete(keyOf(path, page))
     if (isPasswordError(resp.code, resp.message)) {
@@ -132,11 +145,19 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
   }
   const untrackedReady = () => state().kind === 'ready' && data() !== null
 
-  async function open(path: string, o: { page?: number; refresh?: boolean } = {}): Promise<void> {
+  /**
+   * `silent`: re-list the folder already on screen without unmounting it (state stays ready, data is swapped when the
+   * answer arrives). `span`: with silent, the number of pages shown so far in load-more mode.
+   */
+  async function open(path: string, o: { page?: number; refresh?: boolean; silent?: boolean; span?: number } = {}): Promise<void> {
     const p = normalizePath(path)
     const page = o.page ?? 1
     cur = { path: p, page }
     moreToken = null // a load-more for the old listing must not block the new one
+    if (o.silent && data()?.path === p && state().kind === 'ready') {
+      await load(p, page, o.refresh ?? true, { silent: true, span: o.span })
+      return
+    }
     const cached = o.refresh ? undefined : cacheGet(keyOf(p, page))
     if (cached) {
       setData(cached)
@@ -188,13 +209,22 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
     }
   }
 
+  /** Like `invalidate`, for each folder and everything beneath it (`/a/X` and `/a/X/sub`, not `/a/Xy`). */
+  function invalidateTree(...paths: string[]): void {
+    for (const raw of paths) {
+      const p = normalizePath(raw)
+      const under = p === '/' ? '/' : p + '/'
+      for (const k of [...cache.keys()]) if (k === p || k.startsWith(p + '#') || k.startsWith(under)) cache.delete(k)
+    }
+  }
+
   /** Storage usage of a first-level storage, known only when the root listing was loaded. */
   const mountDetails = (path: string): Obj['mount_details'] => {
     const first = normalizePath(path).split('/')[1]
     return first ? cache.get('/')?.allObjs.find((o) => o.name === first)?.mount_details : undefined
   }
 
-  return { state, data, open, loadMore, retry, submitPassword, invalidate, mountDetails }
+  return { state, data, open, loadMore, retry, submitPassword, invalidate, invalidateTree, mountDetails }
 }
 
 export const dir = createDirStore({

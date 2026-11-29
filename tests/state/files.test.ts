@@ -217,4 +217,64 @@ describe('passwordFor', () => {
     expect(passwordFor('/a', m)).toBe('x')
     expect(passwordFor('/z', m)).toBe('')
   })
+
+  describe('silent reload', () => {
+    it('keeps the listing and ready state while loading, then swaps the objs in place', async () => {
+      let n = 0
+      const list = vi.fn(async () => ok(n++ === 0 ? ['a', 'b'] : ['a']))
+      const s = createDirStore(deps(list))
+      await s.open('/d')
+      const first = s.data()
+      let release!: () => void
+      const gate = new Promise<void>((r) => (release = r))
+      list.mockImplementationOnce(async () => {
+        await gate
+        return ok(['a'])
+      })
+      const p = s.open('/d', { refresh: true, silent: true })
+      await flush()
+      expect(s.state().kind).toBe('ready')
+      expect(s.data()).toBe(first)
+      release()
+      await p
+      expect(s.state().kind).toBe('ready')
+      expect(s.data()!.objs.map((o) => o.name)).toEqual(['a'])
+    })
+
+    it('keeps the old listing when the silent request fails', async () => {
+      const list = vi.fn(async () => ok(['a']))
+      const s = createDirStore(deps(list))
+      await s.open('/d')
+      list.mockResolvedValueOnce({ code: 500, message: 'boom', data: null } as never)
+      await s.open('/d', { refresh: true, silent: true })
+      expect(s.state().kind).toBe('ready')
+      expect(s.data()!.objs.map((o) => o.name)).toEqual(['a'])
+    })
+
+    it('re-fetches every page shown so far in one request (load-more)', async () => {
+      const list = vi.fn(async (a: Args) => ok(['a', 'b', 'c', 'd'].slice(0, a.perPage), { total: 10 }))
+      const s = createDirStore(deps(list, { pageSize: () => 2 }))
+      await s.open('/d')
+      await s.loadMore()
+      expect(s.data()!.page).toBe(2)
+      await s.open('/d', { refresh: true, silent: true, span: 2 })
+      expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, perPage: 4 }), expect.anything())
+      expect(s.data()!.page).toBe(2)
+      expect(s.data()!.objs).toHaveLength(4)
+    })
+  })
+
+  it('invalidateTree drops a folder and everything beneath it, but not a sibling with the same prefix', async () => {
+    const list = vi.fn(async () => ok(['a']))
+    const s = createDirStore(deps(list))
+    for (const p of ['/a/X', '/a/X/sub', '/a/Xy']) await s.open(p)
+    s.invalidateTree('/a/X')
+    list.mockImplementation(() => new Promise(() => {})) // never answers: what is on screen comes from the cache or nowhere
+    void s.open('/a/X')
+    expect(s.state().kind).toBe('loading')
+    void s.open('/a/X/sub')
+    expect(s.state().kind).toBe('loading')
+    void s.open('/a/Xy')
+    expect(s.state().kind).toBe('ready')
+  })
 })
