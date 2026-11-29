@@ -128,6 +128,7 @@ export function FileTable(props: FileViewProps) {
         onMouseDown={on.onMouseDown}
         onClick={on.onClick}
         onDblClick={on.onDblClick}
+        onContextMenu={on.onContextMenu}
       >
         <div class="ft-c ft-ck" role="gridcell">
           <input type="checkbox" class="ck" tabindex="-1" aria-hidden="true" checked={selected()} onClick={check.onClick} onDblClick={check.onDblClick} />
@@ -174,6 +175,7 @@ export function FileTable(props: FileViewProps) {
       onFocus={ev.rootEvents.onFocus}
       onMouseDown={ev.rootEvents.onMouseDown}
       onClick={ev.rootEvents.onClick}
+      onContextMenu={ev.rootEvents.onContextMenu}
     >
       <VirtualList
         class="ft-body"

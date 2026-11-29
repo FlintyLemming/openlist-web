@@ -46,6 +46,7 @@ export function FileGrid(props: FileViewProps) {
         onMouseDown={on.onMouseDown}
         onClick={on.onClick}
         onDblClick={on.onDblClick}
+        onContextMenu={on.onContextMenu}
       >
         <input type="checkbox" class="ck" tabindex="-1" aria-hidden="true" checked={selected()} onClick={check.onClick} onDblClick={check.onDblClick} />
         <div class="fg-thumb">
@@ -103,6 +104,7 @@ export function FileGrid(props: FileViewProps) {
       onFocus={ev.rootEvents.onFocus}
       onMouseDown={ev.rootEvents.onMouseDown}
       onClick={ev.rootEvents.onClick}
+      onContextMenu={ev.rootEvents.onContextMenu}
     >
       <VirtualList
         class="fg-body"

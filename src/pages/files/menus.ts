@@ -1,0 +1,71 @@
+import type { Obj } from '~/api/types'
+import { t } from '~/i18n'
+import { clip } from '~/state/clipboard'
+import { dir } from '~/state/files'
+import { prefs, setPref } from '~/state/prefs'
+import { loc } from '~/state/router'
+import { selectedObjs } from '~/state/selection'
+import { can } from '~/state/session'
+import type { MenuItem } from '~/ui/Menu'
+import { actionById, runAction, type ActionCtx, type ActionId, type ActionTarget } from './actions'
+
+const targetOf = (sel: readonly Obj[]): ActionTarget =>
+  sel.length === 0 ? 'blank' : sel.length > 1 ? 'multi' : sel[0]!.is_dir ? 'folder' : 'file'
+
+/** What the actions see right now. Pass `target: 'blank'` for the folder-level actions (new, upload, paste). */
+export function buildCtx(open?: (o: Obj) => void, target?: ActionTarget): ActionCtx {
+  const selection = selectedObjs()
+  return {
+    dir: dir.data()?.path ?? loc().path,
+    selection,
+    write: dir.data()?.write ?? false,
+    can,
+    clip: clip(),
+    target: target ?? targetOf(selection),
+    open,
+  }
+}
+
+/** Separator between neighbours from different groups. The key order is the menu order (spec §8.5). */
+const GROUP: Record<ActionId, number> = {
+  open: 0, openNewTab: 0, download: 1, copyLink: 1, copyPath: 1, rename: 2, batchRename: 2,
+  copyTo: 3, moveTo: 3, cut: 3, copy: 3, delete: 4, decompress: 5, details: 5,
+  mkdir: 6, newFile: 6, upload: 7, uploadFolder: 7, paste: 8, removeEmptyDirs: 8, refresh: 9, selectAll: 9,
+}
+
+/** Menu entries for `ids`, in order, skipping the ones the context does not allow. */
+export function menuItems(ids: readonly ActionId[], c: ActionCtx, groups = true): MenuItem[] {
+  const out: MenuItem[] = []
+  let last = -1
+  for (const id of ids) {
+    const a = actionById(id)
+    if (!a.when(c)) continue
+    if (groups && out.length && GROUP[id] !== last) out.push({ separator: true })
+    last = GROUP[id]
+    out.push({
+      id, label: t(a.label), icon: a.icon, shortcut: a.shortcut, danger: id === 'delete',
+      onSelect: () => void runAction(id, c),
+    })
+  }
+  return out
+}
+
+/** The right-click menu, in the order of spec §8.5. */
+export function contextMenu(c: ActionCtx): MenuItem[] {
+  const all = Object.keys(GROUP) as ActionId[]
+  const items = menuItems(all, c)
+  return c.target === 'blank' ? [...items, ...(items.length ? [{ separator: true } as const] : []), ...viewItems()] : items
+}
+
+/** List / grid and row height, shared by the toolbar's view menu and the blank-area menu. */
+export function viewItems(): MenuItem[] {
+  const pick = (id: string, label: string, on: boolean, set: () => void): MenuItem => ({ id, label, icon: on ? 'check' : undefined, onSelect: set })
+  return [
+    pick('list', t('view.list'), prefs.view === 'list', () => setPref('view', 'list')),
+    pick('grid', t('view.grid'), prefs.view === 'grid', () => setPref('view', 'grid')),
+    { separator: true },
+    ...([24, 28, 36] as const).map((h) => pick(`row${h}`, t(`view.row${h}`), prefs.rowHeight === h, () => setPref('rowHeight', h))),
+    { separator: true },
+    pick('created', t('view.created'), prefs.showCreated, () => setPref('showCreated', !prefs.showCreated)),
+  ]
+}

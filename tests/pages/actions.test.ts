@@ -1,0 +1,66 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Obj } from '~/api/types'
+import { actionsFor, runAction, type ActionCtx } from '~/pages/files/actions'
+import { Perm } from '~/state/session'
+
+const obj = (name: string, is_dir = false): Obj =>
+  ({ name, size: 1, is_dir, modified: '', created: '', sign: '', thumb: '', type: 0 })
+const zip = obj('Extras.zip')
+
+const base: ActionCtx = { dir: '/a', selection: [], write: false, can: () => true, clip: null, target: 'blank' }
+const ids = (c: Partial<ActionCtx>) => actionsFor({ ...base, ...c }).map((a) => a.id)
+
+describe('actionsFor', () => {
+  it('offers only browsing items to a guest without permissions', () => {
+    expect(ids({ target: 'file', can: () => false, write: false })).toEqual(['open', 'openNewTab', 'download', 'copyLink', 'details'])
+  })
+
+  it('offers everything for a single archive to an admin', () => {
+    expect(ids({ target: 'file', can: () => true, write: true, selection: [zip] })).toEqual([
+      'open', 'openNewTab', 'download', 'copyLink', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'decompress', 'details',
+    ])
+  })
+
+  it('offers decompress only for a single archive', () => {
+    expect(ids({ target: 'file', selection: [obj('a.txt')] })).not.toContain('decompress')
+    expect(ids({ target: 'multi', selection: [zip, obj('b.zip')] })).not.toContain('decompress')
+  })
+
+  it('has folder and multi-selection menus', () => {
+    expect(ids({ target: 'folder', selection: [obj('d', true)] })).toEqual([
+      'open', 'openNewTab', 'copyPath', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'details',
+    ])
+    expect(ids({ target: 'multi', selection: [obj('a'), obj('b')] })).toEqual(['copyLink', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete'])
+    expect(ids({ target: 'multi', selection: [obj('a'), obj('d', true)] })).toEqual(['copyPath', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete'])
+  })
+
+  it('lets a copy-only user create and upload where the folder is writable, and paste copies', () => {
+    expect(ids({ target: 'blank', can: (p) => p === Perm.Copy, write: true, clip: { mode: 'copy', dir: '/x', names: ['a'] } })).toEqual([
+      'mkdir', 'newFile', 'upload', 'uploadFolder', 'paste', 'refresh', 'selectAll',
+    ])
+  })
+
+  it('needs the move permission to paste a cut', () => {
+    expect(ids({ target: 'blank', can: (p) => p === Perm.Copy, write: true, clip: { mode: 'cut', dir: '/x', names: ['a'] } })).not.toContain('paste')
+  })
+
+  it('hides write items in a read-only folder and shows remove-empty-folders with the remove permission', () => {
+    expect(ids({ target: 'blank', can: () => false, write: false })).toEqual(['refresh', 'selectAll'])
+    expect(ids({ target: 'blank', can: (p) => p === Perm.Remove, write: false })).toEqual(['removeEmptyDirs', 'refresh', 'selectAll'])
+  })
+})
+
+describe('runAction', () => {
+  it('ignores actions the context does not allow', async () => {
+    const run = vi.fn()
+    await runAction('delete', { ...base, can: () => false, target: 'file', selection: [obj('a')], open: run })
+    expect(run).not.toHaveBeenCalled()
+  })
+
+  it('opens a folder through the supplied handler', async () => {
+    const open = vi.fn()
+    const d = obj('d', true)
+    await runAction('open', { ...base, target: 'folder', selection: [d], open })
+    expect(open).toHaveBeenCalledWith(d)
+  })
+})

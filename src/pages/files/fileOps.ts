@@ -1,0 +1,160 @@
+import { fsBatchRename, fsCopy, fsDecompress, fsMkdir, fsMove, fsPutText, fsRemove, fsRemoveEmptyDirs, fsRename } from '~/api/fs'
+import type { Obj } from '~/api/types'
+import { appConfig } from '~/config'
+import { t } from '~/i18n'
+import { copyText } from '~/lib/copytext'
+import { directUrl } from '~/lib/links'
+import { joinPath } from '~/lib/path'
+import { isValidName } from '~/lib/rename'
+import { clearClip, setClip } from '~/state/clipboard'
+import { dir, storedPasswordFor } from '~/state/files'
+import { me } from '~/state/session'
+import { selectOnOpen } from '~/state/selection'
+import { confirmDialog, promptDialog } from '~/ui/Dialog'
+import { toast } from '~/ui/Toast'
+import type { ActionCtx } from './actions'
+import { batchRenameDialog } from './dialogs/BatchRenameDialog'
+import { copyMoveDialog } from './dialogs/CopyMoveDialog'
+import { decompressDialog } from './dialogs/DecompressDialog'
+import { deleteDialog } from './dialogs/DeleteDialog'
+import { detailsDialog } from './dialogs/DetailsDialog'
+import { pasteDialog } from './dialogs/PasteDialog'
+import { failed, noteTasks, refreshDirs } from './ops'
+
+const namesIn = (c: ActionCtx) => c.selection.map((o) => o.name)
+/** Names already in the folder on screen (including ones hidden by `hide_files`). */
+const existingIn = (c: ActionCtx): string[] => (dir.data()?.path === c.dir ? dir.data()!.allObjs.map((o) => o.name) : [])
+
+/** Link for the browser to download `o` from `folder`; carries the object's `sign` when the site signs links. */
+export const linkOf = (folder: string, o: Pick<Obj, 'name' | 'sign'>, sign = o.sign) =>
+  directUrl({ apiBase: appConfig.apiBase, userBasePath: me()?.base_path ?? '/' }, joinPath(folder, o.name), sign)
+
+async function askName(c: ActionCtx, title: string, initial = '', selectBase = false): Promise<string | null> {
+  const taken = new Set(existingIn(c))
+  const v = await promptDialog({
+    title,
+    label: t('ops.name'),
+    initial,
+    selectBase,
+    validate: (x) => (!isValidName(x) ? t('ops.invalid_name') : x.trim() !== initial && taken.has(x.trim()) ? t('ops.exists') : null),
+  })
+  return v === null || v.trim() === initial ? null : v.trim()
+}
+
+export async function mkdir(c: ActionCtx): Promise<void> {
+  const name = await askName(c, t('act.mkdir'))
+  if (name === null || failed(await fsMkdir(joinPath(c.dir, name)))) return
+  selectOnOpen(c.dir, name)
+  await refreshDirs([c.dir])
+}
+
+export async function newFile(c: ActionCtx): Promise<void> {
+  const name = await askName(c, t('act.newFile'))
+  if (name === null) return
+  if (failed(await fsPutText(joinPath(c.dir, name), '', { overwrite: false, password: storedPasswordFor(c.dir) }))) return
+  selectOnOpen(c.dir, name) // Task 13: open the new file in the viewer's edit mode
+  await refreshDirs([c.dir])
+}
+
+export async function rename(c: ActionCtx): Promise<void> {
+  const o = c.selection[0]
+  if (!o) return
+  const name = await askName(c, t('act.rename'), o.name, !o.is_dir)
+  if (name === null || failed(await fsRename(joinPath(c.dir, o.name), name))) return
+  selectOnOpen(c.dir, name)
+  await refreshDirs([c.dir])
+}
+
+export async function batchRename(c: ActionCtx): Promise<void> {
+  const pairs = await batchRenameDialog({ names: namesIn(c), existing: existingIn(c) })
+  if (!pairs || failed(await fsBatchRename(c.dir, pairs))) return
+  await refreshDirs([c.dir])
+}
+
+export async function copyMove(c: ActionCtx, mode: 'copy' | 'move'): Promise<void> {
+  const pick = await copyMoveDialog({ mode, initial: c.dir })
+  if (!pick) return
+  if (pick.dst === c.dir) return void toast.info(t('ops.same_folder'))
+  const o = { srcDir: c.dir, dstDir: pick.dst, names: namesIn(c) }
+  const r = mode === 'copy' ? await fsCopy({ ...o, conflict: pick.conflict }) : await fsMove({ ...o, conflict: pick.conflict === 'merge' ? 'skip' : pick.conflict })
+  if (failed(r)) return
+  noteTasks(r)
+  await refreshDirs([c.dir, pick.dst])
+}
+
+export function toClip(c: ActionCtx, mode: 'copy' | 'cut'): void {
+  setClip({ mode, dir: c.dir, names: namesIn(c) })
+  toast.info(t(mode === 'copy' ? 'ops.clip_copy' : 'ops.clip_cut', { n: c.selection.length }))
+}
+
+export async function paste(c: ActionCtx): Promise<void> {
+  const clip = c.clip
+  if (!clip) return
+  if (clip.dir === c.dir) return void toast.info(t('ops.same_folder'))
+  const conflict = await pasteDialog({ mode: clip.mode, count: clip.names.length })
+  if (!conflict) return
+  const o = { srcDir: clip.dir, dstDir: c.dir, names: clip.names, conflict }
+  const r = clip.mode === 'copy' ? await fsCopy(o) : await fsMove(o)
+  if (failed(r)) return
+  noteTasks(r)
+  if (clip.mode === 'cut') clearClip()
+  await refreshDirs([clip.dir, c.dir])
+}
+
+export async function remove(c: ActionCtx): Promise<void> {
+  const names = namesIn(c)
+  if (!(await deleteDialog(names)) || failed(await fsRemove(c.dir, names))) return
+  // A cut waiting to be pasted must not point at what is gone.
+  const clip = c.clip
+  if (clip && clip.dir === c.dir && clip.names.some((n) => names.includes(n))) clearClip()
+  await refreshDirs([c.dir])
+}
+
+export async function removeEmptyDirs(c: ActionCtx): Promise<void> {
+  const ok = await confirmDialog({ title: t('act.removeEmptyDirs'), message: t('ops.rm_empty_msg', { dir: c.dir }), danger: true, okText: t('act.delete') })
+  if (!ok || failed(await fsRemoveEmptyDirs(c.dir))) return
+  await refreshDirs([c.dir], { deepTree: true })
+}
+
+export async function decompress(c: ActionCtx): Promise<void> {
+  const o = c.selection[0]
+  if (!o) return
+  const pick = await decompressDialog({ name: o.name, dir: c.dir })
+  if (!pick) return
+  const r = await fsDecompress({ srcDir: c.dir, dstDir: pick.dst, names: [o.name], archivePass: pick.pass, putIntoNewDir: pick.newDir, overwrite: pick.overwrite })
+  if (failed(r)) return
+  noteTasks(r)
+  await refreshDirs([pick.dst])
+}
+
+export async function details(c: ActionCtx): Promise<void> {
+  const o = c.selection[0]
+  if (o) await detailsDialog({ dir: c.dir, name: o.name, linkOf: (sign) => linkOf(c.dir, o, sign) })
+}
+
+/** One link per file, one line each; folders have none. */
+export async function copyLinks(c: ActionCtx): Promise<void> {
+  await copyLines(c.selection.filter((o) => !o.is_dir).map((o) => linkOf(c.dir, o)))
+}
+
+export async function copyPaths(c: ActionCtx): Promise<void> {
+  await copyLines(c.selection.map((o) => joinPath(c.dir, o.name)))
+}
+
+async function copyLines(lines: string[]): Promise<void> {
+  if (await copyText(lines.join('\n'))) toast.success(t('ops.link_copied'))
+  else toast.error(t('ops.copy_failed'))
+}
+
+export function download(c: ActionCtx): void {
+  for (const o of c.selection) {
+    if (o.is_dir) continue
+    const a = document.createElement('a')
+    a.href = linkOf(c.dir, o)
+    a.download = o.name
+    a.rel = 'noopener'
+    document.body.append(a)
+    a.click()
+    a.remove()
+  }
+}

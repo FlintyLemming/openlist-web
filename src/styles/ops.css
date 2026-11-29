@@ -1,0 +1,129 @@
+/* File page toolbar (mockup .bar2 / .vsep) and the file operation dialogs. */
+.bar2 {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.bar2 .sp {
+  flex: 1;
+  min-width: 0;
+}
+.vsep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line2);
+  flex-shrink: 0;
+}
+
+.dlg-cap {
+  display: block;
+  color: var(--t2);
+  font-size: 12.5px;
+}
+.dlg-body > * + * {
+  margin-top: 10px;
+}
+.dlg-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dlg-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.dlg-row > .dlg-label {
+  flex: 1;
+}
+.dlg-note {
+  color: var(--t3);
+  font-size: 12px;
+}
+.dlg-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--t1);
+}
+.dlg-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--t2);
+}
+.dlg-list li {
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dlg-list .more {
+  color: var(--t3);
+}
+.dlg-error:empty {
+  display: none;
+}
+
+.rn-table {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+}
+.rn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 10px;
+  height: 26px;
+  align-items: center;
+  border-bottom: 1px solid var(--row-line);
+}
+.rn-row:last-child {
+  border-bottom: 0;
+}
+.rn-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rn-head {
+  position: sticky;
+  top: 0;
+  background: var(--head);
+  color: var(--t2);
+  font-size: 12px;
+}
+.rn-row.same span:last-child {
+  color: var(--t3);
+}
+.rn-row.bad {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+
+.dtl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 14px;
+  margin: 0;
+}
+.dtl dt {
+  color: var(--t2);
+}
+.dtl dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-all;
+  user-select: text;
+}

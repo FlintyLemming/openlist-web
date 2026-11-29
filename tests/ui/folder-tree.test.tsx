@@ -65,4 +65,34 @@ describe('FolderTree', () => {
     await flush()
     expect(host.textContent).toContain('kid')
   })
+
+  it('reloads open nodes in place and forgets closed ones', async () => {
+    let kids = ['a']
+    fsDirs.mockImplementation(async (p: string) => (p === '/' ? ok(['s1', 's2']) : ok(p === '/s1' ? kids : ['z'])))
+    await mount()
+    host.querySelectorAll<HTMLElement>('.ar')[1]!.click() // open /s1
+    await flush()
+    expect(host.textContent).toContain('a')
+    kids = ['a', 'b']
+    const { reloadTree } = await import('~/ui/FolderTree')
+    await reloadTree(['/s1'])
+    await flush()
+    expect(host.textContent).toContain('b')
+    await reloadTree(['/'])
+    await flush()
+    const calls = fsDirs.mock.calls.length
+    await reloadTree(['/s2']) // never loaded: nothing to do
+    expect(fsDirs.mock.calls.length).toBe(calls)
+  })
+
+  it('reloads loaded descendants when deep', async () => {
+    fsDirs.mockImplementation(async (p: string) => (p === '/' ? ok(['s1']) : ok(['kid'])))
+    await mount()
+    host.querySelectorAll<HTMLElement>('.ar')[1]!.click()
+    await flush()
+    fsDirs.mockClear()
+    const { reloadTree } = await import('~/ui/FolderTree')
+    await reloadTree(['/'], true)
+    expect(fsDirs.mock.calls.map((c) => c[0]).sort()).toEqual(['/', '/s1'])
+  })
 })

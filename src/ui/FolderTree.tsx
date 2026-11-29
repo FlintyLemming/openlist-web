@@ -2,7 +2,7 @@ import { createEffect, For, on, Show, untrack } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { fsDirs } from '~/api/fs'
 import { t } from '~/i18n'
-import { joinPath } from '~/lib/path'
+import { joinPath, normalizePath } from '~/lib/path'
 import { pwdVersion, storedPasswordFor } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
 import { FileIcon } from './FileIcon'
@@ -19,9 +19,29 @@ async function loadChildren(path: string): Promise<void> {
   else setNodes(path, { names: [], status: 'failed' })
 }
 
-/** Forget loaded children so the next expand reloads them (after create, rename, delete). */
+/** Forget loaded children so the next expand reloads them. Open nodes are not re-rendered: use `reloadTree` for those. */
 export function resetTree(...paths: string[]): void {
   for (const p of paths) setNodes(p, undefined as never)
+}
+
+/**
+ * After a folder was created, renamed, moved or deleted under `paths`: re-fetch those that are open (keeping the
+ * old names on screen until the answer arrives) and forget the closed ones. `deep` covers every loaded folder below too.
+ */
+export async function reloadTree(paths: readonly string[], deep = false): Promise<void> {
+  const want = new Set(paths.map(normalizePath))
+  if (deep) {
+    for (const k of Object.keys(nodes)) if ([...want].some((p) => p === '/' || k.startsWith(p + '/'))) want.add(k)
+  }
+  await Promise.all(
+    [...want].map(async (p) => {
+      const n = nodes[p]
+      if (!n) return
+      if (p !== '/' && !prefs.expanded.includes(p)) return setNodes(p, undefined as never)
+      const r = await fsDirs(p, storedPasswordFor(p))
+      if (r.code === 200) setNodes(p, { names: (r.data ?? []).map((d) => d.name), status: 'ready' })
+    }),
+  )
 }
 
 type Props = { current: string; onSelect: (path: string) => void; rootIconFor?: (name: string) => 'nas' | 'cloud' }

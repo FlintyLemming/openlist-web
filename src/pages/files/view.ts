@@ -10,6 +10,8 @@ export interface FileViewProps {
   dispatch: (a: SelAction) => void
   hrefOf: (o: Obj) => string
   onOpen: (o: Obj) => void
+  /** Right click on an item, or on the empty area (`null`). The view has already kept the browser menu away. */
+  onContextMenu?: (e: MouseEvent, o: Obj | null) => void
   /** Keys pressed while the list itself has focus. */
   onKeyDown?: (e: KeyboardEvent) => void
   /** Reports whether the end of the list is within 5 rows of the viewport (auto load more). */
@@ -69,6 +71,14 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     onClick(e: MouseEvent) {
       if (!(e.target as Element).closest(`${item}, ${KEEP}`)) props.dispatch({ t: 'clear' })
     },
+    onContextMenu(e: MouseEvent) {
+      const t = e.target as Element
+      if (t.closest('[role="columnheader"], .ft-head') || !props.onContextMenu) return // the header has its own menu
+      if (!t.closest(item)) {
+        e.preventDefault()
+        props.onContextMenu(e, null)
+      }
+    },
   }
 
   const itemEvents = (o: () => Obj) => ({
@@ -84,6 +94,13 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
     onDblClick() {
       props.onOpen(o())
+    },
+    onContextMenu(e: MouseEvent) {
+      if (!props.onContextMenu) return
+      e.preventDefault()
+      e.stopPropagation()
+      focus() // keyboard keys (Delete, F2, ...) keep working on the list after the menu closes
+      props.onContextMenu(e, o())
     },
   })
 

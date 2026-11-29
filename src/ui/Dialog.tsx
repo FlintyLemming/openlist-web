@@ -15,6 +15,7 @@ type DialogProps = {
   /** Replaces the default Cancel / OK footer. */
   footer?: JSX.Element
   okText?: string
+  okDisabled?: boolean
   danger?: boolean
   children?: JSX.Element
 }
@@ -85,7 +86,7 @@ function DialogBody(props: DialogProps) {
               {props.footer ?? (
                 <>
                   <Button onClick={() => props.onClose()}>{t('common.cancel')}</Button>
-                  <Button variant={props.danger ? 'danger' : 'primary'} onClick={() => props.onConfirm?.()}>
+                  <Button variant={props.danger ? 'danger' : 'primary'} disabled={props.okDisabled} onClick={() => props.onConfirm?.()}>
                     {props.okText ?? t('common.ok')}
                   </Button>
                 </>

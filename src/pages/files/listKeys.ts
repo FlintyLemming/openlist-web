@@ -1,11 +1,12 @@
 import type { Obj } from '~/api/types'
 import { createTypeahead, findByPrefix } from '~/lib/typeahead'
-import { dispatchSel, sel, visibleObjs, visibleOrder } from '~/state/selection'
+import { dispatchSel, sel, selectedObjs, visibleObjs, visibleOrder } from '~/state/selection'
+import type { ActionId } from './actions'
 import { fileKeymap } from './keyboard'
 import type { FileViewApi } from './view'
 
 /** Keydown handler for the file list: runs `fileKeymap` against the selection store and keeps the cursor in view. */
-export function createListKeys(o: { view: () => FileViewApi | undefined; open: (obj: Obj) => void; up: () => void }) {
+export function createListKeys(o: { view: () => FileViewApi | undefined; open: (obj: Obj) => void; up: () => void; act: (id: ActionId) => void }) {
   const typeahead = createTypeahead()
   const reveal = (name: string | null) => {
     if (name !== null) o.view()?.reveal(name)
@@ -40,7 +41,8 @@ export function createListKeys(o: { view: () => FileViewApi | undefined; open: (
     } else if (r.command === 'selectAll') {
       dispatchSel({ t: 'all' })
     } else {
-      return // delete, rename, copy, cut, paste: wired to file actions in Task 10
+      // F2 on several items is a batch rename, as in Explorer.
+      o.act(r.command === 'rename' && selectedObjs().length > 1 ? 'batchRename' : r.command)
     }
     e.preventDefault()
   }

@@ -1,0 +1,150 @@
+import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js'
+import type { Obj } from '~/api/types'
+import { locale, t, type DictKey } from '~/i18n'
+import { prefs, setPref } from '~/state/prefs'
+import { Button, IconButton } from '~/ui/Button'
+import { Segmented } from '~/ui/Segmented'
+import { openMenu } from '~/ui/Menu'
+import type { IconName } from '~/ui/Icon'
+import { actionById, runAction, type ActionId } from './actions'
+import { buildCtx, menuItems, viewItems } from './menus'
+
+interface Tool {
+  id: ActionId
+  label: DictKey
+  icon: IconName
+}
+
+/** Buttons between the separator and 更多, in the order they overflow into it (last first). */
+const MAIN: Tool[] = [
+  { id: 'download', label: 'act.download', icon: 'download' },
+  { id: 'rename', label: 'act.rename', icon: 'edit' },
+  { id: 'copyTo', label: 'tool.copyTo', icon: 'copy' },
+  { id: 'moveTo', label: 'tool.moveTo', icon: 'move' },
+  { id: 'delete', label: 'act.delete', icon: 'delete' },
+]
+const MORE: ActionId[] = ['decompress', 'batchRename', 'copyLink', 'removeEmptyDirs', 'details']
+const FOLDER_LEVEL = new Set<ActionId>(['mkdir', 'newFile', 'upload', 'uploadFolder', 'paste', 'removeEmptyDirs', 'refresh', 'selectAll'])
+const GAP = 6
+
+/** The file page toolbar (spec §8.1): permissions decide what exists, the selection decides what is live. */
+export function Toolbar(props: { open: (o: Obj) => void }) {
+  const ctxFor = (id: ActionId) => buildCtx(props.open, FOLDER_LEVEL.has(id) ? 'blank' : undefined)
+  const visible = (id: ActionId) => actionById(id).perm(ctxFor(id))
+  const live = (id: ActionId) => actionById(id).when(ctxFor(id))
+  const run = (id: ActionId) => void runAction(id, ctxFor(id))
+  const rect = (e: MouseEvent) => (e.currentTarget as HTMLElement).getBoundingClientRect()
+  const keepFocus = (e: MouseEvent) => e.preventDefault() // the list keeps focus (and the selection keys) while the mouse works the bar
+
+  const showUpload = () => visible('upload')
+  const showNew = () => visible('mkdir') || visible('newFile')
+  const main = () => MAIN.filter((m) => visible(m.id))
+
+  // Overflow: buttons that do not fit move into 更多 from the right.
+  let bar!: HTMLDivElement
+  const [hidden, setHidden] = createSignal(0)
+  const widths = new Map<string, number>()
+  const measure = () => {
+    if (!bar || bar.clientWidth === 0) return // not laid out (hidden tab)
+    const kids = [...bar.children].filter((el): el is HTMLElement => el instanceof HTMLElement && !el.classList.contains('sp'))
+    let fixed = 0
+    let shown = 0
+    for (const el of kids) {
+      const tid = el.dataset.tid
+      if (tid) {
+        widths.set(tid, el.offsetWidth)
+        shown++
+      } else {
+        fixed += el.offsetWidth
+      }
+    }
+    const items = main()
+    const avail = bar.clientWidth - 20 // 10px padding each side
+    const fixedCount = kids.length - shown
+    let n = 0
+    for (; n < items.length; n++) {
+      const rest = items.slice(0, items.length - n)
+      if (rest.some((m) => !widths.has(m.id))) break // not measured yet: stay as is until all were shown once
+      const w = rest.reduce((s, m) => s + widths.get(m.id)!, 0)
+      if (fixed + w + GAP * (fixedCount + rest.length - 1) <= avail) break
+    }
+    setHidden(Math.min(n, items.length))
+  }
+  const remeasure = () => {
+    widths.clear()
+    setHidden(0)
+    queueMicrotask(measure)
+  }
+  onMount(() => {
+    const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    ro?.observe(bar)
+    onCleanup(() => ro?.disconnect())
+  })
+  // New labels (language) or a different set of buttons (permissions) change the widths.
+  createEffect(on([locale, () => main().map((m) => m.id).join()], remeasure))
+
+  const shownMain = () => main().slice(0, main().length - hidden())
+  const overflow = () => main().slice(main().length - hidden()).map((m) => m.id)
+
+  const moreMenu = (e: MouseEvent) => {
+    const ids = [...overflow(), ...MORE.filter(visible)]
+    openMenu(
+      rect(e),
+      ids.map((id) => {
+        const a = actionById(id)
+        const tool = MAIN.find((m) => m.id === id)
+        return {
+          id, label: tool ? t(tool.label) : t(a.label), icon: a.icon, disabled: !live(id), danger: id === 'delete',
+          onSelect: () => run(id),
+        }
+      }),
+    )
+  }
+  const hasMore = () => overflow().length > 0 || MORE.some(visible)
+
+  return (
+    <div ref={bar} class="bar2" role="toolbar" aria-label={t('files.toolbar')}>
+      <Show when={showUpload()}>
+        <Button
+          variant="primary"
+          icon="upload"
+          caret
+          onMouseDown={keepFocus}
+          onClick={(e) => openMenu(rect(e), menuItems(['upload', 'uploadFolder'], buildCtx(props.open, 'blank'), false))}
+        >
+          {t('tool.upload')}
+        </Button>
+      </Show>
+      <Show when={showNew()}>
+        <Button icon="plus" caret onMouseDown={keepFocus} onClick={(e) => openMenu(rect(e), menuItems(['mkdir', 'newFile'], buildCtx(props.open, 'blank'), false))}>
+          {t('tool.new')}
+        </Button>
+      </Show>
+      <Show when={showUpload() || showNew()}>
+        <span class="vsep" />
+      </Show>
+      <For each={shownMain()}>
+        {(m) => (
+          <Button data-tid={m.id} icon={m.icon} disabled={!live(m.id)} onMouseDown={keepFocus} onClick={() => run(m.id)}>
+            {t(m.label)}
+          </Button>
+        )}
+      </For>
+      <Show when={hasMore()}>
+        <Button caret onMouseDown={keepFocus} onClick={moreMenu}>
+          {t('tool.more')}
+        </Button>
+      </Show>
+      <span class="sp" />
+      <Segmented
+        value={prefs.view}
+        items={[
+          { value: 'list', icon: 'list', title: t('view.list') },
+          { value: 'grid', icon: 'grid', title: t('view.grid') },
+        ]}
+        onChange={(v) => setPref('view', v)}
+      />
+      <IconButton icon="gear" label={t('tool.view_opts')} onMouseDown={keepFocus} onClick={(e) => openMenu(rect(e), viewItems())} />
+    </div>
+  )
+}

@@ -9,6 +9,7 @@ import { hrefFor, loc, navigate } from '~/state/router'
 import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs } from '~/state/selection'
 import { setting, settingNum } from '~/state/session'
 import { Button } from '~/ui/Button'
+import { openMenu } from '~/ui/Menu'
 import { InfoBar, Spinner } from '~/ui/Feedback'
 import { FolderTree } from '~/ui/FolderTree'
 import { toast } from '~/ui/Toast'
@@ -16,9 +17,13 @@ import { AddressBar } from './AddressBar'
 import { EmptyState } from './EmptyState'
 import { FileGrid } from './FileGrid'
 import { FileTable } from './FileTable'
+import { runAction, type ActionId } from './actions'
 import { createListKeys } from './listKeys'
+import { buildCtx, contextMenu } from './menus'
+import { takeListFocus } from './ops'
 import { PasswordPrompt } from './PasswordPrompt'
 import { StatusBar } from './StatusBar'
+import { Toolbar } from './Toolbar'
 import type { FileViewApi, FileViewProps } from './view'
 
 const MIN_TREE = 160
@@ -57,7 +62,16 @@ export function FilePage() {
     selectOnOpen(dirname(p), basename(p))
     go(dirname(p))
   }
-  const onKeyDown = createListKeys({ view: () => view, open, up })
+  // Paste goes to the folder on screen, whatever is selected.
+  const act = (id: ActionId) => void runAction(id, buildCtx(open, id === 'paste' ? 'blank' : undefined))
+  const onKeyDown = createListKeys({ view: () => view, open, up, act })
+  const onContextMenu = (e: MouseEvent, o: Obj | null) => {
+    if (o) {
+      if (!sel().selected.has(o.name)) dispatchSel({ t: 'click', name: o.name })
+    } else dispatchSel({ t: 'clear' })
+    const items = contextMenu(buildCtx(open))
+    if (items.length) openMenu({ x: e.clientX, y: e.clientY }, items)
+  }
 
   // Auto load more: each fresh report that the list end is in view asks for one more page.
   const [near, setNear] = createSignal(false)
@@ -87,10 +101,12 @@ export function FilePage() {
     dispatch: dispatchSel,
     hrefOf: (o) => hrefFor(appConfig.basePath, joinPath(path(), o.name)),
     onOpen: open,
+    onContextMenu,
     onKeyDown,
     ref: (api) => {
       view = api
-      if (refocus) api.focus(refocus.keyboard)
+      const keep = refocus ?? takeListFocus()
+      if (keep) api.focus(keep.keyboard)
       refocus = null
     },
   }
@@ -133,7 +149,9 @@ export function FilePage() {
       <AddressBar path={path()} onRefresh={() => void dir.open(path(), { page: page(), refresh: true })}>
         {/* Task 11: search box */}
       </AddressBar>
-      <div class="fp-tools">{/* Task 10: toolbar */}</div>
+      <div class="fp-tools">
+        <Toolbar open={open} />
+      </div>
       <div class="fp-body">
         <Show when={!prefs.treeCollapsed}>
           <aside class="side" style={{ width: `${treeW()}px` }}>
