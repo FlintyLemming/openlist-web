@@ -9,7 +9,7 @@ export const zh = {
   'type.doc': '文档',
   'type.text': '文件',
   'status.total': '共 {n} 个项目',
-  'status.selected': '已选择 {n} 个项目',
+  'status.selected_only_dirs': '已选择 {n} 个项目（含 {k} 个文件夹）',
   'status.selected_size': '已选择 {n} 个项目（{size}）',
   'status.selected_dirs': '已选择 {n} 个项目（{size}，含 {k} 个文件夹）',
   'col.name': '名称',

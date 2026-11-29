@@ -11,7 +11,7 @@ export const en: Record<keyof typeof zh, string> = {
   'type.doc': 'Document',
   'type.text': 'File',
   'status.total': '{n} items',
-  'status.selected': '{n} selected',
+  'status.selected_only_dirs': '{n} selected (including {k} folders)',
   'status.selected_size': '{n} selected ({size})',
   'status.selected_dirs': '{n} selected ({size}, including {k} folders)',
   'col.name': 'Name',

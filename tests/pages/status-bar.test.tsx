@@ -10,7 +10,7 @@ const text = (c: HTMLElement) => c.querySelector('.stat')!.textContent
 afterEach(cleanup)
 
 describe('StatusBar', () => {
-  it('shows the count and, with a selection, its size; folders are counted, not sized', () => {
+  it('shows the count and, with a selection, its file size plus how many folders it includes', () => {
     const { container, unmount } = render(() => <StatusBar count={12} selected={[f('a', 1024), f('b', 2048)]} />)
     expect(text(container)).toBe('共 12 个项目已选择 2 个项目（3 KB）')
     expect([...container.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['12', '2'])
@@ -19,7 +19,7 @@ describe('StatusBar', () => {
     expect(text(mixed.container)).toBe('共 12 个项目已选择 3 个项目（3 KB，含 1 个文件夹）')
     mixed.unmount()
     const dirs = render(() => <StatusBar count={12} selected={[d('x'), d('y')]} />)
-    expect(text(dirs.container)).toBe('共 12 个项目已选择 2 个项目')
+    expect(text(dirs.container)).toBe('共 12 个项目已选择 2 个项目（含 2 个文件夹）')
   })
 
   it('shows the pager in pagination mode', () => {

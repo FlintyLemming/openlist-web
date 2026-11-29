@@ -27,8 +27,8 @@ function Selection(props: { objs: readonly Obj[] }) {
   const dirs = () => props.objs.filter((o) => o.is_dir).length
   const size = () => formatSize(props.objs.reduce((s, o) => (o.is_dir ? s : s + o.size), 0))
   const n = () => props.objs.length
-  // Folder sizes are unknown, so a folder-only selection shows just the count.
-  const k = (): DictKey => (dirs() === n() ? 'status.selected' : dirs() ? 'status.selected_dirs' : 'status.selected_size')
+  // Folder sizes are unknown: the size covers the selected files, and any folders are counted instead.
+  const k = (): DictKey => (dirs() === n() ? 'status.selected_only_dirs' : dirs() ? 'status.selected_dirs' : 'status.selected_size')
   return <Counted k={k()} values={{ n: n(), size: size(), k: dirs() }} />
 }
 
