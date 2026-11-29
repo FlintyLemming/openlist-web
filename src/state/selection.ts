@@ -1,0 +1,65 @@
+import { createEffect, createMemo, createRoot, createSignal, on, type Accessor } from 'solid-js'
+import type { Obj } from '~/api/types'
+import { locale, t, type DictKey } from '~/i18n'
+import { typeLabel } from '~/lib/filetype'
+import { normalizePath } from '~/lib/path'
+import { emptySel, reduceSel, type Sel, type SelAction } from '~/lib/selection'
+import { sortObjs } from '~/lib/sort'
+import { dir } from './files'
+import { prefs } from './prefs'
+
+const [sel, setSel] = createSignal<Sel>(emptySel)
+export { sel }
+
+let pick: { path: string; name: string } | null = null
+
+/** When the next listing of `path` arrives, select `name` instead of clearing (the folder we came up from). */
+export function selectOnOpen(path: string, name: string): void {
+  pick = { path: normalizePath(path), name }
+}
+
+const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
+
+const derived = createRoot(() => {
+  // Sorted once per listing / sort / language change; selection changes never re-sort.
+  const objs = createMemo<Obj[]>(() => {
+    const d = dir.data()
+    return d ? sortObjs(d.objs, prefs.sort, locale(), label) : []
+  })
+  const order = createMemo(() => objs().map((o) => o.name))
+  const index = createMemo(() => new Map(order().map((n, i) => [n, i])))
+  // O(selected), in display order.
+  const selected = createMemo<Obj[]>(() => {
+    const at: number[] = []
+    for (const n of sel().selected) {
+      const i = index().get(n)
+      if (i !== undefined) at.push(i)
+    }
+    return at.sort((a, b) => a - b).map((i) => objs()[i]!)
+  })
+
+  // A new folder clears the selection; a refresh or appended page keeps what is still there.
+  let shown: string | null = null
+  createEffect(
+    on(dir.data, (d) => {
+      if (!d) return // keep the selection while a refresh is loading
+      const want = pick?.path === d.path ? pick.name : null
+      pick = null
+      if (want !== null && index().has(want)) setSel(reduceSel(emptySel, { t: 'click', name: want }, order()))
+      else if (d.path !== shown) setSel(emptySel)
+      else setSel((s) => reduceSel(s, { t: 'prune' }, order()))
+      shown = d.path
+    }),
+  )
+  return { objs, order, index, selected }
+})
+
+/** The current listing in display order (sorted; Task 11 adds the name filter here). */
+export const visibleObjs: Accessor<Obj[]> = derived.objs
+/** Names of `visibleObjs`, the order every selection action works against. */
+export const visibleOrder: Accessor<string[]> = derived.order
+export const selectedObjs: Accessor<Obj[]> = derived.selected
+
+export function dispatchSel(a: SelAction): void {
+  setSel((s) => reduceSel(s, a, visibleOrder()))
+}

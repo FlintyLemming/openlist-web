@@ -68,7 +68,8 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
   let ctrl: AbortController | null = null
   let seq = 0
   let cur = { path: '/', page: 1 }
-  let loadingMore = false
+  /** Token of the load-more in flight; only its owner may clear it. */
+  let moreToken: object | null = null
 
   const keyOf = (path: string, page: number) => (page > 1 ? `${path}#${page}` : path)
   const cacheGet = (k: string) => {
@@ -135,7 +136,7 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
     const p = normalizePath(path)
     const page = o.page ?? 1
     cur = { path: p, page }
-    loadingMore = false
+    moreToken = null // a load-more for the old listing must not block the new one
     const cached = o.refresh ? undefined : cacheGet(keyOf(p, page))
     if (cached) {
       setData(cached)
@@ -149,21 +150,27 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
 
   async function loadMore(): Promise<void> {
     const d = data()
-    if (!d || !d.hasMore || loadingMore) return
-    loadingMore = true
+    if (!d || !d.hasMore || moreToken) return
+    const mine = {}
+    moreToken = mine
     const id = seq
     const next = d.page + 1
-    const resp = await deps.list({ path: d.path, password: passwordFor(d.path, readPwds()), page: next, perPage: deps.pageSize() })
-    if (id !== seq || cur.path !== d.path) return
-    loadingMore = false
-    if (resp.code !== 200) {
-      if (resp.code !== -1) toast.error(`${t('files.load_failed')}: ${resp.message}`, { label: t('common.retry'), onClick: () => void loadMore() })
-      return
+    try {
+      const resp = await deps.list({ path: d.path, password: passwordFor(d.path, readPwds()), page: next, perPage: deps.pageSize() })
+      if (id !== seq || cur.path !== d.path) return
+      if (resp.code !== 200) {
+        if (resp.code !== -1) toast.error(`${t('files.load_failed')}: ${resp.message}`, { label: t('common.retry'), onClick: () => void loadMore() })
+        return
+      }
+      const all = [...d.allObjs, ...(resp.data.content ?? [])]
+      const nd = build(d.path, next, all, resp.data)
+      cacheSet(keyOf(d.path, 1), nd)
+      moreToken = null // done: whatever reacts to this page (auto load more) may ask for the next one
+      setData(nd)
+    } finally {
+      // Cleared on every exit, but only by its owner: a stale request must not unblock a newer one.
+      if (moreToken === mine) moreToken = null
     }
-    const all = [...d.allObjs, ...(resp.data.content ?? [])]
-    const nd = build(d.path, next, all, resp.data)
-    cacheSet(keyOf(d.path, 1), nd)
-    setData(nd)
   }
 
   const retry = () => open(cur.path, { page: cur.page, refresh: true })

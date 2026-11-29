@@ -180,6 +180,16 @@ describe('VirtualList scrolling', () => {
     expect(api.scrollTop()).toBe(501 * 28 - 280 + 0)
     expect(rows(container)).toContain(500)
   })
+
+  it('scrollToIndex keeps rows above it out from under a sticky header', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(280)
+    let api: any
+    render(() => <VirtualList count={1000} rowHeight={28} stickyTop={28} ref={(a) => (api = a)} renderRow={(i) => <div>{i}</div>} />)
+    api.scrollToIndex(500)
+    expect(api.scrollTop()).toBe(501 * 28 - 280)
+    api.scrollToIndex(10)
+    expect(api.scrollTop()).toBe(10 * 28 - 28)
+  })
 })
 
 describe('Toast', () => {

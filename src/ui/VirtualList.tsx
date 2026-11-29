@@ -12,6 +12,8 @@ export function VirtualList(props: {
   renderRow: (i: number) => JSX.Element
   before?: JSX.Element
   after?: JSX.Element
+  /** Height of sticky content pinned to the top of the viewport (a header in `before`); scrollToIndex keeps rows below it. */
+  stickyTop?: number
   ref?: (api: VirtualListApi) => void
 }) {
   let box!: HTMLDivElement
@@ -37,7 +39,8 @@ export function VirtualList(props: {
       scrollToIndex(i) {
         const rowTop = area.offsetTop + i * props.rowHeight
         const rowBottom = rowTop + props.rowHeight
-        if (rowTop < box.scrollTop) box.scrollTop = rowTop
+        const sticky = props.stickyTop ?? 0
+        if (rowTop - sticky < box.scrollTop) box.scrollTop = rowTop - sticky
         else if (rowBottom > box.scrollTop + box.clientHeight) box.scrollTop = rowBottom - box.clientHeight
         sync()
       },

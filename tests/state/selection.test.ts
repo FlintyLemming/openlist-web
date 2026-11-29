@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Obj } from '~/api/types'
+
+const fsList = vi.fn()
+vi.mock('~/api/fs', () => ({ fsList: (...a: unknown[]) => fsList(...a) }))
+
+const obj = (name: string, is_dir = false, size = 1): Obj =>
+  ({ name, size, is_dir, modified: '2024-01-01T00:00:00Z', created: '', sign: '', thumb: '', type: 0 })
+const ok = (objs: Obj[]) => ({ code: 200, message: '', data: { content: objs, total: objs.length, readme: '', header: '', write: true, provider: 'Local' } })
+
+let S: typeof import('~/state/selection')
+let dir: typeof import('~/state/files').dir
+let setPref: typeof import('~/state/prefs').setPref
+
+beforeEach(async () => {
+  fsList.mockReset()
+  localStorage.clear()
+  vi.resetModules()
+  S = await import('~/state/selection')
+  ;({ dir } = await import('~/state/files'))
+  ;({ setPref } = await import('~/state/prefs'))
+})
+
+const names = () => [...S.sel().selected].sort()
+
+describe('selection state', () => {
+  it('orders names by the current sort with folders first', async () => {
+    fsList.mockResolvedValue(ok([obj('b.txt', false, 5), obj('a10.txt', false, 9), obj('a2.txt', false, 7), obj('zdir', true)]))
+    await dir.open('/x')
+    expect(S.visibleOrder()).toEqual(['zdir', 'a2.txt', 'a10.txt', 'b.txt'])
+    setPref('sort', { key: 'size', dir: 'desc' })
+    expect(S.visibleOrder()).toEqual(['zdir', 'a10.txt', 'a2.txt', 'b.txt'])
+    setPref('sort', { key: null, dir: 'asc' })
+    expect(S.visibleOrder()).toEqual(['b.txt', 'a10.txt', 'a2.txt', 'zdir'])
+  })
+
+  it('dispatches against the visible order and lists selected objects in that order', async () => {
+    fsList.mockResolvedValue(ok([obj('c'), obj('a'), obj('b'), obj('d')]))
+    await dir.open('/x')
+    S.dispatchSel({ t: 'click', name: 'd' })
+    S.dispatchSel({ t: 'range', name: 'b' })
+    expect(S.selectedObjs().map((o) => o.name)).toEqual(['b', 'c', 'd'])
+    S.dispatchSel({ t: 'toggle', name: 'a' })
+    expect(S.selectedObjs().map((o) => o.name)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('prunes on refresh and clears when the directory changes', async () => {
+    fsList.mockResolvedValue(ok([obj('a'), obj('b'), obj('c')]))
+    await dir.open('/x')
+    S.dispatchSel({ t: 'all' })
+    fsList.mockResolvedValue(ok([obj('a'), obj('c')]))
+    await dir.open('/x', { refresh: true })
+    expect(names()).toEqual(['a', 'c'])
+    fsList.mockResolvedValue(ok([obj('a'), obj('z')]))
+    await dir.open('/y')
+    expect(S.sel()).toEqual({ selected: new Set(), anchor: null, cursor: null })
+  })
+
+  it('selects the folder we came from after going up', async () => {
+    fsList.mockResolvedValue(ok([obj('a', true), obj('b', true)]))
+    S.selectOnOpen('/p', 'b')
+    await dir.open('/p')
+    expect(names()).toEqual(['b'])
+    expect(S.sel().cursor).toBe('b')
+  })
+})

@@ -1,22 +1,61 @@
-import { Show } from 'solid-js'
-import { t } from '~/i18n'
+import { For, Show } from 'solid-js'
+import { t, type DictKey } from '~/i18n'
 import { formatSize } from '~/lib/format'
 import type { Obj } from '~/api/types'
+import { IconButton } from '~/ui/Button'
 
-type Props = { count: number; details?: Obj['mount_details'] }
+type Pager = { page: number; pages: number; go: (page: number) => void }
+type Props = { count: number; selected: readonly Obj[]; details?: Obj['mount_details']; pager?: Pager }
+
+/** A dictionary string with `{n}` shown in bold, as the mockup's counters are. */
+function Counted(props: { k: DictKey; values: Record<string, string | number> }) {
+  return (
+    <span>
+      <For each={t(props.k).split(/(\{\w+\})/)}>
+        {(part) => {
+          const name = /^\{(\w+)\}$/.exec(part)?.[1]
+          if (name === undefined) return part
+          const value = () => props.values[name] ?? part
+          return name === 'n' ? <b>{value()}</b> : <>{value()}</>
+        }}
+      </For>
+    </span>
+  )
+}
+
+function Selection(props: { objs: readonly Obj[] }) {
+  const dirs = () => props.objs.filter((o) => o.is_dir).length
+  const size = () => formatSize(props.objs.reduce((s, o) => (o.is_dir ? s : s + o.size), 0))
+  const n = () => props.objs.length
+  // Folder sizes are unknown, so a folder-only selection shows just the count.
+  const k = (): DictKey => (dirs() === n() ? 'status.selected' : dirs() ? 'status.selected_dirs' : 'status.selected_size')
+  return <Counted k={k()} values={{ n: n(), size: size(), k: dirs() }} />
+}
 
 export function StatusBar(props: Props) {
   const total = () => props.details?.total_space ?? 0
   const free = () => props.details?.free_space ?? 0
   return (
     <div class="stat">
-      <span>{t('status.total', { n: props.count })}</span>
+      <Counted k="status.total" values={{ n: props.count }} />
+      <Show when={props.selected.length > 0}>
+        <Selection objs={props.selected} />
+      </Show>
       <span class="stat-sp" />
       <Show when={total() > 0}>
         <span>{t('files.space', { free: formatSize(free()), total: formatSize(total()) })}</span>
         <div class="meter" aria-hidden="true">
           <i style={{ width: `${Math.min(100, Math.max(0, ((total() - free()) / total()) * 100))}%` }} />
         </div>
+      </Show>
+      <Show when={props.pager}>
+        {(p) => (
+          <span class="pager">
+            <IconButton icon="back" label={t('files.prev_page')} variant="ghost" disabled={p().page <= 1} onClick={() => p().go(p().page - 1)} />
+            <span>{t('files.page_of', { p: p().page, total: p().pages })}</span>
+            <IconButton icon="forward" label={t('files.next_page')} variant="ghost" disabled={p().page >= p().pages} onClick={() => p().go(p().page + 1)} />
+          </span>
+        )}
       </Show>
     </div>
   )

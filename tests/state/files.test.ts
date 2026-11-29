@@ -152,6 +152,52 @@ describe('dir store', () => {
     expect(s.data()!.hasMore).toBe(false)
   })
 
+  it('a load-more overtaken by a reload of the listing does not block later load-mores', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    let held = true
+    const list = vi.fn(async (a: Args) => {
+      if ((a.page ?? 1) === 1) return ok(['1', '2'], { total: 4 })
+      if (held) {
+        held = false
+        await gate
+      }
+      return ok(['3', '4'], { total: 4 })
+    })
+    const s = createDirStore(deps(list, { pageSize: () => 2 }))
+    await s.open('/a')
+    const stale = s.loadMore()
+    await s.submitPassword('pw') // reloads page 1 while the load-more is in flight
+    release()
+    await stale
+    expect(s.data()!.objs).toHaveLength(2) // the stale page is dropped
+    await s.loadMore()
+    expect(s.data()!.objs.map((o) => o.name)).toEqual(['1', '2', '3', '4'])
+  })
+
+  it('a stale load-more finishing does not unblock the one in flight for the new folder', async () => {
+    const gates: (() => void)[] = []
+    const list = vi.fn(async (a: Args) => {
+      if ((a.page ?? 1) === 1) return ok(['1', '2'], { total: 4 })
+      await new Promise<void>((r) => gates.push(r))
+      return ok(['3', '4'], { total: 4 })
+    })
+    const s = createDirStore(deps(list, { pageSize: () => 2 }))
+    await s.open('/a')
+    const a = s.loadMore()
+    await s.open('/b')
+    const b = s.loadMore()
+    await flush()
+    gates[0]!() // /a's page 2 arrives late
+    await a
+    void s.loadMore() // must not start a second page-2 request for /b
+    await flush()
+    expect(list.mock.calls.filter(([x]) => x.path === '/b' && x.page === 2)).toHaveLength(1)
+    gates[1]!()
+    await b
+    expect(s.data()!.objs.map((o) => o.name)).toEqual(['1', '2', '3', '4'])
+  })
+
   it('invalidate drops cache so the next open shows loading', async () => {
     const list = vi.fn(async () => ok(['a']))
     const s = createDirStore(deps(list))

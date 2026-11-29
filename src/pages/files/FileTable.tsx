@@ -1,0 +1,210 @@
+import { createEffect, createSelector, createSignal, createUniqueId, onCleanup, Show } from 'solid-js'
+import type { Obj } from '~/api/types'
+import { t, type DictKey } from '~/i18n'
+import { fileKind, typeLabel } from '~/lib/filetype'
+import { formatDate, formatSize } from '~/lib/format'
+import { nextSort, type SortKey } from '~/lib/sort'
+import { prefs, setPref, type Prefs } from '~/state/prefs'
+import { FileIcon } from '~/ui/FileIcon'
+import { openMenu } from '~/ui/Menu'
+import { VirtualList, type VirtualListApi } from '~/ui/VirtualList'
+import { createViewEvents, observeNearEnd, type FileViewProps } from './view'
+
+type Col = keyof Prefs['colWidths']
+const HEAD_H = 28
+const CHECK_W = 32
+const NAME_MIN = 120
+const MIN_W = 48
+const MAX_W = 480
+const LABEL: Record<SortKey, DictKey> = {
+  name: 'col.name',
+  size: 'col.size',
+  type: 'col.type',
+  modified: 'col.modified',
+  created: 'col.created',
+}
+
+const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
+
+/** Details view (spec §8.3): Synology columns, sortable and resizable headers, virtualized rows. */
+export function FileTable(props: FileViewProps) {
+  let root!: HTMLDivElement
+  let vl: VirtualListApi | undefined
+  const uid = createUniqueId()
+  const ev = createViewEvents(props, () => root, '.ft-row')
+  const isCursor = createSelector(() => props.sel.cursor)
+  const rh = () => prefs.rowHeight
+
+  const cols = (): Col[] => (prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified'])
+  const [drag, setDrag] = createSignal<{ col: Col; w: number } | null>(null)
+  const width = (c: Col) => (drag()?.col === c ? drag()!.w : prefs.colWidths[c])
+  const tracks = () => `${CHECK_W}px minmax(${NAME_MIN}px, 1fr) ${cols().map((c) => `${width(c)}px`).join(' ')}`
+  const minWidth = () => CHECK_W + NAME_MIN + cols().reduce((s, c) => s + width(c), 0)
+
+  const startResize = (c: Col, e: PointerEvent & { currentTarget: HTMLElement }) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const el = e.currentTarget
+    const x0 = e.clientX
+    const w0 = prefs.colWidths[c]
+    const at = (x: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w0 + x - x0)))
+    el.setPointerCapture?.(e.pointerId)
+    const move = (m: PointerEvent) => setDrag({ col: c, w: at(m.clientX) })
+    const end = (u: PointerEvent) => {
+      el.removeEventListener('pointermove', move)
+      el.removeEventListener('pointerup', end)
+      el.removeEventListener('pointercancel', end)
+      if (u.type === 'pointerup') setPref('colWidths', { ...prefs.colWidths, [c]: at(u.clientX) })
+      setDrag(null)
+    }
+    el.addEventListener('pointermove', move)
+    el.addEventListener('pointerup', end)
+    el.addEventListener('pointercancel', end)
+  }
+
+  const headMenu = (e: MouseEvent) => {
+    e.preventDefault()
+    openMenu({ x: e.clientX, y: e.clientY }, [
+      {
+        id: 'created',
+        label: t('col.created'),
+        icon: prefs.showCreated ? 'check' : undefined,
+        onSelect: () => setPref('showCreated', !prefs.showCreated),
+      },
+    ])
+  }
+
+  const Head = (p: { by: SortKey; right?: boolean; col?: Col }) => {
+    const dir = () => (prefs.sort.key === p.by ? prefs.sort.dir : null)
+    return (
+      <div
+        class="ft-h"
+        classList={{ r: p.right }}
+        role="columnheader"
+        aria-sort={dir() === 'asc' ? 'ascending' : dir() === 'desc' ? 'descending' : undefined}
+      >
+        <button
+          type="button"
+          class="ft-hb"
+          onMouseDown={(e) => e.preventDefault()} // sorting keeps focus on the list
+          onClick={() => setPref('sort', nextSort(prefs.sort, p.by))}
+        >
+          {t(LABEL[p.by])}
+          <Show when={dir()}>
+            <span class="so" aria-hidden="true">{dir() === 'asc' ? '▲' : '▼'}</span>
+          </Show>
+        </button>
+        <Show when={p.col}>{(c) => <span class="ft-rs" aria-hidden="true" onPointerDown={(e) => startResize(c(), e)} />}</Show>
+      </div>
+    )
+  }
+
+  const header = (
+    <div class="ft-head" role="row" aria-rowindex="1" onContextMenu={headMenu}>
+      <div class="ft-h" role="columnheader" />
+      <Head by="name" />
+      <Head by="size" right col="size" />
+      <Head by="type" col="type" />
+      <Head by="modified" col="modified" />
+      <Show when={prefs.showCreated}>
+        <Head by="created" col="created" />
+      </Show>
+    </div>
+  )
+
+  const Row = (i: number) => {
+    const o = () => props.objs[i]!
+    const selected = () => props.sel.selected.has(o().name)
+    const on = ev.itemEvents(o)
+    const check = ev.checkEvents(o)
+    return (
+      <div
+        id={`${uid}-${i}`}
+        class="ft-row"
+        classList={{ sel: selected(), cur: isCursor(o().name) }}
+        role="row"
+        aria-rowindex={i + 2}
+        aria-selected={selected()}
+        onMouseDown={on.onMouseDown}
+        onClick={on.onClick}
+        onDblClick={on.onDblClick}
+      >
+        <div class="ft-c ft-ck" role="gridcell">
+          <input type="checkbox" class="ck" tabindex="-1" aria-hidden="true" checked={selected()} onClick={check.onClick} onDblClick={check.onDblClick} />
+        </div>
+        <div class="ft-c ft-nm" role="gridcell">
+          <FileIcon kind={fileKind(o())} />
+          <a href={props.hrefOf(o())} tabindex="-1" draggable={false}>
+            {o().name}
+          </a>
+        </div>
+        <div class="ft-c m r" role="gridcell">{o().is_dir ? '' : formatSize(o().size)}</div>
+        <div class="ft-c m" role="gridcell">{label(o())}</div>
+        <div class="ft-c m" role="gridcell">{formatDate(o().modified)}</div>
+        <Show when={prefs.showCreated}>
+          <div class="ft-c m" role="gridcell">{formatDate(o().created)}</div>
+        </Show>
+      </div>
+    )
+  }
+
+  // Created once so the observer never loses it to a re-render of `after`.
+  const end = (<div class="fv-end" />) as HTMLDivElement
+  createEffect(() => {
+    const cb = props.onNearEnd
+    if (!cb) return
+    void props.objs // re-observe on every change so the next report is fresh, never a stale "still near"
+    onCleanup(observeNearEnd(root.querySelector('.ft-body')!, end, 5 * rh(), cb))
+  })
+
+  const cursorAt = () => ev.indexOf(props.sel.cursor)
+  return (
+    <div
+      ref={root}
+      class="ft"
+      classList={{ kbd: ev.kbd(), 'has-cur': cursorAt() >= 0 }}
+      role="grid"
+      aria-label={t('files.list')}
+      aria-multiselectable="true"
+      aria-rowcount={props.objs.length + 1}
+      aria-activedescendant={cursorAt() >= 0 ? `${uid}-${cursorAt()}` : undefined}
+      tabindex="0"
+      style={{ '--ft-cols': tracks(), '--ft-min': `${minWidth()}px`, '--ft-rh': `${rh()}px` }}
+      onKeyDown={ev.rootEvents.onKeyDown}
+      onFocus={ev.rootEvents.onFocus}
+      onMouseDown={ev.rootEvents.onMouseDown}
+      onClick={ev.rootEvents.onClick}
+    >
+      <VirtualList
+        class="ft-body"
+        count={props.objs.length}
+        rowHeight={rh()}
+        stickyTop={HEAD_H}
+        before={header}
+        after={
+          <>
+            {end}
+            {props.after}
+          </>
+        }
+        renderRow={Row}
+        ref={(api) => {
+          vl = api
+          const at = cursorAt()
+          if (at >= 0) api.scrollToIndex(at)
+          props.ref?.({
+            reveal: (name) => {
+              const i = ev.indexOf(name)
+              if (i >= 0) vl?.scrollToIndex(i)
+            },
+            metrics: () => {
+              const h = root.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0
+              return { page: Math.max(1, Math.floor((h - HEAD_H) / rh()) - 1) }
+            },
+            focus: ev.focus,
+          })
+        }}
+      />
+    </div>
+  )
+}

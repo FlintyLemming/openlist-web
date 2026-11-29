@@ -1,34 +1,110 @@
-import { createEffect, createSignal, For, Match, on, Show, Switch } from 'solid-js'
+import { createEffect, createMemo, createSignal, Match, on, Show, Switch } from 'solid-js'
+import type { Obj } from '~/api/types'
+import { appConfig } from '~/config'
 import { t } from '~/i18n'
-import { fileKind } from '~/lib/filetype'
-import { joinPath } from '~/lib/path'
+import { basename, dirname, joinPath } from '~/lib/path'
 import { dir, setStoredPassword } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
-import { loc, navigate } from '~/state/router'
+import { hrefFor, loc, navigate } from '~/state/router'
+import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs } from '~/state/selection'
+import { setting, settingNum } from '~/state/session'
 import { Button } from '~/ui/Button'
-import { FileIcon } from '~/ui/FileIcon'
 import { InfoBar, Spinner } from '~/ui/Feedback'
 import { FolderTree } from '~/ui/FolderTree'
+import { toast } from '~/ui/Toast'
 import { AddressBar } from './AddressBar'
 import { EmptyState } from './EmptyState'
+import { FileGrid } from './FileGrid'
+import { FileTable } from './FileTable'
+import { createListKeys } from './listKeys'
 import { PasswordPrompt } from './PasswordPrompt'
 import { StatusBar } from './StatusBar'
+import type { FileViewApi, FileViewProps } from './view'
 
 const MIN_TREE = 160
 const MAX_TREE = 400
 
 export function FilePage() {
-  const path = () => loc().path
+  const path = createMemo(() => loc().path)
+  const mode = () => setting('pagination_type') || 'all'
+  const page = createMemo(() => (mode() === 'pagination' ? Math.max(1, Math.floor(Number(loc().query.get('page'))) || 1) : 1))
   const [dragW, setDragW] = createSignal<number | null>(null)
   const treeW = () => dragW() ?? prefs.treeWidth
 
   createEffect(
-    on(path, (p) => {
+    on([path, page], ([p, pg]) => {
       const pwd = loc().query.get('pwd')
       if (pwd) setStoredPassword(p, pwd)
-      void dir.open(p)
+      void dir.open(p, { page: pg })
     }),
   )
+
+  let view: FileViewApi | undefined
+  // Entering or leaving a folder from the list keeps focus (and keyboard mode) in the remounted list.
+  let refocus: { keyboard: boolean } | null = null
+  const go = (to: string) => {
+    const list = document.activeElement?.closest('.ft, .fg')
+    refocus = list ? { keyboard: list.classList.contains('kbd') } : null
+    navigate(to)
+  }
+  const open = (o: Obj) => {
+    if (o.is_dir) go(joinPath(path(), o.name))
+    else toast.info(t('files.open_soon')) // Task 13 opens the viewer here
+  }
+  const up = () => {
+    const p = path()
+    if (p === '/') return
+    selectOnOpen(dirname(p), basename(p))
+    go(dirname(p))
+  }
+  const onKeyDown = createListKeys({ view: () => view, open, up })
+
+  // Auto load more: each fresh report that the list end is in view asks for one more page.
+  const [near, setNear] = createSignal(false)
+  createEffect(on(near, (n) => n && mode() === 'auto_load_more' && dir.data()?.hasMore && void dir.loadMore()))
+
+  const viewProps: FileViewProps = {
+    get objs() {
+      return visibleObjs()
+    },
+    get sel() {
+      return sel()
+    },
+    get onNearEnd() {
+      return mode() === 'auto_load_more' ? setNear : undefined
+    },
+    get after() {
+      return (
+        <Show when={mode() === 'load_more' && dir.data()?.hasMore}>
+          <div class="fp-more">
+            <Button onMouseDown={(e) => e.preventDefault()} onClick={() => void dir.loadMore()}>
+              {t('files.load_more')}
+            </Button>
+          </div>
+        </Show>
+      )
+    },
+    dispatch: dispatchSel,
+    hrefOf: (o) => hrefFor(appConfig.basePath, joinPath(path(), o.name)),
+    onOpen: open,
+    onKeyDown,
+    ref: (api) => {
+      view = api
+      if (refocus) api.focus(refocus.keyboard)
+      refocus = null
+    },
+  }
+
+  const count = () => {
+    const d = dir.data()
+    return !d ? 0 : d.hasMore || mode() === 'pagination' ? d.total : d.objs.length
+  }
+  const pager = () => {
+    const d = dir.data()
+    if (mode() !== 'pagination' || !d) return undefined
+    const pages = Math.max(1, Math.ceil(d.total / settingNum('default_page_size', 30)))
+    return { page: page(), pages, go: (p: number) => navigate(path(), { query: { page: p > 1 ? String(p) : undefined } }) }
+  }
 
   const startDrag = (e: PointerEvent) => {
     e.preventDefault()
@@ -36,14 +112,14 @@ export function FilePage() {
     const startW = prefs.treeWidth
     const clamp = (x: number) => Math.min(MAX_TREE, Math.max(MIN_TREE, startW + x - startX))
     const move = (ev: PointerEvent) => setDragW(clamp(ev.clientX))
-    const up = (ev: PointerEvent) => {
+    const done = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', up)
+      window.removeEventListener('pointerup', done)
       setPref('treeWidth', clamp(ev.clientX))
       setDragW(null)
     }
     window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', up)
+    window.addEventListener('pointerup', done)
   }
 
   const onKeyResize = (e: KeyboardEvent) => {
@@ -54,7 +130,7 @@ export function FilePage() {
 
   return (
     <div class="fp">
-      <AddressBar path={path()} onRefresh={() => void dir.open(path(), { refresh: true })}>
+      <AddressBar path={path()} onRefresh={() => void dir.open(path(), { page: page(), refresh: true })}>
         {/* Task 11: search box */}
       </AddressBar>
       <div class="fp-tools">{/* Task 10: toolbar */}</div>
@@ -97,27 +173,19 @@ export function FilePage() {
               <EmptyState kind="empty" />
             </Match>
             <Match when={dir.data()}>
-              {/* Task 9 replaces this simple name list with the virtualized table. */}
-              <ul class="fp-list">
-                <For each={dir.data()!.objs}>
-                  {(o) => (
-                    <li>
-                      <button type="button" onClick={() => o.is_dir && navigate(joinPath(path(), o.name))}>
-                        <FileIcon kind={fileKind(o)} />
-                        <span>{o.name}</span>
-                      </button>
-                    </li>
-                  )}
-                </For>
-              </ul>
-              <Show when={dir.data()!.hasMore}>
-                <div class="fp-more"><Button onClick={() => void dir.loadMore()}>{t('files.load_more')}</Button></div>
-              </Show>
+              {(d) => (
+                // Keyed by folder so each folder starts scrolled to the top.
+                <Show when={d().path} keyed>
+                  <Show when={prefs.view === 'grid'} fallback={<FileTable {...viewProps} />}>
+                    <FileGrid {...viewProps} />
+                  </Show>
+                </Show>
+              )}
             </Match>
           </Switch>
         </section>
       </div>
-      <StatusBar count={dir.data() ? (dir.data()!.hasMore ? dir.data()!.total : dir.data()!.objs.length) : 0} details={dir.mountDetails(path())} />
+      <StatusBar count={count()} selected={selectedObjs()} details={dir.mountDetails(path())} pager={pager()} />
     </div>
   )
 }
