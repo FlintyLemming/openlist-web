@@ -87,6 +87,7 @@ export const zh = {
   'search.where': '位置',
   'search.none': '没有找到匹配的项目',
   'readme.title': '说明文档',
+  'readme.failed': '无法加载说明文档',
   'readme.toggle': '展开或收起说明文档',
   'files.next_page': '下一页',
   'picker.select': '选择',

@@ -66,8 +66,16 @@ export function FilePage() {
     if (o.is_dir) go(full)
     else if (searching()) {
       // A hit: its folder opens with the file selected (Task 13 opens the viewer from here too).
-      selectOnOpen(dirname(full), basename(full))
-      go(dirname(full))
+      const folder = dirname(full)
+      if (folder === path()) {
+        // The folder stays the same, so its listing does not reload: select the hit once the results are gone.
+        go(folder)
+        dispatchSel({ t: 'click', name: basename(full) })
+        queueMicrotask(() => view?.reveal(basename(full)))
+      } else {
+        selectOnOpen(folder, basename(full))
+        go(folder)
+      }
     } else toast.info(t('files.open_soon')) // Task 13 opens the viewer here
   }
   const up = () => {
@@ -225,8 +233,14 @@ export function FilePage() {
             <Match when={dir.state().kind === 'loading'}>
               <div class="fp-center"><Spinner /></div>
             </Match>
-            <Match when={dir.data()?.objs.length === 0 && !dir.data()?.hasMore}>
-              <EmptyState kind="empty" />
+            <Match when={dir.data()?.objs.length === 0 && !dir.data()?.hasMore ? dir.data() : undefined}>
+              {(d) => (
+                <>
+                  <HeaderBlock d={d()} />
+                  <EmptyState kind="empty" />
+                  <ReadmeBlock d={d()} />
+                </>
+              )}
             </Match>
             <Match when={dir.data()}>
               {(d) => (

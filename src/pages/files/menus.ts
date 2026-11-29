@@ -4,6 +4,7 @@ import { clip } from '~/state/clipboard'
 import { dir } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
 import { loc } from '~/state/router'
+import { search } from '~/state/search'
 import { selectedObjs } from '~/state/selection'
 import { can } from '~/state/session'
 import type { MenuItem } from '~/ui/Menu'
@@ -23,6 +24,7 @@ export function buildCtx(open?: (o: Obj) => void, target?: ActionTarget): Action
     clip: clip(),
     target: target ?? targetOf(selection),
     open,
+    readOnly: !!search.query(),
   }
 }
 

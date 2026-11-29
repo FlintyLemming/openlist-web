@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Obj } from '~/api/types'
 
 const fsList = vi.fn()
-vi.mock('~/api/fs', () => ({ fsList: (...a: unknown[]) => fsList(...a) }))
+const fsSearch = vi.fn()
+vi.mock('~/api/fs', () => ({ fsList: (...a: unknown[]) => fsList(...a), fsSearch: (...a: unknown[]) => fsSearch(...a) }))
 
 const obj = (name: string, is_dir = false, size = 1): Obj =>
   ({ name, size, is_dir, modified: '2024-01-01T00:00:00Z', created: '', sign: '', thumb: '', type: 0 })
@@ -24,6 +25,32 @@ beforeEach(async () => {
 const names = () => [...S.sel().selected].sort()
 
 describe('selection state', () => {
+  it('selects a search hit of the same folder once the results are gone', async () => {
+    const { search } = await import('~/state/search')
+    fsList.mockResolvedValue(ok([obj('a'), obj('b')]))
+    await dir.open('/x')
+    fsSearch.mockResolvedValue({ code: 200, message: '', data: { content: [{ name: 'b', size: 1, is_dir: false, type: 0, parent: '/x' }], total: 1 } })
+    await search.start('/x', 'b')
+    expect(S.visibleOrder()).toEqual(['b'])
+    search.stop()
+    expect(S.visibleOrder()).toEqual(['a', 'b'])
+    S.dispatchSel({ t: 'click', name: 'a' })
+    S.dispatchSel({ t: 'click', name: 'b' })
+    expect(names()).toEqual(['b'])
+  })
+
+  it('selectOnOpen applies to a nested folder and is consumed by that listing only', async () => {
+    fsList.mockResolvedValue(ok([obj('sub', true)]))
+    await dir.open('/x')
+    S.selectOnOpen('/x/sub', 'f')
+    fsList.mockResolvedValue(ok([obj('f'), obj('g')]))
+    await dir.open('/x/sub')
+    expect(names()).toEqual(['f'])
+    S.dispatchSel({ t: 'click', name: 'g' })
+    await dir.open('/x/sub', { refresh: true })
+    expect(names()).toEqual(['g'])
+  })
+
   it('applies the name filter to the visible list and drops selected names it hides', async () => {
     const { setFilterText } = await import('~/state/search')
     fsList.mockResolvedValue(ok([obj('Show.S01E01.mkv'), obj('Show.S01E02.mkv'), obj('poster.jpg')]))

@@ -25,6 +25,8 @@ export interface ActionCtx {
   target: ActionTarget
   /** Opens a file or folder; the file page supplies it so entering a folder keeps keyboard focus. */
   open?: (o: Obj) => void
+  /** Search results are on screen: only actions that read are offered. */
+  readOnly?: boolean
 }
 
 export type ActionId =
@@ -100,7 +102,16 @@ const DEFS: Def[] = [
   { id: 'selectAll', label: 'act.selectAll', shortcut: `${MOD}A`, perm: always, shape: (c) => c.target === 'blank', run: () => dispatchSel({ t: 'all' }) },
 ]
 
-const ALL: FileAction[] = DEFS.map(({ shape, ...d }) => ({ ...d, when: (c) => d.perm(c) && shape(c) }))
+/** Everything that changes files or folders; hits of a search are never offered these. */
+const WRITES = new Set<ActionId>([
+  'rename', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'paste', 'delete', 'decompress',
+  'mkdir', 'newFile', 'upload', 'uploadFolder', 'removeEmptyDirs',
+])
+
+const ALL: FileAction[] = DEFS.map(({ shape, ...d }) => {
+  const perm = (c: ActionCtx) => !(c.readOnly && WRITES.has(d.id)) && d.perm(c)
+  return { ...d, perm, when: (c) => perm(c) && shape(c) }
+})
 
 export const actionById = (id: ActionId): FileAction => ALL.find((a) => a.id === id)!
 

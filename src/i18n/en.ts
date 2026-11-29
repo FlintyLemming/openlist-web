@@ -89,6 +89,7 @@ export const en: Record<keyof typeof zh, string> = {
   'search.where': 'Location',
   'search.none': 'No matching items',
   'readme.title': 'README',
+  'readme.failed': "Couldn't load the readme",
   'readme.toggle': 'Expand or collapse the readme',
   'files.next_page': 'Next page',
   'picker.select': 'Select',

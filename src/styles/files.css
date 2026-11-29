@@ -354,3 +354,7 @@
 .rm-body {
   padding: 8px 14px 12px;
 }
+.rm-fail {
+  padding: 8px 14px;
+  color: var(--t3);
+}

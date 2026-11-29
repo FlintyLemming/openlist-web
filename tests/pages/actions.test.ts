@@ -11,6 +11,23 @@ const base: ActionCtx = { dir: '/a', selection: [], write: false, can: () => tru
 const ids = (c: Partial<ActionCtx>) => actionsFor({ ...base, ...c }).map((a) => a.id)
 
 describe('actionsFor', () => {
+  it('offers only read actions while search results are shown', () => {
+    const readOnly = ['open', 'openNewTab', 'download', 'copyLink', 'copyPath', 'details', 'refresh', 'selectAll']
+    for (const target of ['file', 'folder', 'multi', 'blank'] as const) {
+      const sel = target === 'blank' ? [] : target === 'multi' ? [zip, obj('b.zip')] : [target === 'folder' ? obj('d', true) : zip]
+      const got = ids({ target, selection: sel, readOnly: true, write: true, clip: { mode: 'cut', dir: '/z', names: ['q'] } as never })
+      expect(got.every((id) => readOnly.includes(id))).toBe(true)
+    }
+    expect(ids({ target: 'file', selection: [zip], readOnly: true })).toEqual(['open', 'openNewTab', 'download', 'copyLink', 'details'])
+  })
+
+  it('ignores write shortcuts while search results are shown', async () => {
+    const del = vi.spyOn(console, 'error')
+    await runAction('delete', { ...base, target: 'file', selection: [zip], readOnly: true })
+    await runAction('rename', { ...base, target: 'file', selection: [zip], readOnly: true })
+    expect(del).not.toHaveBeenCalled()
+  })
+
   it('offers only browsing items to a guest without permissions', () => {
     expect(ids({ target: 'file', can: () => false, write: false })).toEqual(['open', 'openNewTab', 'download', 'copyLink', 'details'])
   })
