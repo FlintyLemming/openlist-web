@@ -104,11 +104,13 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
 
   return (
     <div ref={bar} class="bar2" role="toolbar" aria-label={t('files.toolbar')}>
+      {/* Greyed, not hidden, while the folder is still unknown (a fresh load resolving its address). */}
       <Show when={showUpload()}>
         <Button
           variant="primary"
           icon="upload"
           caret
+          disabled={!live('upload')}
           onMouseDown={keepFocus}
           onClick={(e) => openMenu(rect(e), uploadMenu(buildCtx(props.open, 'blank')))}
         >
@@ -116,7 +118,13 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
         </Button>
       </Show>
       <Show when={showNew()}>
-        <Button icon="plus" caret onMouseDown={keepFocus} onClick={(e) => openMenu(rect(e), menuItems(['mkdir', 'newFile'], buildCtx(props.open, 'blank'), false))}>
+        <Button
+          icon="plus"
+          caret
+          disabled={!live('mkdir') && !live('newFile')}
+          onMouseDown={keepFocus}
+          onClick={(e) => openMenu(rect(e), menuItems(['mkdir', 'newFile'], buildCtx(props.open, 'blank'), false))}
+        >
           {t('tool.new')}
         </Button>
       </Show>

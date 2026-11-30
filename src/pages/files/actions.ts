@@ -27,11 +27,10 @@ export interface ActionCtx {
    * the viewer's editor; `dir` is the folder `o` is in (ignored once the page shows another folder).
    */
   open?: (o: Obj, how?: { edit?: boolean; dir?: string }) => void
-  /**
-   * Search results are on screen, or no folder is known yet (a file address still resolving): only actions that read
-   * are offered.
-   */
+  /** Search results are on screen: only actions that read are offered. */
   readOnly?: boolean
+  /** The folder on screen is not known yet (the address is still being resolved): what acts in it stays greyed. */
+  pending?: boolean
 }
 
 export type ActionId =
@@ -112,9 +111,15 @@ const WRITES = new Set<ActionId>([
   'mkdir', 'newFile', 'upload', 'uploadFolder', 'removeEmptyDirs',
 ])
 
+/**
+ * What acts in the folder on screen or changes files: greyed while that folder is unknown (not hidden, so the toolbar
+ * keeps its layout).
+ */
+const IN_FOLDER = new Set<ActionId>([...WRITES, 'refresh'])
+
 const ALL: FileAction[] = DEFS.map(({ shape, ...d }) => {
   const perm = (c: ActionCtx) => !(c.readOnly && WRITES.has(d.id)) && d.perm(c)
-  return { ...d, perm, when: (c) => perm(c) && shape(c) }
+  return { ...d, perm, when: (c) => perm(c) && shape(c) && !(c.pending && IN_FOLDER.has(d.id)) }
 })
 
 export const actionById = (id: ActionId): FileAction => ALL.find((a) => a.id === id)!

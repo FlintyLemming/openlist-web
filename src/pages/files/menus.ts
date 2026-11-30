@@ -18,7 +18,7 @@ export function buildCtx(open?: (o: Obj) => void, target?: ActionTarget): Action
   const selection = selectedObjs()
   const d = dir.data()
   // The folder on screen: the listing's, else the one the address resolved to (being listed, or asking for its
-  // password). None while a file address is still being resolved (never the file path): nothing to create in yet.
+  // password). None while the address is still being resolved (never a file path): nothing may act in it yet.
   const folder = d?.path ?? pageFolder()
   return {
     dir: folder ?? '/',
@@ -28,7 +28,8 @@ export function buildCtx(open?: (o: Obj) => void, target?: ActionTarget): Action
     clip: clip(),
     target: target ?? targetOf(selection),
     open,
-    readOnly: !!search.query() || folder === null,
+    readOnly: !!search.query(),
+    pending: folder === null,
   }
 }
 
