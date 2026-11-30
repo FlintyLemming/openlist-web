@@ -5,10 +5,37 @@ type Libs = { parse: (src: string) => string; sanitize: (html: string) => string
 let libs: Promise<Libs> | undefined
 
 /**
- * Whoever can upload a .md writes its HTML. Nothing in it may restyle the app (`<style>`, `style=""`) or pass for part
- * of it (a form with a password field over the page); `.md` also contains paint, so fixed-position boxes stay inside.
+ * Whoever can upload a .md writes its HTML. Nothing in it may restyle the app (`<style>`, `style=""`, the app's own
+ * classes) or pass for part of it (a form with a password field over the page), and no link may navigate the app's own
+ * tab (see `harden`); image maps go entirely. `.md` also contains paint, so fixed-position boxes stay inside it.
  */
-const PURIFY = { FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea'], FORBID_ATTR: ['style'] }
+const PURIFY = {
+  FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'map', 'area'],
+  FORBID_ATTR: ['style'],
+}
+const XHTML = 'http://www.w3.org/1999/xhtml'
+const XLINK = 'http://www.w3.org/1999/xlink'
+
+/**
+ * Each sanitized element: an HTML link opens a new tab; any other link (SVG `<a>`, MathML `href`) loses its target;
+ * classes are kept only as code languages (`language-*`), so a document cannot dress up as an app dialog in its box.
+ */
+function harden(el: Element): void {
+  if (el.namespaceURI === XHTML && el.localName === 'a') {
+    if (el.hasAttribute('href')) {
+      el.setAttribute('target', '_blank')
+      el.setAttribute('rel', 'noopener noreferrer')
+    }
+  } else {
+    el.removeAttribute('href')
+    el.removeAttributeNS(XLINK, 'href')
+  }
+  const cls = el.getAttribute('class')
+  if (cls === null) return
+  const keep = cls.split(/\s+/).filter((c) => /^language-\S+$/.test(c)).join(' ')
+  if (keep) el.setAttribute('class', keep)
+  else el.removeAttribute('class')
+}
 
 // marked and DOMPurify are loaded on first use so they stay out of the initial bundle.
 function loadLibs(): Promise<Libs> {
@@ -17,10 +44,7 @@ function loadLibs(): Promise<Libs> {
     // Task-list boxes as marks: they would be <input>s, which are not allowed.
     const md = new Marked({ renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') } })
     DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-      if (node.tagName === 'A' && node.getAttribute('href')) {
-        node.setAttribute('target', '_blank')
-        node.setAttribute('rel', 'noopener noreferrer')
-      }
+      if (node.nodeType === 1) harden(node as Element)
     })
     return {
       parse: (src) => md.parse(src, { async: false }) as string,

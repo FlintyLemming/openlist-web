@@ -33,6 +33,38 @@ describe('Markdown', () => {
     for (const sel of ['style', 'form', 'input', 'button', 'select', 'textarea', '[style]']) expect(container.querySelector(sel)).toBeNull()
   })
 
+  it('lets no link take over the tab of the app: SVG and MathML links lose their href, image maps and <base> are gone', async () => {
+    const { Markdown } = await import('~/ui/Markdown')
+    const src = [
+      '<svg width="2000" height="2000"><a href="https://evil.example/"><rect width="2000" height="2000" fill="transparent"/></a></svg>',
+      '<svg><a xlink:href="https://evil.example/x"><text>t</text></a></svg>',
+      '<img src="x.png" usemap="#m"><map name="m"><area href="https://evil.example/login" coords="0,0,10,10" shape="rect"></map>',
+      '<math href="https://evil.example/m"><mi href="https://evil.example/mi">x</mi></math>',
+      '<A HREF="https://ok.example/">ok</A>',
+      '<base href="https://evil.example/">',
+      'Bye',
+    ].join('\n\n')
+    const { container } = render(() => <Markdown source={src} />)
+    await waitFor(() => expect(container.textContent).toContain('Bye'))
+    const linked = [...container.querySelectorAll('*')].filter((el) => el.hasAttribute('href') || el.hasAttributeNS('http://www.w3.org/1999/xlink', 'href'))
+    expect(linked.map((el) => [el.namespaceURI, el.localName, el.getAttribute('target'), el.getAttribute('rel')])).toEqual([
+      ['http://www.w3.org/1999/xhtml', 'a', '_blank', 'noopener noreferrer'],
+    ])
+    expect(container.querySelector('map, area, base')).toBeNull()
+  })
+
+  it('keeps no class but code languages, so a document cannot dress up as part of the app', async () => {
+    const { Markdown } = await import('~/ui/Markdown')
+    const src = '<div class="vw dlg">x</div>\n\n<code class="language-js vw">y</code>\n\n<svg class="menu"><rect/></svg>\n\n```c++\nint a;\n```'
+    const { container } = render(() => <Markdown source={src} />)
+    await waitFor(() => expect(container.querySelector('pre code')).not.toBeNull())
+    expect([...container.querySelectorAll('[class]')].map((el) => `${el.localName}.${el.getAttribute('class')}`)).toEqual([
+      'div.md',
+      'code.language-js',
+      'code.language-c++',
+    ])
+  })
+
   it('keeps what readmes use: headings, lists with task states, tables, code languages, images and links', async () => {
     const { Markdown } = await import('~/ui/Markdown')
     const src = '# Title\n\n- one\n- [x] done\n- [ ] todo\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nlet a = 1\n```\n\n![logo](https://example.com/l.png)\n\n[site](https://example.com)'
