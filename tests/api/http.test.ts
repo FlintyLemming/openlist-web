@@ -38,11 +38,26 @@ it('maps a non-JSON 502 to code 502', async () => {
   expect(r.data).toBeNull()
 })
 
-it('maps a network failure to code 0', async () => {
-  fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+it('maps a network failure to code 0 with a translated message, keeping the browser error as the cause', async () => {
+  const err = new TypeError('Failed to fetch')
+  fetchMock.mockRejectedValue(err)
   const r = await get('/x')
   expect(r.code).toBe(0)
-  expect(r.message).toBe('Failed to fetch')
+  expect(r.message).toBe('无法连接到服务器') // not the browser's English "Failed to fetch" inside the UI
+  expect(r.cause).toBe(err)
+  fetchMock.mockResolvedValue({ text: () => Promise.reject(new TypeError('network error')), status: 200 })
+  expect((await get('/x')).message).toBe('无法连接到服务器') // the connection dropped while the body was read
+})
+
+it('says the same in English', async () => {
+  const { setLocale } = await import('~/i18n')
+  await setLocale('en')
+  try {
+    fetchMock.mockRejectedValue(new TypeError('NetworkError when attempting to fetch resource.'))
+    expect((await get('/x')).message).toBe('Can’t reach the server')
+  } finally {
+    await setLocale('zh-CN')
+  }
 })
 
 it('maps an abort to code -1', async () => {

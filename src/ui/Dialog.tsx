@@ -3,7 +3,7 @@ import { Portal, render } from 'solid-js/web'
 import { t } from '~/i18n'
 import { Button, IconButton } from './Button'
 import { TextInput } from './Field'
-import { cycleTab } from './focus'
+import { cycleTab, returnFocus } from './focus'
 
 type DialogProps = {
   open: boolean
@@ -32,7 +32,7 @@ function DialogBody(props: DialogProps) {
       box
     target.focus()
   })
-  onCleanup(() => opener?.focus?.())
+  onCleanup(() => returnFocus(opener))
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {

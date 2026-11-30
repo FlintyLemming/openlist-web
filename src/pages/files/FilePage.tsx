@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createRenderEffect, createSignal, Match, on, Show, Switch } from 'solid-js'
+import { createEffect, createMemo, createRenderEffect, createSignal, Match, on, onCleanup, Show, Switch } from 'solid-js'
 import { fsGet } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
@@ -13,6 +13,7 @@ import { can, Perm, setting, settingNum } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { openMenu, openSheet } from '~/ui/Menu'
 import { InfoBar, Spinner } from '~/ui/Feedback'
+import { setFocusHome } from '~/ui/focus'
 import { AddressBar } from './AddressBar'
 import { Announcement } from './Announcement'
 import { EmptyState } from './EmptyState'
@@ -62,6 +63,9 @@ export function FilePage() {
   createEffect(on([folder, q], ([f, kw]) => (kw && f !== null ? void search.start(f, kw) : search.stop())))
 
   let view: FileViewApi | undefined
+  let main!: HTMLElement
+  // A dialog whose opener cannot take focus back (a toolbar menu clicked with the mouse) hands it to the list, not the page.
+  onCleanup(setFocusHome(() => (viewerPath() ? null : main?.querySelector<HTMLElement>('.ft, .fg'))))
   // Entering or leaving a folder from the list keeps focus (and keyboard mode) in the remounted list.
   let refocus: { keyboard: boolean } | null = null
   const go = (to: string) => {
@@ -196,7 +200,7 @@ export function FilePage() {
       </div>
       <div class="fp-body">
         <TreePane current={path()} onSelect={go} drawer={drawer()} onDrawer={setDrawer} />
-        <section class="fp-main">
+        <section ref={main} class="fp-main">
           <Switch>
             <Match when={dir.state().kind === 'need-password'}>
               <PasswordPrompt onSubmit={dir.submitPassword} />

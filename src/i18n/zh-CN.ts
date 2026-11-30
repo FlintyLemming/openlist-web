@@ -22,6 +22,7 @@ export const zh = {
   'common.ok': '确定',
   'common.cancel': '取消',
   'common.close': '关闭',
+  'common.network_error': '无法连接到服务器',
   'nav.files': '文件',
   'nav.transfer': '传输',
   'nav.manage': '管理',

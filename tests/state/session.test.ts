@@ -65,7 +65,8 @@ describe('boot', () => {
       const path = new URL(url).pathname.replace(/^.*\/api/, '')
       return new Response(JSON.stringify(path === '/me' ? meGuest : ok({ initialized: true })))
     })
-    expect(await boot()).toEqual({ initialized: true, meStatus: 'error', error: 'offline' })
+    // The http client words a failed connection in the UI's language (the browser's own text is English).
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'error', error: '无法连接到服务器' })
   })
   it('treats 503 settings as no error and leaves settings empty', async () => {
     mockFetch({

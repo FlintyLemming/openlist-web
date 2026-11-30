@@ -1,7 +1,11 @@
+import { t } from '~/i18n'
+
 export interface Resp<T> {
   code: number
   message: string
   data: T
+  /** Code 0 (no answer): the browser's own error, whose English text the message replaces. For logs and debugging. */
+  cause?: unknown
 }
 
 interface HttpOptions {
@@ -32,10 +36,11 @@ function fail<T>(code: number, message: string): Resp<T> {
   return { code, message, data: null as T }
 }
 
-// Aborts (including ones with a custom reason) are -1; everything else is a network failure.
+// Aborts (including ones with a custom reason) are -1; everything else is a network failure: code 0 with a message in
+// the UI's language (the browser's "Failed to fetch" differs per browser and is English), the error itself kept as cause.
 function failFrom<T>(e: unknown, signal?: AbortSignal): Resp<T> {
   if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) return fail(-1, 'aborted')
-  return fail(0, e instanceof Error ? e.message : String(e))
+  return { ...fail<T>(0, t('common.network_error')), cause: e }
 }
 
 function buildUrl(path: string, query: RequestOptions['query']): string {

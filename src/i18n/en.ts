@@ -24,6 +24,7 @@ export const en: Record<keyof typeof zh, string> = {
   'common.ok': 'OK',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
+  'common.network_error': 'Can’t reach the server',
   'nav.files': 'Files',
   'nav.transfer': 'Transfers',
   'nav.manage': 'Admin',
