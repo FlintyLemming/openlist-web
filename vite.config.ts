@@ -33,5 +33,5 @@ export default defineConfig({
   server: {
     proxy: Object.fromEntries(proxied.map((p) => [`^${p}(/|$)`, { target: backend, changeOrigin: true }])),
   },
-  test: { environment: 'jsdom' },
+  test: { environment: 'jsdom', env: { TZ: 'UTC' } },
 })
