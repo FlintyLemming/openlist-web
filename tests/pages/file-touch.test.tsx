@@ -135,6 +135,27 @@ describe('touch on the file list (spec §8.4, §15)', () => {
     expect(onOpen).not.toHaveBeenCalled()
   })
 
+  it('the first tap, outside multi-select, on the space around the check box selects instead of opening', () => {
+    const { item, picked, onOpen } = mount()
+    tap(item('b').querySelector('.ft-ck')!)
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(picked()).toEqual(['b'])
+    expect(touchSelecting()).toBe(true)
+  })
+
+  it('a second finger anywhere else, even outside the items (the header, the blank area), cancels the press', () => {
+    const { item, picked, root, container } = mount()
+    press(item('a'))
+    press(container.querySelector('.ft-head')!, { pointerId: 2 })
+    vi.advanceTimersByTime(600)
+    expect(picked()).toEqual([])
+    lift(item('a'))
+    press(item('b'))
+    press(root(), { pointerId: 3 })
+    vi.advanceTimersByTime(600)
+    expect(picked()).toEqual([])
+  })
+
   it('a long press that ends on the check box does not toggle it back', () => {
     const { item, picked } = mount()
     const box = item('a').querySelector('input')!
@@ -193,6 +214,14 @@ describe('touch on the grid', () => {
     expect(onOpen).not.toHaveBeenCalled()
     tap(item('c').querySelector('.fg-name')!)
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'c' }))
+  })
+
+  it('the first tap, outside multi-select, on the check box corner of a tile selects it instead of opening', () => {
+    const { item, picked, onOpen } = mount(FileGrid)
+    tap(item('c').querySelector('.fg-ck')!)
+    expect(onOpen).not.toHaveBeenCalled()
+    expect(picked()).toEqual(['c'])
+    expect(touchSelecting()).toBe(true)
   })
 
   it('a right click on a tile opens the item menu for it (desktop)', () => {

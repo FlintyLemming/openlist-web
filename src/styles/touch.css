@@ -59,8 +59,9 @@
 .selbar .btn {
   height: 36px; /* touched, not clicked */
 }
-.ft.selecting .ck,
-.fg.selecting .ck {
+/* As specific as files.css's hover-only rule (rows and tiles neither selected nor hovered), so it wins on screens that hover. */
+.ft.selecting .ft-row:not(.sel) .ck,
+.fg.selecting .fg-tile:not(.sel) .ck {
   visibility: visible;
 }
 
@@ -75,6 +76,7 @@
   /* The pager keeps its size inside the 28px status bar; its hit area grows instead. */
   .pager .icon-btn {
     position: relative;
+    min-width: 22px; /* the 40px minimum above would widen it past its 22px width */
   }
   .pager .icon-btn::after {
     content: '';

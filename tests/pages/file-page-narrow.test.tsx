@@ -13,7 +13,7 @@ vi.mock('~/state/session', async (orig) => ({
 
 import { FilePage } from '~/pages/files/FilePage'
 import { setTouchSelecting, touchSelecting } from '~/pages/files/touch'
-import { initRouter } from '~/state/router'
+import { initRouter, navigate } from '~/state/router'
 import { dispatchSel } from '~/state/selection'
 import { initViewport } from '~/state/viewport'
 import { closeMenu } from '~/ui/Menu'
@@ -82,6 +82,31 @@ describe('FilePage on a phone: the folder tree is a drawer (spec §15)', () => {
     mm.set(false)
     await waitFor(() => expect(drawer()).toBeNull())
     expect(document.querySelector('.side')).not.toBeNull()
+  })
+
+  it('narrowing again after that keeps it closed (it does not come back by itself)', async () => {
+    const mm = useNarrow()
+    render(() => <FilePage />)
+    await screen.findByText('2.txt')
+    fireEvent.click(hamburger())
+    mm.set(false)
+    await waitFor(() => expect(drawer()).toBeNull())
+    mm.set(true)
+    await waitFor(() => expect(screen.queryByRole('button', { name: '打开文件夹树' })).not.toBeNull())
+    expect(drawer()).toBeNull()
+    expect(hamburger().getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it("any navigation closes it, such as the phone's own back gesture", async () => {
+    useNarrow()
+    render(() => <FilePage />)
+    await screen.findByText('2.txt')
+    fireEvent.click(hamburger())
+    expect(drawer()).not.toBeNull()
+    navigate('/')
+    await screen.findByText('1.txt')
+    expect(drawer()).toBeNull()
+    expect(hamburger().getAttribute('aria-expanded')).toBe('false')
   })
 
   it('the desktop page keeps its side panel and no menu button', async () => {

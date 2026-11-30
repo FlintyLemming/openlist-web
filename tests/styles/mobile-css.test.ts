@@ -1,27 +1,9 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { NARROW_QUERY } from '~/state/viewport'
+import { readSheet as read, statements } from './sheets'
 
-// Read from disk (tests run from the project root): vitest hands CSS imports back empty.
-const read = (f: string) => readFileSync(resolve('src/styles', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const files = { 'mobile.css': read('mobile.css'), 'touch.css': read('touch.css') }
 
-/** Top-level statements: [prelude, body] for rules and at-rules alike. */
-function statements(text: string): [string, string][] {
-  const out: [string, string][] = []
-  let depth = 0
-  let start = 0
-  let open = 0
-  for (let i = 0; i < text.length; i++) {
-    if (text[i] === '{' && depth++ === 0) open = i
-    else if (text[i] === '}' && --depth === 0) {
-      out.push([text.slice(start, open).trim(), text.slice(open + 1, i)])
-      start = i + 1
-    }
-  }
-  return out
-}
 const queries = (css: string) => statements(css).filter(([p]) => p.startsWith('@media')).map(([p]) => p.slice(6).trim())
 
 describe('mobile.css and touch.css (phones and touch screens only)', () => {

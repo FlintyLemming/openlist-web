@@ -2,6 +2,7 @@ import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 's
 import type { Obj } from '~/api/types'
 import { locale, t, type DictKey } from '~/i18n'
 import { prefs, setPref } from '~/state/prefs'
+import { selectedObjs } from '~/state/selection'
 import { narrow } from '~/state/viewport'
 import { Button, IconButton } from '~/ui/Button'
 import { Segmented } from '~/ui/Segmented'
@@ -9,6 +10,7 @@ import { openMenu, openSheet, type MenuItem } from '~/ui/Menu'
 import type { IconName } from '~/ui/Icon'
 import { actionById, runAction, type ActionId } from './actions'
 import { buildCtx, menuItems, uploadMenu, viewItems } from './menus'
+import { setTouchSelecting } from './touch'
 
 interface Tool {
   id: ActionId
@@ -104,9 +106,21 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
     }
   }
   const moreMenu = (e: MouseEvent) => openMenu(rect(e), [...overflow(), ...MORE.filter(visible)].map(item))
+  // 全选 on a phone enters multi-select (spec §8.4), so the next tap toggles an item instead of opening it.
+  const sheetItem = (id: ActionId): MenuItem => {
+    const it = item(id)
+    if (id !== 'selectAll' || 'separator' in it) return it
+    return {
+      ...it,
+      onSelect: () => {
+        it.onSelect()
+        setTouchSelecting(selectedObjs().length > 0) // an empty folder selects nothing: no mode
+      },
+    }
+  }
   const sheet = () =>
     openSheet(
-      groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(item), viewItems({ dates: false })),
+      groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(sheetItem), viewItems({ dates: false })),
       t('tool.more'),
     )
   const hasMore = () => overflow().length > 0 || MORE.some(visible)

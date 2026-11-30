@@ -47,6 +47,31 @@ describe('Drawer', () => {
     expect(onClose).toHaveBeenCalledTimes(3)
   })
 
+  it('keeps its Esc to itself: neither the page around its owner nor the window sees it (no second Esc action)', () => {
+    const onClose = vi.fn()
+    const outer = vi.fn()
+    const atWindow = vi.fn()
+    window.addEventListener('keydown', atWindow)
+    try {
+      render(() => (
+        // Solid passes events in a Portal up to the owner's handlers too.
+        <div onKeyDown={outer}>
+          <Drawer label="文件夹" onClose={onClose}>
+            <button type="button">inside</button>
+          </Drawer>
+        </div>
+      ))
+      fireEvent.keyDown(screen.getByText('inside'), { key: 'Escape' })
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(outer).not.toHaveBeenCalled()
+      expect(atWindow).not.toHaveBeenCalled()
+      fireEvent.keyDown(screen.getByText('inside'), { key: 'a' }) // other keys are not held back
+      expect(outer).toHaveBeenCalledTimes(1)
+    } finally {
+      window.removeEventListener('keydown', atWindow)
+    }
+  })
+
   it('keeps Tab inside', () => {
     const { box } = open()
     const close = screen.getByRole('button', { name: '关闭' })

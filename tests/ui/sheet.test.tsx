@@ -62,6 +62,61 @@ describe('openSheet (bottom action sheet)', () => {
     expect(document.activeElement).toBe(opener)
   })
 
+  it('Back or Forward closes a sheet or a menu: its items were made for the page being left', () => {
+    openSheet(items())
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(screen.queryByRole('menu')).toBeNull()
+    openMenu({ x: 10, y: 20 }, items())
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('a finger that dismisses an anchored menu only dismisses it: its click does not reach the page (a tap opens there)', () => {
+    const behind = document.createElement('button')
+    const clicked = vi.fn()
+    behind.addEventListener('click', clicked)
+    document.body.append(behind)
+    openMenu({ x: 10, y: 20 }, items())
+    fireEvent.pointerDown(behind, { pointerType: 'touch', pointerId: 1 })
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.pointerUp(behind, { pointerType: 'touch', pointerId: 1 })
+    expect(fireEvent.click(behind)).toBe(false)
+    expect(clicked).not.toHaveBeenCalled()
+    // Only that one click: the next tap works.
+    fireEvent.pointerDown(behind, { pointerType: 'touch', pointerId: 2 })
+    fireEvent.click(behind)
+    expect(clicked).toHaveBeenCalledTimes(1)
+  })
+
+  it('a touch that turns into a scroll (no click) leaves nothing behind; neither does a key', () => {
+    const behind = document.createElement('button')
+    const clicked = vi.fn()
+    behind.addEventListener('click', clicked)
+    document.body.append(behind)
+    openMenu({ x: 10, y: 20 }, items())
+    fireEvent.pointerDown(behind, { pointerType: 'touch', pointerId: 1 })
+    fireEvent.pointerCancel(behind, { pointerType: 'touch', pointerId: 1 })
+    fireEvent.click(behind) // e.g. Enter on a focused button
+    expect(clicked).toHaveBeenCalledTimes(1)
+    openMenu({ x: 10, y: 20 }, items())
+    fireEvent.pointerDown(behind, { pointerType: 'touch', pointerId: 3 })
+    fireEvent.keyDown(behind, { key: 'Enter' })
+    fireEvent.click(behind)
+    expect(clicked).toHaveBeenCalledTimes(2)
+  })
+
+  it('a mouse press that closes a menu keeps its click (desktop: it selects what it lands on)', () => {
+    const behind = document.createElement('button')
+    const clicked = vi.fn()
+    behind.addEventListener('click', clicked)
+    document.body.append(behind)
+    openMenu({ x: 10, y: 20 }, items())
+    fireEvent.pointerDown(behind, { pointerType: 'mouse', pointerId: 1 })
+    expect(screen.queryByRole('menu')).toBeNull()
+    fireEvent.click(behind)
+    expect(clicked).toHaveBeenCalledTimes(1)
+  })
+
   it('an anchored menu is unchanged: no scrim, its own position, no name', () => {
     openMenu({ x: 10, y: 20 }, items())
     const menu = screen.getByRole('menu')

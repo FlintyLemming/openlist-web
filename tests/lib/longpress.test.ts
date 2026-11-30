@@ -44,6 +44,16 @@ describe('createLongPress', () => {
     expect(lp.up(1)).toBeNull()
   })
 
+  it('a move of exactly 10px still counts as held still; only more than 10px cancels', () => {
+    const onLong = vi.fn()
+    const lp = createLongPress(onLong)
+    lp.down(1, 'a', 0, 0)
+    lp.move(1, 6, 8) // exactly 10px
+    vi.advanceTimersByTime(500)
+    expect(onLong).toHaveBeenCalledExactlyOnceWith('a')
+    expect(lp.up(1)).toBe('long')
+  })
+
   it('another finger cancels the press; its moves and lifts are ignored', () => {
     const onLong = vi.fn()
     const lp = createLongPress(onLong)

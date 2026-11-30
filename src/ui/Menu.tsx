@@ -20,6 +20,30 @@ export function closeMenu(): void {
 
 type MenuOpts = { sheet?: boolean; label?: string }
 
+/**
+ * Eats the click that ends this touch: the finger that dismissed a menu only dismisses it (on touch a tap opens what it
+ * lands on). A cancelled touch (a scroll), the next press or a key forgets it, so no later click is ever lost.
+ */
+function swallowTapClick(): void {
+  const opts = { capture: true } as const
+  const eat = (e: Event) => {
+    e.preventDefault()
+    e.stopPropagation()
+    forget()
+  }
+  function forget() {
+    window.removeEventListener('click', eat, opts)
+    window.removeEventListener('pointerdown', forget, opts)
+    window.removeEventListener('pointercancel', forget, opts)
+    window.removeEventListener('keydown', forget, opts)
+  }
+  // Added while this press is still being dispatched (past the window): only later events reach these.
+  window.addEventListener('click', eat, opts)
+  window.addEventListener('pointerdown', forget, opts)
+  window.addEventListener('pointercancel', forget, opts)
+  window.addEventListener('keydown', forget, opts)
+}
+
 function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; opener: HTMLElement | null }) {
   const [pos, setPos] = createSignal({ x: props.x, y: props.y })
   const [active, setActive] = createSignal(-1)
@@ -45,7 +69,9 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
     el.focus({ preventScroll: true })
     // A sheet's scrim counts as inside: closing on its press would let the tap's click land on the page underneath.
     const outside = (e: Event) => {
-      if (!(scrim ?? el).contains(e.target as Node)) closeMenu()
+      if ((scrim ?? el).contains(e.target as Node)) return
+      closeMenu()
+      if ((e as PointerEvent).pointerType === 'touch') swallowTapClick()
     }
     const scroll = (e: Event) => {
       if (!el.contains(e.target as Node)) closeMenu()
@@ -54,11 +80,13 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
     document.addEventListener('scroll', scroll, true)
     window.addEventListener('blur', closeMenu)
     window.addEventListener('resize', closeMenu)
+    window.addEventListener('popstate', closeMenu) // Back / Forward: the items were made for the page being left
     onCleanup(() => {
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('scroll', scroll, true)
       window.removeEventListener('blur', closeMenu)
       window.removeEventListener('resize', closeMenu)
+      window.removeEventListener('popstate', closeMenu)
       props.opener?.focus?.({ preventScroll: true })
     })
   })
