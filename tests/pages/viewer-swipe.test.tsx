@@ -144,6 +144,95 @@ describe('Viewer swipe (spec §15)', () => {
   })
 })
 
+describe('Viewer swipe guards', () => {
+  it('a swipe away from unsaved edits asks first, as the arrow keys do', async () => {
+    const { onSwitch, stage } = await show(['a.txt', 'b.txt'], 'a.txt')
+    const box = (await screen.findByRole('textbox')) as HTMLTextAreaElement
+    await waitFor(() => expect(box.value).toBe('hello'))
+    fireEvent.input(box, { target: { value: 'hello, edited' } })
+    swipe(stage(), 300, 100) // on the stage beside the panel, not in the editor
+    expect(await screen.findByRole('dialog', { name: '放弃修改？' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    await settle()
+    expect(onSwitch).not.toHaveBeenCalled()
+  })
+
+  it('a pinch-zoomed page pans with one finger: no switch', async () => {
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: { scale: 2 } })
+    try {
+      const { onSwitch, stage } = await show(['a.bin', 'b.bin', 'c.bin'], 'b.bin')
+      swipe(stage(), 300, 100)
+      await settle()
+      expect(onSwitch).not.toHaveBeenCalled()
+    } finally {
+      delete (window as { visualViewport?: unknown }).visualViewport
+    }
+  })
+
+  it('dragging the handles of a text selection is not a swipe', async () => {
+    const { onSwitch, stage } = await show(['a.bin', 'b.bin', 'c.bin'], 'b.bin')
+    const r = document.createRange()
+    r.selectNodeContents(document.querySelector('.vw-bar')!)
+    document.getSelection()!.removeAllRanges()
+    document.getSelection()!.addRange(r)
+    swipe(stage(), 300, 100)
+    await settle()
+    expect(onSwitch).not.toHaveBeenCalled()
+    document.getSelection()!.removeAllRanges()
+    swipe(stage(), 300, 100)
+    await waitFor(() => expect(onSwitch).toHaveBeenCalledWith('/a/c.bin'))
+  })
+
+  it('a video in native fullscreen keeps its touches (Android: a swipe would replace it and leave fullscreen)', async () => {
+    const { onSwitch, stage } = await show(['a.bin', 'b.bin', 'c.bin'], 'b.bin')
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => stage() })
+    try {
+      swipe(stage(), 300, 100)
+      await settle()
+      expect(onSwitch).not.toHaveBeenCalled()
+    } finally {
+      delete (document as { fullscreenElement?: unknown }).fullscreenElement
+    }
+    swipe(stage(), 300, 100)
+    await waitFor(() => expect(onSwitch).toHaveBeenCalledWith('/a/c.bin'))
+  })
+
+  it('a second finger on a pannable image neither starts a second drag nor moves the image', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+    await show(['a.jpg', 'b.jpg'], 'a.jpg')
+    const img = await waitFor(() => {
+      const el = document.querySelector<HTMLImageElement>('.vw .vw-img img')
+      if (!el) throw new Error('no image yet')
+      return el
+    })
+    Object.defineProperties(img, { naturalWidth: { value: 800 }, naturalHeight: { value: 600 } })
+    fireEvent.load(img)
+    const zoomIn = screen.getByRole('button', { name: '放大' })
+    await waitFor(() => expect((zoomIn as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(zoomIn) // 0.625×: 500×375 in a 400×300 window, 50px of play each way across
+    const pane = document.querySelector<HTMLElement>('.vw-img')!
+    // The pan is the second translate (jsdom writes translate(x, 0px) as translate(x)).
+    const at = () => {
+      const m = /\) translate\((-?[\d.]+)px(?:, (-?[\d.]+)px)?\)/.exec(img.style.transform)!
+      return [Number(m[1]), Number(m[2] ?? 0)]
+    }
+    const finger = (id: number, clientX: number) => ({ pointerId: id, pointerType: 'touch', button: 0, clientX, clientY: 150 })
+    fireEvent.pointerDown(pane, finger(1, 200))
+    fireEvent.pointerDown(pane, finger(2, 300))
+    fireEvent.pointerMove(pane, finger(2, 250))
+    expect(at()).toEqual([0, 0])
+    fireEvent.pointerMove(pane, finger(1, 230))
+    expect(at()).toEqual([30, 0])
+    fireEvent.pointerUp(pane, finger(2, 250)) // the second finger lifts: the first still drags
+    expect(pane.classList.contains('grabbing')).toBe(true)
+    fireEvent.pointerMove(pane, finger(1, 240))
+    expect(at()).toEqual([40, 0])
+    fireEvent.pointerUp(pane, finger(1, 240))
+    expect(pane.classList.contains('grabbing')).toBe(false)
+  })
+})
+
 describe('Viewer bar on a phone', () => {
   const bar = () => within(document.querySelector<HTMLElement>('.vw-bar')!) // the "no preview" card has its own buttons
   it('keeps its room for the name: 复制直链 and 下载 move into ⋯', async () => {

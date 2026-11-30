@@ -25,6 +25,8 @@ export function noSwipe(target: Element, at: { clientY: number }, stage: Element
 
 /** The page itself is pinch-zoomed: one finger pans it. */
 const pageZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01
+/** A video in native fullscreen (Android Chrome) still passes its touches up here: a switch would replace it and leave fullscreen. */
+const fullscreen = () => !!document.fullscreenElement
 
 /**
  * Left and right swipes on `el` (spec §15: hand-written touch handling, 60px). Passive Touch Events: scrolling, pinching
@@ -38,7 +40,7 @@ export function attachSwipe(el: HTMLElement, onSwipe: (d: SwipeDir) => void): ()
   }
   const start = (e: TouchEvent) => {
     const p = point(e)
-    if (p) tr.start(p, e.touches.length, pageZoomed() || noSwipe(e.target as Element, { clientY: p.y }, el))
+    if (p) tr.start(p, e.touches.length, pageZoomed() || fullscreen() || noSwipe(e.target as Element, { clientY: p.y }, el))
   }
   const end = (e: TouchEvent) => {
     const p = point(e)

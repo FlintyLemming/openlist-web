@@ -87,8 +87,12 @@ export function ImageView(props: { ctx: ViewCtx }) {
     const start = { x: e.clientX, y: e.clientY, p: pan() }
     el.setPointerCapture?.(e.pointerId)
     setDragging(true)
-    const move = (m: PointerEvent) => setPan(clamp({ x: start.p.x + m.clientX - start.x, y: start.p.y + m.clientY - start.y }, scale()))
-    const end = () => {
+    // Only the finger that started the drag moves or ends it.
+    const move = (m: PointerEvent) => {
+      if (m.pointerId === e.pointerId) setPan(clamp({ x: start.p.x + m.clientX - start.x, y: start.p.y + m.clientY - start.y }, scale()))
+    }
+    const end = (u: PointerEvent) => {
+      if (u.pointerId !== e.pointerId) return
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', end)
       el.removeEventListener('pointercancel', end)
