@@ -2,11 +2,16 @@ import { ErrorBoundary, lazy, onMount, Suspense, type ParentProps } from 'solid-
 import { t } from '~/i18n'
 import type { ViewerProps } from '~/pages/viewer/Viewer'
 import { Button } from '~/ui/Button'
+import { Spinner } from '~/ui/Feedback'
+import { Icon } from '~/ui/Icon'
 
 // The viewer and its views are separate chunks: none of their code is in the initial bundle.
 const Viewer = lazy(() => import('~/pages/viewer/Viewer').then((m) => ({ default: m.Viewer })))
 
-/** The viewer's dark cover on its own: at once while the viewer's code loads, and in its place if that fails. Esc closes. */
+/**
+ * The viewer's frame on its own: at once while the viewer's code loads, and in its place if that fails. It closes with
+ * Esc or its ×, like the viewer.
+ */
 function Shade(p: ParentProps<{ onClose: (byKey: boolean) => void }>) {
   let el!: HTMLDivElement
   // The list underneath must not keep the keys (Delete, Enter) while the cover is up.
@@ -21,7 +26,13 @@ function Shade(p: ParentProps<{ onClose: (byKey: boolean) => void }>) {
       tabindex="-1"
       onKeyDown={(e) => e.key === 'Escape' && p.onClose(true)}
     >
-      {p.children}
+      <div class="vw-bar">
+        <div class="vw-title" />
+        <button type="button" class="vw-btn ico vw-x" title={t('common.close')} aria-label={t('common.close')} onClick={() => p.onClose(false)}>
+          <Icon name="close" size={16} />
+        </button>
+      </div>
+      <div class="vw-stage">{p.children}</div>
     </div>
   )
 }
@@ -42,7 +53,15 @@ export function ViewerLayer(props: ViewerProps) {
         </Shade>
       )}
     >
-      <Suspense fallback={<Shade onClose={props.onClose} />}>
+      <Suspense
+        fallback={
+          <Shade onClose={props.onClose}>
+            <div class="vw-wait">
+              <Spinner />
+            </div>
+          </Shade>
+        }
+      >
         <Viewer {...props} />
       </Suspense>
     </ErrorBoundary>

@@ -140,7 +140,11 @@ export function ImageView(props: { ctx: ViewCtx }) {
             alt={ctx.data.name}
             draggable={false}
             referrerpolicy="no-referrer"
-            onLoad={(e) => setNat({ w: e.currentTarget.naturalWidth || 1, h: e.currentTarget.naturalHeight || 1 })}
+            onLoad={(e) => {
+              const { naturalWidth: w, naturalHeight: h } = e.currentTarget
+              // No natural size (per spec, an SVG with only a viewBox): the window is its box and it scales inside it.
+              setNat(w && h ? { w, h } : { w: area().w || 300, h: area().h || 150 })
+            }}
             onError={() => setBroken(true)}
             style={
               nat()

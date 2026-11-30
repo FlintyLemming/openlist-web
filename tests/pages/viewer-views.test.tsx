@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
+import { createSignal } from 'solid-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FsGetData } from '~/api/types'
 
@@ -10,7 +11,8 @@ const confirm = vi.hoisted(() => vi.fn())
 vi.mock('~/ui/Dialog', async (orig) => ({ ...(await orig<object>()), confirmDialog: confirm }))
 vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), me: () => ({ base_path: '/u' }), token: () => 'tok' }))
 
-import { fetchBytes, type ViewCtx } from '~/pages/viewer/context'
+import { fetchBytes, HttpError, type ViewCtx } from '~/pages/viewer/context'
+import { ImageView } from '~/pages/viewer/ImageView'
 import { PDF_WAIT_MS, PdfView } from '~/pages/viewer/PdfView'
 import { TextView } from '~/pages/viewer/TextView'
 import { setStoredPassword } from '~/state/files'
@@ -58,7 +60,25 @@ describe('fetchBytes', () => {
 
   it('fails on an HTTP error instead of handing back an error page', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, arrayBuffer: async () => bytes('denied') })))
-    await expect(fetchBytes('/a/b.txt', '', new AbortController().signal)).rejects.toThrow('403')
+    const r = fetchBytes('/a/b.txt', '', new AbortController().signal)
+    await expect(r).rejects.toThrow('403')
+    await expect(r).rejects.toBeInstanceOf(HttpError)
+    await expect(r).rejects.toMatchObject({ status: 403 })
+  })
+})
+
+describe('ImageView', () => {
+  it('fits an image without a natural size (an SVG with only a viewBox) to the window instead of showing it at 1×1', () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    const { ctx } = ctxOf({ path: '/a/v.svg', data: { ...data('v.svg'), type: 5 }, read: async () => bytes('') })
+    render(() => <ImageView ctx={ctx} />)
+    const img = document.querySelector('img')!
+    Object.defineProperty(img, 'naturalWidth', { value: 0 })
+    Object.defineProperty(img, 'naturalHeight', { value: 0 })
+    fireEvent.load(img)
+    expect([img.style.width, img.style.height]).toEqual(['800px', '600px'])
+    vi.restoreAllMocks()
   })
 })
 
@@ -124,6 +144,19 @@ describe('TextView', () => {
     expect(enc.value).toBe('big5')
   })
 
+  it('keeps unsaved edits when the session changes underneath (no new read)', async () => {
+    const [session, setSession] = createSignal('a')
+    // Building the request reads the session (token, base path), as fetchBytes does.
+    const { ctx } = ctxOf({ path: '/a/a.txt', data: data('a.txt'), read: async () => (session(), bytes('hi')) })
+    render(() => <TextView ctx={ctx} />)
+    const area = (await screen.findByRole('textbox')) as HTMLTextAreaElement
+    fireEvent.input(area, { target: { value: 'hi, edited' } })
+    setSession('b')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(ctx.bytes).toHaveBeenCalledTimes(1)
+    expect(area.value).toBe('hi, edited')
+  })
+
   it('shows a visible error when the text cannot be read', async () => {
     const { ctx } = ctxOf({ path: '/a/a.txt', data: data('a.txt'), read: async () => Promise.reject(new Error('403')) })
     render(() => <TextView ctx={ctx} />)
@@ -170,9 +203,32 @@ describe('PdfView', () => {
     }
   })
 
-  it('falls back to the storage link, and offers a download when nothing shows within 8 seconds', async () => {
+  it('offers a retry, not the storage link, when /p fails for another reason than a refusal', async () => {
+    const create = vi.fn((_: Blob) => 'blob:pdf')
+    const had = URL.createObjectURL
+    URL.createObjectURL = create
+    try {
+      let fail: Error | null = new HttpError(502)
+      const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => (fail ? Promise.reject(fail) : bytes('%PDF')) })
+      render(() => <PdfView ctx={ctx} />)
+      expect(await screen.findByText('无法读取文件内容')).toBeTruthy()
+      expect(document.querySelector('iframe')).toBeNull() // the storage link would download the file on this backend
+      fail = null
+      fireEvent.click(screen.getByRole('button', { name: '重试' }))
+      await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe('blob:pdf'))
+      cleanup()
+      const dropped = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new TypeError('Failed to fetch')) })
+      render(() => <PdfView ctx={dropped.ctx} />)
+      expect(await screen.findByText('无法读取文件内容')).toBeTruthy()
+      expect(document.querySelector('iframe')).toBeNull()
+    } finally {
+      URL.createObjectURL = had
+    }
+  })
+
+  it('falls back to the storage link when /p refuses, and offers a download when nothing shows within 8 seconds', async () => {
     vi.useFakeTimers()
-    const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new Error('proxy not allowed')) })
+    const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
     render(() => <PdfView ctx={ctx} />)
     await vi.advanceTimersByTimeAsync(10)
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe('http://h/d/b.pdf')
@@ -184,7 +240,7 @@ describe('PdfView', () => {
 
   it('keeps the storage link once it has loaded', async () => {
     vi.useFakeTimers()
-    const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new Error('proxy not allowed')) })
+    const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
     render(() => <PdfView ctx={ctx} />)
     await vi.advanceTimersByTimeAsync(10)
     fireEvent.load(document.querySelector('iframe')!)

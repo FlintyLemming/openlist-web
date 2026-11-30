@@ -1,7 +1,7 @@
-import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js'
+import { createEffect, createSignal, Match, on, onCleanup, Switch } from 'solid-js'
 import { t } from '~/i18n'
 import { Spinner } from '~/ui/Feedback'
-import type { ViewCtx } from './context'
+import { HttpError, type ViewCtx } from './context'
 import { Failed } from './parts'
 
 /** How long the storage's own link gets to show something in the frame. */
@@ -10,8 +10,9 @@ export const PDF_WAIT_MS = 8000
 /**
  * A PDF in the browser's own reader (spec §9.2). OpenList sends every file as an attachment, which a frame would
  * download instead of showing, so the bytes come through `/p` and are framed as a PDF blob. When the proxy refuses
- * (storages that only hand out direct links), the storage's link is framed instead; if nothing has loaded after
- * 8 seconds the storage is taken not to support online preview and a download is offered.
+ * (403: storages that only hand out direct links), the storage's link is framed instead; if nothing has loaded after
+ * 8 seconds the storage is taken not to support online preview and a download is offered. Any other failure (a 5xx,
+ * the network) is said as such, with a retry: the storage link would only download the file.
  */
 export function PdfView(props: { ctx: ViewCtx }) {
   const ctx = props.ctx
@@ -19,24 +20,33 @@ export function PdfView(props: { ctx: ViewCtx }) {
   const [direct, setDirect] = createSignal(false)
   const [loaded, setLoaded] = createSignal(false)
   const [stuck, setStuck] = createSignal(false)
+  const [failed, setFailed] = createSignal(false)
+  const [attempt, setAttempt] = createSignal(0)
 
-  onMount(() => {
-    const ctrl = new AbortController()
-    let url = ''
-    onCleanup(() => {
-      ctrl.abort()
-      if (url) URL.revokeObjectURL(url)
-    })
-    ctx.bytes(ctrl.signal).then(
-      (b) => {
-        if (ctrl.signal.aborted) return // closed meanwhile: an object URL made now would never be given back
-        // The type is ours, never the server's, so the frame can only ever hold a PDF.
-        url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }))
-        setBlob(url)
-      },
-      () => !ctrl.signal.aborted && setDirect(true),
-    )
-  })
+  createEffect(
+    on(attempt, () => {
+      const ctrl = new AbortController()
+      let url = ''
+      onCleanup(() => {
+        ctrl.abort()
+        if (url) URL.revokeObjectURL(url)
+      })
+      setFailed(false)
+      ctx.bytes(ctrl.signal).then(
+        (b) => {
+          if (ctrl.signal.aborted) return // closed meanwhile: an object URL made now would never be given back
+          // The type is ours, never the server's, so the frame can only ever hold a PDF.
+          url = URL.createObjectURL(new Blob([b], { type: 'application/pdf' }))
+          setBlob(url)
+        },
+        (e: unknown) => {
+          if (ctrl.signal.aborted) return
+          if (e instanceof HttpError && e.status === 403) setDirect(true)
+          else setFailed(true)
+        },
+      )
+    }),
+  )
   createEffect(() => {
     if (!direct()) return
     if (!ctx.data.raw_url) return void setStuck(true)
@@ -46,14 +56,20 @@ export function PdfView(props: { ctx: ViewCtx }) {
   const src = () => blob() ?? (direct() ? ctx.data.raw_url : null)
 
   return (
-    <Show when={!stuck()} fallback={<Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />}>
-      <Show when={src()} fallback={<div class="vw-wait"><Spinner /></div>}>
+    <Switch fallback={<div class="vw-wait"><Spinner /></div>}>
+      <Match when={stuck()}>
+        <Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />
+      </Match>
+      <Match when={failed()}>
+        <Failed title={t('viewer.read_failed')} download={ctx.download} retry={() => setAttempt((n) => n + 1)} />
+      </Match>
+      <Match when={src()}>
         {(s) => (
           <div class="vw-panel">
             <iframe class="vw-frame" src={s()} title={ctx.data.name} onLoad={() => setLoaded(true)} />
           </div>
         )}
-      </Show>
-    </Show>
+      </Match>
+    </Switch>
   )
 }

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, onCleanup, Show, type JSX } from 'solid-js'
+import { createEffect, createMemo, createSignal, on, onCleanup, Show, type JSX } from 'solid-js'
 import { fsPutText } from '~/api/fs'
 import { t } from '~/i18n'
 import { decodeBytes, ENCODINGS } from '~/lib/encoding'
@@ -49,20 +49,24 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
     show(r.text)
   }
 
-  createEffect(() => {
-    if (!agreed()) return
-    const ctrl = new AbortController()
-    onCleanup(() => ctrl.abort())
-    ctx.bytes(ctrl.signal).then(
-      (b) => {
-        bytes = b
-        read()
-        setStatus('ready')
-        if (ctx.edit) area?.focus()
-      },
-      () => !ctrl.signal.aborted && setStatus('failed'),
-    )
-  })
+  // Read once agreed. Only that is tracked: what building the request reads (token, base path) must never read the file
+  // again over unsaved edits; another encoding re-decodes the bytes already here.
+  createEffect(
+    on(agreed, (ok) => {
+      if (!ok) return
+      const ctrl = new AbortController()
+      onCleanup(() => ctrl.abort())
+      ctx.bytes(ctrl.signal).then(
+        (b) => {
+          bytes = b
+          read()
+          setStatus('ready')
+          if (ctx.edit) area?.focus()
+        },
+        () => !ctrl.signal.aborted && setStatus('failed'),
+      )
+    }),
+  )
 
   const reread = async (enc: string) => {
     if (dirty() && !(await discard())) return

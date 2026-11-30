@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The viewer's own chunk cannot be fetched (a deploy replaced it, or the network dropped).
@@ -28,7 +28,7 @@ describe('ViewerLayer', () => {
   it('says so when the viewer cannot be loaded, instead of a blank cover', async () => {
     const onClose = layer()
     expect(await screen.findByText('无法打开查看器')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: '关闭' }))
+    fireEvent.click(within(screen.getByRole('alert')).getByRole('button', { name: '关闭' }))
     expect(onClose).toHaveBeenCalledWith(false)
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(onClose).toHaveBeenLastCalledWith(true))

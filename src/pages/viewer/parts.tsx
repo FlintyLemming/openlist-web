@@ -42,11 +42,14 @@ export function Notice(p: ParentProps<{ title: string; hint?: string; icon?: JSX
   )
 }
 
-/** Something could not be shown; downloading the file still works. */
-export function Failed(p: { title: string; hint?: string; download: () => void }) {
+/** Something could not be shown; downloading the file still works, and trying again when `retry` is given. */
+export function Failed(p: { title: string; hint?: string; download: () => void; retry?: () => void }) {
   return (
     <Notice title={p.title} hint={p.hint}>
-      <Button variant="primary" icon="download" onClick={() => p.download()}>{t('act.download')}</Button>
+      <Show when={p.retry}>
+        {(retry) => <Button variant="primary" onClick={() => retry()()}>{t('common.retry')}</Button>}
+      </Show>
+      <Button variant={p.retry ? undefined : 'primary'} icon="download" onClick={() => p.download()}>{t('act.download')}</Button>
     </Notice>
   )
 }

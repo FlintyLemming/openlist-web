@@ -28,6 +28,15 @@ export interface ViewCtx {
   showIframe(i: number): void
 }
 
+/** `/p` answered with an HTTP error (OpenList sends an error page with the status). 403: the storage will not proxy it. */
+export class HttpError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super(`HTTP ${status}`)
+    this.status = status
+  }
+}
+
 /**
  * A file's bytes through `/p` with its sign and the user's token: same origin, so no CORS trouble with `/d` redirects to
  * another host (controller ruling, as for readmes). Revalidated, so a file saved a moment ago is not read from the cache.
@@ -35,6 +44,6 @@ export interface ViewCtx {
 export async function fetchBytes(path: string, sign: string, signal: AbortSignal): Promise<ArrayBuffer> {
   const url = proxyUrl({ apiBase: appConfig.apiBase, userBasePath: me()?.base_path ?? '/' }, path, sign)
   const r = await fetch(url, { headers: token() ? { Authorization: token() } : {}, cache: 'no-cache', signal })
-  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  if (!r.ok) throw new HttpError(r.status)
   return r.arrayBuffer()
 }
