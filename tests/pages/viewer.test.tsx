@@ -108,15 +108,6 @@ describe('Viewer keys', () => {
 })
 
 describe('Viewer views', () => {
-  it('shows a placeholder for video and audio until they get players', async () => {
-    show('/a/v.mp4')
-    expect(await screen.findByText('视频和音频播放将在后续版本提供')).toBeTruthy()
-    cleanup()
-    show('/a/s.mp3')
-    expect(await screen.findByText('视频和音频播放将在后续版本提供')).toBeTruthy()
-    expect(screen.getAllByRole('button', { name: '下载' }).length).toBeGreaterThan(1) // top bar and panel
-  })
-
   it('fills the custom preview template, and offers a choice when there are several', async () => {
     settings.map.iframe_previews = '{"docx":{"Microsoft":"https://v/?src=$e_url","Google":"https://g/?u=$e_url&n=$name"}}'
     show('/a/r x.docx')

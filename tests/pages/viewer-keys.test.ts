@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { inField, viewerKey } from '~/pages/viewer/keys'
+import { inField, inMedia, viewerKey } from '~/pages/viewer/keys'
 
 const key = (k: string, o: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, ...o })
 
@@ -21,6 +21,25 @@ describe('viewerKey', () => {
     expect(viewerKey(key('Escape', { isComposing: true }), false)).toBeNull()
     expect(viewerKey(key('Enter'), false)).toBeNull()
     expect(viewerKey(key('ArrowUp'), false)).toBeNull()
+  })
+})
+
+describe('viewerKey over a media element', () => {
+  it('leaves ← and → to the player, Esc still closes, PageUp / PageDown step through the files', () => {
+    expect(viewerKey(key('ArrowLeft'), false, true)).toBeNull()
+    expect(viewerKey(key('ArrowRight'), false, true)).toBeNull()
+    expect(viewerKey(key('Escape'), false, true)).toBe('close')
+    expect(viewerKey(key('PageUp'), false, true)).toBe('prev')
+    expect(viewerKey(key('PageDown'), false, true)).toBe('next')
+    expect(viewerKey(key('PageDown', { shiftKey: true }), false, true)).toBeNull()
+  })
+  it('PageUp / PageDown mean nothing elsewhere', () => {
+    expect(viewerKey(key('PageDown'), false)).toBeNull()
+  })
+  it('knows a media element, and a check box is not one', () => {
+    expect(inMedia(document.createElement('video'))).toBe(true)
+    expect(inMedia(document.createElement('audio'))).toBe(true)
+    expect(inMedia(document.createElement('input'))).toBe(false)
   })
 })
 

@@ -85,3 +85,9 @@ export function frameUrl(template: string, v: { url: string; durl: string; name:
     return null
   }
 }
+
+/** The next file after `current` whose type is `type` (3: audio), skipping others; null when none follows. */
+export function nextOfType(objs: readonly Obj[], current: string, type: number): Obj | null {
+  const i = objs.findIndex((o) => o.name === current)
+  return i < 0 ? null : (objs.slice(i + 1).find((o) => !o.is_dir && o.type === type) ?? null)
+}

@@ -10,10 +10,20 @@ export function inField(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest('textarea, select, [contenteditable]:not([contenteditable="false"])')
 }
 
-/** Esc closes, or first leaves the field being typed in; ← → step to the previous / next file, never while typing. */
-export function viewerKey(e: KeyboardEvent, typing: boolean): ViewerKey | null {
+/**
+ * A focused `<video>` or `<audio>` (its native controls included, which report the element as the target). It keeps
+ * ← and → for seeking, but unlike a text field it does not keep Esc.
+ */
+export const inMedia = (target: EventTarget | null): boolean => target instanceof HTMLMediaElement
+
+/**
+ * Esc closes, or first leaves the field being typed in; ← → step to the previous / next file, never while typing.
+ * While a media element has focus (`media`) ← and → are its own, and PageUp / PageDown step through the files instead.
+ */
+export function viewerKey(e: KeyboardEvent, typing: boolean, media = false): ViewerKey | null {
   if (e.isComposing) return null
   if (e.key === 'Escape') return typing ? 'leave' : 'close'
   if (typing || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null
+  if (media) return e.key === 'PageUp' ? 'prev' : e.key === 'PageDown' ? 'next' : null
   return e.key === 'ArrowLeft' ? 'prev' : e.key === 'ArrowRight' ? 'next' : null
 }

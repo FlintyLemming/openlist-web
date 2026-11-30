@@ -1,0 +1,70 @@
+/* Video and audio: the native players on the dark stage (no fills of their own, so the letterbox is the stage). */
+.vw-media {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.vw-video {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  outline: none;
+}
+.vw-note {
+  position: absolute;
+  left: 16px;
+  bottom: 64px; /* above the native control bar */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 12px;
+  border-radius: 3px;
+  background: rgba(15, 20, 26, 0.92);
+  color: #fff;
+  font-size: 12.5px;
+}
+.vw-note button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font-size: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.vw-audio {
+  margin: auto;
+  width: min(480px, calc(100% - 48px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.vw-audio audio {
+  width: 100%;
+}
+.vw-audio .check {
+  color: rgba(255, 255, 255, 0.8);
+}
+.vw-audio-name {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+}
+.vw-cover {
+  width: 160px;
+  height: 160px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.vw-card a.btn {
+  text-decoration: none;
+}

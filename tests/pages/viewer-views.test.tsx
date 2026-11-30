@@ -29,7 +29,8 @@ function ctxOf(o: { path: string; data: FsGetData; read: () => Promise<ArrayBuff
   const seen = { key: null as ((e: KeyboardEvent, typing: boolean) => boolean) | null, guard: null as (() => boolean | Promise<boolean>) | null }
   const ctx: ViewCtx = {
     path: o.path, folder: o.path.slice(0, o.path.lastIndexOf('/')) || '/', data: o.data, writable: () => o.writable ?? true, edit: !!o.edit, tools,
-    bytes: vi.fn(o.read), download: vi.fn(), copyLink: vi.fn(), iframes: [], showIframe: vi.fn(),
+    bytes: vi.fn(o.read), link: 'http://h/d/x', download: vi.fn(), copyLink: vi.fn(), iframes: [], showIframe: vi.fn(),
+    listing: () => [], switchTo: vi.fn(), autoplay: false,
     setGuard: (fn) => (seen.guard = fn), onKey: (fn) => (seen.key = fn),
   }
   return { ctx, seen, tools }

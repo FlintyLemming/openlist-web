@@ -19,13 +19,15 @@ import { Select } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
 import { openMenu } from '~/ui/Menu'
 import { fetchBytes, type ViewCtx } from './context'
-import { inField, viewerKey } from './keys'
+import { inField, inMedia, viewerKey } from './keys'
 import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
 import { Failed, ToolButton, Wait } from './parts'
 
 const ImageView = lazy(() => import('./ImageView').then((m) => ({ default: m.ImageView })))
 const TextView = lazy(() => import('./TextView').then((m) => ({ default: m.TextView })))
 const MarkdownView = lazy(() => import('./MarkdownView').then((m) => ({ default: m.MarkdownView })))
+const VideoView = lazy(() => import('./VideoView').then((m) => ({ default: m.VideoView })))
+const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.AudioView })))
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
@@ -95,8 +97,12 @@ export function Viewer(props: ViewerProps) {
     const ok = canLeave()
     return ok === true || (await ok)
   }
-  const go = async (o: Obj | null) => {
-    if (o && (await leave())) props.onSwitch(joinPath(folder(), o.name))
+  // The file a media view asked for with `switchTo(o, true)`: it starts playing when it opens, once.
+  let playNext = ''
+  const go = async (o: Obj | null, play = false) => {
+    if (!o || !(await leave())) return
+    playNext = play ? joinPath(folder(), o.name) : ''
+    props.onSwitch(joinPath(folder(), o.name))
   }
   const close = async (byKey: boolean) => {
     if (await leave()) props.onClose(byKey)
@@ -126,7 +132,7 @@ export function Viewer(props: ViewerProps) {
     const typing = inField(e.target)
     if (viewKey?.(e, typing)) return void e.preventDefault()
     if (e.key === 'Tab') return trapTab(e)
-    const k = viewerKey(e, typing)
+    const k = viewerKey(e, typing, inMedia(e.target))
     const to = k === 'prev' ? prev() : k === 'next' ? next() : null
     if (k === 'close') void close(true)
     else if (k === 'leave') root.focus({ preventScroll: true }) // out of the field; the next Esc closes
@@ -143,21 +149,29 @@ export function Viewer(props: ViewerProps) {
     onCleanup(() => mo.disconnect())
   })
 
-  const ctxFor = (d: FsGetData): ViewCtx => ({
-    path: props.path,
-    folder: folder(),
-    data: d,
-    writable: () => props.writable,
-    edit: !!props.edit,
-    tools,
-    bytes: (signal) => fetchBytes(props.path, d.sign, signal),
-    download: () => saveLink(linkOf(folder(), d), d.name),
-    copyLink: () => void copyLines([linkOf(folder(), d)]),
-    setGuard: (fn) => (guard = fn),
-    onKey: (fn) => (viewKey = fn),
-    iframes: iframes(),
-    showIframe: (i) => void choose(String(i)),
-  })
+  const ctxFor = (d: FsGetData): ViewCtx => {
+    const autoplay = playNext === props.path
+    playNext = ''
+    return {
+      path: props.path,
+      folder: folder(),
+      data: d,
+      writable: () => props.writable,
+      edit: !!props.edit,
+      tools,
+      bytes: (signal) => fetchBytes(props.path, d.sign, signal),
+      link: linkOf(folder(), d),
+      download: () => saveLink(linkOf(folder(), d), d.name),
+      copyLink: () => void copyLines([linkOf(folder(), d)]),
+      setGuard: (fn) => (guard = fn),
+      onKey: (fn) => (viewKey = fn),
+      iframes: iframes(),
+      showIframe: (i) => void choose(String(i)),
+      listing: () => visibleObjs(),
+      switchTo: (o, play) => void go(o, play),
+      autoplay,
+    }
+  }
 
   // The listing's copy is fresher than `data` after a save (size, modified).
   const info = () => {
@@ -214,9 +228,11 @@ export function Viewer(props: ViewerProps) {
                       <Match when={kind() === 'image'}>
                         <ImageView ctx={ctx} />
                       </Match>
-                      {/* Task 14 puts the video and audio players here; until then the no-preview panel says they are coming. */}
-                      <Match when={kind() === 'video' || kind() === 'audio'}>
-                        <Unsupported ctx={ctx} title={t('viewer.media_soon')} />
+                      <Match when={kind() === 'video'}>
+                        <VideoView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'audio'}>
+                        <AudioView ctx={ctx} />
                       </Match>
                       <Match when={kind() === 'text'}>
                         <TextView ctx={ctx} />

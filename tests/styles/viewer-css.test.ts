@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 // Read from disk (tests run from the project root): vitest hands CSS imports, ?raw too, back empty.
-const css = readFileSync(resolve('src/styles/viewer.css'), 'utf8')
+const css = ['viewer.css', 'viewer-media.css'].map((f) => readFileSync(resolve('src/styles', f), 'utf8')).join('\n')
 
 const WHITE = /^(#fff|#ffffff|rgba\(\s*255,\s*255,\s*255,\s*[\d.]+\s*\))$/i
 const CHROME_FILL = /^(#11161c|rgba\(\s*15,\s*20,\s*26,\s*0?\.92\s*\)|rgba\(\s*255,\s*255,\s*255,\s*[\d.]+\s*\))$/i

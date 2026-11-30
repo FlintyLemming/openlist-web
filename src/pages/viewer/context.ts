@@ -1,4 +1,4 @@
-import type { FsGetData } from '~/api/types'
+import type { FsGetData, Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { proxyUrl } from '~/lib/links'
 import type { LeaveGuard } from '~/pages/files/location'
@@ -18,6 +18,8 @@ export interface ViewCtx {
   tools: HTMLElement
   /** The file's bytes (`fetchBytes`). */
   bytes(signal: AbortSignal): Promise<ArrayBuffer>
+  /** The file's signed download link (`/d`), absolute: what external players are given. */
+  link: string
   download(): void
   copyLink(): void
   /** Asked before the viewer leaves this file (close, ←/→, history, another preview). */
@@ -26,6 +28,12 @@ export interface ViewCtx {
   onKey(fn: ((e: KeyboardEvent, typing: boolean) => boolean) | null): void
   iframes: IframePreview[]
   showIframe(i: number): void
+  /** The files of the list underneath, in its order (folders included), for views that move on by themselves. */
+  listing(): readonly Obj[]
+  /** Show another file of the list (asks the leave guard first). `play`: a media view should start it at once. */
+  switchTo(o: Obj, play?: boolean): void
+  /** This file was reached by `switchTo(…, true)`: start playing whatever the autoplay setting says. */
+  autoplay: boolean
 }
 
 /** `/p` answered with an HTTP error (OpenList sends an error page with the status). 403: the storage will not proxy it. */
