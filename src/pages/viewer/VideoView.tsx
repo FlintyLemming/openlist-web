@@ -111,6 +111,7 @@ export function VideoView(props: { ctx: ViewCtx }) {
             ref={video}
             class="vw-video"
             controls
+            playsinline
             preload="metadata"
             src={ctx.data.raw_url || ctx.link}
             onLoadedMetadata={(e) => loaded(e.currentTarget)}

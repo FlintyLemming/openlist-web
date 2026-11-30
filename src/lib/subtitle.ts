@@ -2,7 +2,6 @@ import type { Obj } from '~/api/types'
 import { extname } from './path'
 
 const SUBTITLE_EXTS = new Set(['srt', 'vtt', 'ass', 'ssa'])
-const CHINESE = /(chs|sc|zh|简)/i
 
 const pad = (n: string | number, width: number) => String(n).padStart(width, '0')
 
@@ -15,24 +14,44 @@ const millis = (v: string) => {
   return ((h! * 60 + m!) * 60 + s!) * 1000 + ms!
 }
 
-const lines = (text: string) => text.replace(/^﻿/, '').replace(/\r\n?/g, '\n')
+const lines = (text: string) => text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
 const vtt = (cues: string[]) => 'WEBVTT\n' + cues.map((c) => `\n${c}\n`).join('')
 
 const SRT_TIME = /(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/
 
-/** SubRip to WebVTT: the cue numbers go, `,` in the times becomes `.`, positions and `{\an8}`-style tags are dropped. */
+/** One line of SRT text as WebVTT cue text: \`<i> <b> <u>\` stay, other tags go, a stray \`<\`, \`&\` or \`-->\` is escaped. */
+function srtText(line: string): string {
+  return line
+    .replace(/\{\\[^}]*\}/g, '')
+    .replace(/<\/?(?![ibu]>)[a-z][^>]*>/gi, '')
+    .replace(/&(?!(?:amp|lt|gt|nbsp|lrm|rlm|#\d+|#x[0-9a-f]+);)/gi, '&amp;')
+    .replace(/<(?!\/?[ibu]>)/gi, '&lt;')
+    .replace(/-->/g, '--&gt;')
+}
+
+/**
+ * SubRip to WebVTT: the cue numbers go, \`,\` in the times becomes \`.\`, positions and \`{\an8}\`-style tags are dropped.
+ * Line by line: a timing line starts a cue (the number line just above it is the cue's number, not text), and an empty
+ * or whitespace-only line ends it, so a missing or blank-looking separator cannot merge two cues.
+ */
 export function srtToVtt(srt: string): string {
-  const cues: string[] = []
-  for (const block of lines(srt).split(/\n{2,}/)) {
-    const rows = block.split('\n')
-    const at = rows.findIndex((r) => SRT_TIME.test(r))
-    if (at < 0) continue
-    const m = SRT_TIME.exec(rows[at]!)!
-    const body = rows.slice(at + 1).map((r) => r.replace(/\{\\[^}]*\}/g, '')).join('\n').trim()
-    if (!body) continue
-    cues.push(`${stamp(m[1]!, m[2]!, m[3]!, m[4])} --> ${stamp(m[5]!, m[6]!, m[7]!, m[8])}\n${body}`)
+  const cues: { time: string; body: string[] }[] = []
+  let cur: (typeof cues)[number] | null = null
+  for (const row of lines(srt).split('\n')) {
+    const m = SRT_TIME.exec(row)
+    if (m) {
+      if (cur && /^\s*\d+\s*$/.test(cur.body[cur.body.length - 1] ?? '')) cur.body.pop()
+      cur = { time: stamp(m[1]!, m[2]!, m[3]!, m[4]) + ' --> ' + stamp(m[5]!, m[6]!, m[7]!, m[8]), body: [] }
+      cues.push(cur)
+    } else if (!row.trim()) cur = null
+    else cur?.body.push(row)
   }
-  return vtt(cues)
+  return vtt(
+    cues.flatMap((c) => {
+      const body = c.body.map(srtText).filter((l) => l.trim())
+      return body.length ? [c.time + '\n' + body.join('\n')] : []
+    }),
+  )
 }
 
 const ASS_TIME = /^\s*(\d+):(\d{2}):(\d{2})[.:](\d+)\s*$/
@@ -67,11 +86,12 @@ export function assToVtt(ass: string): string {
     const text = raw
       .replace(/\{[^}]*\}/g, '')
       .replace(/\\[Nn]/g, '\n')
-      .replace(/\\h/g, ' ')
+      .replace(/\\h/g, '\u00a0')
       .split('\n')
-      .map((s) => s.trim())
+      .map((l) => l.trim())
+      .filter(Boolean) // an empty line would end the cue
+      .map((l) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
       .join('\n')
-      .trim()
     if (!text) continue
     const start = stamp(a[1]!, a[2]!, a[3]!, a[4])
     cues.push({ start: millis(start), text: `${start} --> ${stamp(b[1]!, b[2]!, b[3]!, b[4])}\n${text}` })
@@ -85,17 +105,30 @@ export function toVtt(name: string, text: string): string {
   const ext = extname(name)
   if (ext === 'srt') return srtToVtt(text)
   if (ext === 'ass' || ext === 'ssa') return assToVtt(text)
-  return text.replace(/^﻿/, '')
+  return text.replace(/^\uFEFF/, '')
 }
 
-/** Subtitle files next to a video: its name without the extension is the start of theirs. */
-export function subtitleCandidates(videoName: string, related: readonly Obj[]): Obj[] {
+const stemOf = (videoName: string) => {
   const dot = videoName.lastIndexOf('.')
-  const stem = (dot > 0 ? videoName.slice(0, dot) : videoName).toLowerCase()
-  return related.filter((o) => !o.is_dir && SUBTITLE_EXTS.has(extname(o.name)) && o.name.toLowerCase().startsWith(stem))
+  return (dot > 0 ? videoName.slice(0, dot) : videoName).toLowerCase()
 }
 
-/** The one to show first: Chinese by its file name, else the first. */
-export function defaultSubtitle(c: readonly Obj[]): Obj | null {
-  return c.find((o) => CHINESE.test(o.name)) ?? c[0] ?? null
+/** Subtitle files next to a video: its name without the extension, then a separator or the extension's dot, starts theirs. */
+export function subtitleCandidates(videoName: string, related: readonly Obj[]): Obj[] {
+  const stem = stemOf(videoName)
+  return related.filter((o) => {
+    const n = o.name.toLowerCase()
+    return !o.is_dir && SUBTITLE_EXTS.has(extname(o.name)) && n.startsWith(stem) && /^[.\s_-]/.test(n.slice(stem.length))
+  })
+}
+
+/** The one to show first: Chinese by a word of its name after the video's (\`.chs.\`, \`_sc\`, \`-zh\`, \`.简体.\`), else the first. */
+export function defaultSubtitle(c: readonly Obj[], videoName: string): Obj | null {
+  const stem = stemOf(videoName)
+  const chinese = (o: Obj) => {
+    const n = o.name.toLowerCase()
+    const tail = (n.startsWith(stem) ? n.slice(stem.length) : n).replace(/\.[^.]*$/, '')
+    return tail.split(/[^\p{L}\p{N}]+/u).some((w) => w === 'chs' || w === 'sc' || w === 'zh' || w.includes('简'))
+  }
+  return c.find(chinese) ?? c[0] ?? null
 }

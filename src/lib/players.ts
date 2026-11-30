@@ -1,3 +1,5 @@
+import type { DictKey } from '~/i18n'
+
 export type Platform = 'Windows' | 'MacOS' | 'Linux' | 'Android' | 'iOS'
 
 /**
@@ -7,6 +9,8 @@ export type Platform = 'Windows' | 'MacOS' | 'Linux' | 'Android' | 'iOS'
 export interface ExternalPlayer {
   id: string
   name: string
+  /** Interface text shown instead of `name` where the name is not a brand. */
+  nameKey?: DictKey
   scheme: string
   platforms: Platform[]
 }
@@ -28,7 +32,7 @@ export const externalPlayers: ExternalPlayer[] = [
   { id: 'iplay', name: 'iPlay', scheme: 'iplay://play/any?type=url&url=$b64url', platforms: ['Windows', 'MacOS', 'Android', 'iOS'] },
   { id: 'mxplayer', name: 'MX Player', scheme: 'intent:$edurl#Intent;package=com.mxtech.videoplayer.ad;type=video/*;end', platforms: ['Android'] },
   { id: 'mxplayerpro', name: 'MX Player Pro', scheme: 'intent:$edurl#Intent;package=com.mxtech.videoplayer.pro;type=video/*;end', platforms: ['Android'] },
-  { id: 'android', name: '安卓系统播放器', scheme: 'intent:$edurl#Intent;action=android.intent.action.VIEW;type=video/*;end', platforms: ['Android'] },
+  { id: 'android', name: 'Android', nameKey: 'viewer.player_android', scheme: 'intent:$edurl#Intent;action=android.intent.action.VIEW;type=video/*;end', platforms: ['Android'] },
 ]
 
 /** An iPad asks for the desktop site and says it is a Mac; only a touch screen gives it away. */

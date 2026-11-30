@@ -126,12 +126,14 @@
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  /* A dark fill with a faint edge, so the arrows read over dark and over light content alike. */
+  background: rgba(15, 20, 26, 0.55);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18);
   color: #fff;
   cursor: pointer;
 }
 .vw-nav:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(15, 20, 26, 0.75);
 }
 .vw-nav.prev {
   left: 16px;

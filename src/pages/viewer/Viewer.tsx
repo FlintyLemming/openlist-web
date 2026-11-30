@@ -32,7 +32,7 @@ const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
 
-const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea, iframe, [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea, iframe, video[controls], audio[controls], [tabindex]:not([tabindex="-1"])'
 const BUILTIN = '-1'
 
 export interface ViewerProps {

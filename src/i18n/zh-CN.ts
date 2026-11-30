@@ -229,5 +229,6 @@ export const zh = {
   'viewer.subtitles': '字幕',
   'viewer.sub_failed': '无法加载字幕',
   'viewer.auto_next': '自动播放下一首',
+  'viewer.player_android': '安卓系统播放器',
   'viewer.view_failed': '无法打开查看器',
 } as const

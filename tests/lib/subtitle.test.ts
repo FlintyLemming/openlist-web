@@ -45,7 +45,7 @@ describe('subtitle', () => {
   it('finds the subtitles that belong to a video', () => {
     const rel = [o('Show.S01E01.chs.srt'), o('Show.S01E01.eng.ass'), o('Show.S01E01.nfo'), o('Other.srt')]
     expect(subtitleCandidates('Show.S01E01.mkv', rel).map((x) => x.name)).toEqual(['Show.S01E01.chs.srt', 'Show.S01E01.eng.ass'])
-    expect(defaultSubtitle(subtitleCandidates('Show.S01E01.mkv', rel))?.name).toBe('Show.S01E01.chs.srt')
+    expect(defaultSubtitle(subtitleCandidates('Show.S01E01.mkv', rel), 'Show.S01E01.mkv')?.name).toBe('Show.S01E01.chs.srt')
   })
   it('candidates: all four extensions, no related list, folders ignored', () => {
     const rel = [o('v.vtt'), o('v.SSA'), { ...o('v.folder.srt'), is_dir: true }]
@@ -53,8 +53,8 @@ describe('subtitle', () => {
     expect(subtitleCandidates('v.mp4', [])).toEqual([])
   })
   it('default subtitle: first when none says Chinese, null when none', () => {
-    expect(defaultSubtitle([o('v.eng.srt'), o('v.jpn.srt')])?.name).toBe('v.eng.srt')
-    expect(defaultSubtitle([o('v.eng.srt'), o('v.简体.srt')])?.name).toBe('v.简体.srt')
-    expect(defaultSubtitle([])).toBeNull()
+    expect(defaultSubtitle([o('v.eng.srt'), o('v.jpn.srt')], 'v.mp4')?.name).toBe('v.eng.srt')
+    expect(defaultSubtitle([o('v.eng.srt'), o('v.简体.srt')], 'v.mp4')?.name).toBe('v.简体.srt')
+    expect(defaultSubtitle([], 'v.mp4')).toBeNull()
   })
 })

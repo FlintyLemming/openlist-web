@@ -231,5 +231,6 @@ export const en: Record<keyof typeof zh, string> = {
   'viewer.subtitles': 'Subtitles',
   'viewer.sub_failed': 'Could not load the subtitles',
   'viewer.auto_next': 'Play the next track automatically',
+  'viewer.player_android': 'System player (Android)',
   'viewer.view_failed': 'Could not open the viewer',
 }

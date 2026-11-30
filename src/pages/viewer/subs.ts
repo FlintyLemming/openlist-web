@@ -14,7 +14,7 @@ import { fetchBytes, type ViewCtx } from './context'
  */
 export function createSubtitles(ctx: ViewCtx) {
   const files = subtitleCandidates(ctx.data.name, ctx.data.related ?? [])
-  const [pick, setPick] = createSignal(defaultSubtitle(files)?.name ?? '')
+  const [pick, setPick] = createSignal(defaultSubtitle(files, ctx.data.name)?.name ?? '')
   const [url, setUrl] = createSignal<string | null>(null)
   createEffect(
     on(pick, (name) => {
