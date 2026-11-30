@@ -6,6 +6,11 @@
   min-height: 0;
   display: flex;
 }
+/* The native controls (and their menus) in their dark variant, matching the dark stage in either theme. */
+.vw-video,
+.vw-audio audio {
+  color-scheme: dark;
+}
 .vw-video {
   flex: 1;
   width: 100%;

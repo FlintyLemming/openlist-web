@@ -125,11 +125,8 @@
   display: grid;
   place-items: center;
   padding: 24px 16px;
-  background: #eef2f6;
+  background: var(--auth-bg);
   color: var(--t1);
-}
-:root[data-theme='dark'] .auth-page {
-  background: #161b22;
 }
 .auth-card {
   width: 360px;

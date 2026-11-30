@@ -25,6 +25,7 @@
 
   /* Derived from the approved mockup (synology.html). */
   --blue-fill: #057feb; /* filled blue under white text: primary button, badge, checked box */
+  --danger-fill: #e5484d; /* filled red under white text: the danger button */
   --danger-hover: #d63e43;
   --danger-active: #c3363b;
   --ctl: #ffffff; /* face of buttons, inputs and segments */
@@ -32,6 +33,9 @@
   --track: #e4e9ef; /* progress track */
   --dot-off: #c3cbd4;
   --info-bg: #eaf4fe;
+  --toast-bg: #2b3542; /* spec §6.4: dark slate, white text */
+  --toast-link: #6fb4f7;
+  --auth-bg: #eef2f6; /* behind the login card (spec §17.4) */
   --focus-glow: rgba(5, 127, 235, 0.15);
   --scroll: #c9d1da;
   --scroll-hover: #a9b4c0;
@@ -63,28 +67,29 @@
   --row-line: #262d36;
   --t1: #e6ebf0;
   --t2: #a7b2bf;
-  --t3: #7f8b98;
+  --t3: #8a97a4; /* the spec's #7f8b98 fell below 4.5:1 on panels and rows */
   --off: #58636f;
   --sel: #1d3a5c;
   --sel-text: #8cc4ff;
   --hover: #242f3c;
   --blue: #3a9dfa;
-  /* Fills keep the brand blue so white text stays readable; hover lightens on a dark page. */
+  --danger: #f26d71; /* text and outlines; the spec's red is 3.5:1 on dark surfaces */
+  /* Fills keep the light theme's colours so white text stays readable (white on #3a9dfa is 2.8:1); hover and press
+     darken them as in the light theme, never lighten (a lighter fill would read worse). */
   --blue-fill: #057feb;
-  --blue-hover: #1a8cf0;
-  --blue-active: #0470d1;
-  --danger-hover: #ec5a5f;
-  --danger-active: #d63e43;
 
   --ctl: #20262f;
   --ctl-line: #5a6673;
   --track: #333c47;
   --dot-off: #4f5965;
   --info-bg: #1b2d42;
+  --toast-bg: #364352; /* lighter than the page, so the toast stands off it */
+  --toast-link: #8cc4ff;
+  --auth-bg: #161b22;
   --focus-glow: rgba(58, 157, 250, 0.25);
   --scroll: #424c58;
   --scroll-hover: #566270;
   --shadow-menu: 0 4px 14px rgba(0, 0, 0, 0.4);
-  --shadow-dlg: 0 10px 36px rgba(0, 0, 0, 0.55);
+  --shadow-dlg: 0 0 0 1px var(--line), 0 10px 36px rgba(0, 0, 0, 0.55); /* a dark shadow is invisible on a dark page */
   --mask: rgba(0, 0, 0, 0.55);
 }

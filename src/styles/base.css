@@ -72,10 +72,12 @@ a:hover {
   background-color: var(--scroll-hover);
 }
 
+/* Reduced motion: nothing moves or fades, the loading ring included (it stays as a still ring; role=status names it). */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition: none !important;
+    animation: none !important;
   }
 }
