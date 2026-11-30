@@ -1,0 +1,243 @@
+/* Phones (below 768px, spec §15). Imported last, so these rules win over the desktop ones they share a selector with. The
+   breakpoint must equal NARROW_QUERY (src/state/viewport.ts). Nothing moves: the drawer appears at once (spec §6.3).
+   Tokens only, so dark mode follows. Touch-screen rules (any width) are in touch.css. */
+
+/* Parts only the phone layout has. */
+.topbar-ico {
+  display: none;
+}
+
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 95; /* over the viewer (80) and the upload panel (90), under dialogs (100), menus (110) and toasts (120) */
+  background: var(--mask);
+}
+.drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: min(300px, 85vw);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--t1);
+  box-shadow: var(--shadow-dlg);
+  outline: none;
+}
+.drawer-head {
+  height: var(--h-top);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 14px;
+  border-bottom: 1px solid var(--line2);
+  font-size: 15px;
+  font-weight: 600;
+}
+.drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 6px;
+}
+
+/* Phones. */
+@media (width < 768px) {
+  .app-shell {
+    height: 100dvh; /* 100vh would hide the status bar under the browser's own bars */
+  }
+
+  /* Top bar: logo, nav icons, avatar; the 传输 count stays as a superscript. */
+  .topbar {
+    gap: 4px;
+    padding: 0 6px 0 12px;
+  }
+  .topbar-logo {
+    margin-right: 6px;
+  }
+  .topbar-logo span {
+    display: none;
+  }
+  .topbar-tab {
+    padding: 0 12px;
+  }
+  .topbar-tab.on::after {
+    left: 8px;
+    right: 8px;
+  }
+  .topbar-ico {
+    display: flex;
+  }
+  .topbar-tab-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .topbar-tab .badge {
+    position: absolute;
+    top: 5px;
+    right: 0;
+  }
+  .topbar-uname,
+  .topbar-user > .icon {
+    display: none;
+  }
+  .topbar-user {
+    padding: 0 4px;
+  }
+  /* Signed in, 主题 is in the avatar menu; a guest has no menu and keeps the button. */
+  .topbar:has(.topbar-user) .topbar-theme {
+    display: none;
+  }
+
+  /* Address row: [≡] [↑] [… › parent › current] [search]. */
+  .bar1 {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .bar1 .search {
+    width: clamp(96px, 34vw, 160px);
+  }
+  .path {
+    padding: 0 6px;
+  }
+  .path-tap {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--t1);
+    font: inherit;
+    text-align: left;
+    white-space: nowrap;
+    cursor: text;
+  }
+  .path-tap .c {
+    flex-shrink: 0;
+  }
+  .path-tap .pt {
+    min-width: 0;
+    flex-shrink: 3; /* the parent gives way before the folder you are in */
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .path-tap .pt.last {
+    flex-shrink: 1;
+    font-weight: 600;
+  }
+
+  .bar2 {
+    padding: 0 8px;
+  }
+  .stat {
+    gap: 10px;
+    padding: 0 8px;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .stat-space,
+  .stat .meter {
+    display: none;
+  }
+
+  .scrim {
+    padding: 12px;
+  }
+  .toasts {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+  }
+  .toast {
+    max-width: none;
+  }
+  .up-panel {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-width: none;
+  }
+
+  /* Viewer: everything edge to edge; the buttons lose their words; × always stays on screen. */
+  .vw-bar {
+    gap: 6px;
+    padding: 0 4px 0 12px;
+  }
+  .vw-acts {
+    flex-shrink: 1;
+    min-width: 0;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .vw-lbl {
+    display: none;
+  }
+  .vw-btn:has(.vw-lbl) {
+    width: 28px;
+    padding: 0;
+  }
+  .vw-bar .select select {
+    max-width: 112px;
+  }
+  .vw-panel {
+    margin: 0;
+    border-radius: 0;
+  }
+  .vw-text {
+    padding: 12px;
+  }
+  .vw-doc {
+    padding: 16px;
+  }
+  .vw-card {
+    min-width: 0;
+    padding: 20px 16px;
+  }
+  .vw-note {
+    left: 8px;
+  }
+  .vw-nav {
+    width: 34px;
+    height: 34px;
+    margin-top: -17px;
+  }
+  .vw-nav.prev {
+    left: 8px;
+  }
+  .vw-nav.next {
+    right: 8px;
+  }
+}
+
+/* Phones with a touch screen: iOS zooms into any field under 16px when it takes focus, and stays zoomed. */
+@media (width < 768px) and (pointer: coarse) {
+  .input,
+  .search input,
+  .vw-text,
+  .select select,
+  .vw-bar .select select {
+    font-size: 16px;
+  }
+  .vw-btn:has(.vw-lbl) {
+    width: 40px;
+  }
+  .vw-nav {
+    width: 40px;
+    height: 40px;
+    margin-top: -20px;
+  }
+}

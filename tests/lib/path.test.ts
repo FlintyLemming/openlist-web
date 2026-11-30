@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { basename, decodePath, dirname, encodePath, extname, isAncestor, joinPath, normalizePath } from '~/lib/path'
+import { basename, decodePath, dirname, encodePath, extname, isAncestor, joinPath, lastSegments, normalizePath } from '~/lib/path'
 
 describe('path', () => {
   it('encodes and decodes', () => {
@@ -30,5 +30,13 @@ describe('path', () => {
     expect(isAncestor('/a', '/ab')).toBe(false)
     expect(isAncestor('/', '/x')).toBe(true)
     expect(isAncestor('/a', '/a')).toBe(false)
+  })
+  it('lastSegments: the root counts as a crumb (named ""); says whether earlier crumbs were left out', () => {
+    expect(lastSegments('/', 2)).toEqual({ names: [''], cut: false })
+    expect(lastSegments('/a', 2)).toEqual({ names: ['', 'a'], cut: false })
+    expect(lastSegments('/a/b', 2)).toEqual({ names: ['a', 'b'], cut: true })
+    expect(lastSegments('/a//b/c/', 2)).toEqual({ names: ['b', 'c'], cut: true })
+    expect(lastSegments('/a/b', 1)).toEqual({ names: ['b'], cut: true })
+    expect(lastSegments('/本地 存储/某剧 第一季', 3)).toEqual({ names: ['', '本地 存储', '某剧 第一季'], cut: false })
   })
 })

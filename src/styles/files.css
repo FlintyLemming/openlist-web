@@ -100,10 +100,21 @@
 .ft-row {
   height: var(--ft-rh);
   border-bottom: 1px solid var(--row-line);
-  user-select: none;
 }
-.ft-row:hover {
-  background: var(--hover);
+/* Rows and tiles are pressed, not read: no text selection, no link preview on a long press, no tap flash. */
+.ft-row,
+.fg-tile {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+/* A touch screen keeps the last tapped item "hovered": only a real hover paints it. */
+@media (hover: hover) {
+  .ft-row:hover,
+  .fg-tile:hover {
+    background: var(--hover);
+  }
 }
 .ft-row.sel {
   background: var(--sel);
@@ -153,7 +164,7 @@
 .fg-tile:not(.sel):not(:hover) .ck {
   visibility: hidden;
 }
-@media (hover: none) {
+@media (hover: none), (pointer: coarse) {
   .ft-row:not(.sel):not(:hover) .ck,
   .fg-tile:not(.sel):not(:hover) .ck {
     visibility: visible;
@@ -187,19 +198,16 @@
   flex-direction: column;
   align-items: center;
   border-radius: var(--radius-md);
-  user-select: none;
-}
-.fg-tile:hover {
-  background: var(--hover);
 }
 .fg-tile.sel {
   background: var(--sel);
 }
-.fg-tile .ck {
+.fg-ck {
   position: absolute;
   top: 6px;
   left: 6px;
   z-index: 1;
+  display: flex;
 }
 .fg-thumb {
   width: 104px;

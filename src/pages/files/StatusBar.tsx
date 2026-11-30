@@ -23,7 +23,8 @@ function Counted(props: { k: DictKey; values: Record<string, string | number> })
   )
 }
 
-function Selection(props: { objs: readonly Obj[] }) {
+/** 已选择 N 个项目（size）; also shown by the touch selection bar. */
+export function Selection(props: { objs: readonly Obj[] }) {
   const dirs = () => props.objs.filter((o) => o.is_dir).length
   const size = () => formatSize(props.objs.reduce((s, o) => (o.is_dir ? s : s + o.size), 0))
   const n = () => props.objs.length
@@ -43,7 +44,7 @@ export function StatusBar(props: Props) {
       </Show>
       <span class="stat-sp" />
       <Show when={total() > 0}>
-        <span>{t('files.space', { free: formatSize(free()), total: formatSize(total()) })}</span>
+        <span class="stat-space">{t('files.space', { free: formatSize(free()), total: formatSize(total()) })}</span>
         <div class="meter" aria-hidden="true">
           <i style={{ width: `${Math.min(100, Math.max(0, ((total() - free()) / total()) * 100))}%` }} />
         </div>

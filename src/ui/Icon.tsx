@@ -7,7 +7,7 @@ export type IconName =
   | 'back' | 'forward' | 'up' | 'refresh' | 'search' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'upload' | 'plus' | 'download'
   | 'edit' | 'copy' | 'move' | 'delete' | 'share' | 'list' | 'grid' | 'moon' | 'sun' | 'close' | 'more' | 'retry' | 'stop'
   | 'broom' | 'gear' | 'link' | 'info' | 'folder-tree' | 'check' | 'warning' | 'play' | 'pause' | 'zoom-in' | 'zoom-out'
-  | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock'
+  | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock' | 'menu' | 'folder'
 
 const ICONS: Record<IconName, string> = {
   back: '<path d="M10 3.5L5.5 8l4.5 4.5" stroke-width="1.6"/>',
@@ -59,6 +59,8 @@ const ICONS: Record<IconName, string> = {
   logout: '<path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10.5 5l3 3-3 3M13.5 8H6"/>',
   user: '<circle cx="8" cy="5.3" r="2.8"/><path d="M2.8 13.6c.5-2.6 2.6-4.3 5.2-4.3s4.7 1.7 5.2 4.3"/>',
   lock: '<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2M8 9.7v1.6"/>',
+  menu: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  folder: '<path d="M2 4.2c0-.5.4-.9.9-.9h3.3l1.4 1.6h5.5c.5 0 .9.4.9.9v6.5c0 .5-.4.9-.9.9H2.9c-.5 0-.9-.4-.9-.9z" stroke-width="1.4"/>',
 }
 
 export const iconNames = Object.keys(ICONS) as IconName[]

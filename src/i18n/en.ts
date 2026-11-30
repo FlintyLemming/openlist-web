@@ -67,6 +67,7 @@ export const en: Record<keyof typeof zh, string> = {
   'files.address': 'Path',
   'files.tree': 'Folders',
   'files.tree_toggle': 'Show or hide folder tree',
+  'files.tree_open': 'Open folder tree',
   'files.tree_resize': 'Resize folder tree',
   'files.password_title': 'This folder needs a password',
   'files.password_label': 'Password',

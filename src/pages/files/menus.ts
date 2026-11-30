@@ -6,6 +6,7 @@ import { prefs, setPref } from '~/state/prefs'
 import { search } from '~/state/search'
 import { selectedObjs } from '~/state/selection'
 import { can } from '~/state/session'
+import { narrow } from '~/state/viewport'
 import type { MenuItem } from '~/ui/Menu'
 import { actionById, runAction, type ActionCtx, type ActionId, type ActionTarget } from './actions'
 import { pageFolder } from './location'
@@ -61,7 +62,7 @@ export function menuItems(ids: readonly ActionId[], c: ActionCtx, groups = true)
 export function contextMenu(c: ActionCtx): MenuItem[] {
   const all = Object.keys(GROUP) as ActionId[]
   const items = menuItems(all, c)
-  return c.target === 'blank' ? [...items, ...(items.length ? [{ separator: true } as const] : []), ...viewItems()] : items
+  return c.target === 'blank' ? [...items, ...(items.length ? [{ separator: true } as const] : []), ...viewItems({ dates: !narrow() })] : items
 }
 
 /** The toolbar's 上传 menu: files or a folder, then the two options every upload uses, remembered (spec §8.9). */
@@ -77,15 +78,19 @@ export function uploadMenu(c: ActionCtx): MenuItem[] {
   ]
 }
 
-/** List / grid and row height, shared by the toolbar's view menu and the blank-area menu. */
-export function viewItems(): MenuItem[] {
+/**
+ * List / grid and row height, shared by the toolbar's view menu and the blank-area menu. `dates: false` leaves out the
+ * created-date column switch (the phone table has no date columns).
+ */
+export function viewItems(o: { dates?: boolean } = {}): MenuItem[] {
   const pick = (id: string, label: string, on: boolean, set: () => void): MenuItem => ({ id, label, icon: on ? 'check' : undefined, onSelect: set })
   return [
     pick('list', t('view.list'), prefs.view === 'list', () => setPref('view', 'list')),
     pick('grid', t('view.grid'), prefs.view === 'grid', () => setPref('view', 'grid')),
     { separator: true },
     ...([24, 28, 36] as const).map((h) => pick(`row${h}`, t(`view.row${h}`), prefs.rowHeight === h, () => setPref('rowHeight', h))),
-    { separator: true },
-    pick('created', t('view.created'), prefs.showCreated, () => setPref('showCreated', !prefs.showCreated)),
+    ...(o.dates === false
+      ? []
+      : [{ separator: true } as const, pick('created', t('view.created'), prefs.showCreated, () => setPref('showCreated', !prefs.showCreated))]),
   ]
 }

@@ -65,6 +65,7 @@ export const zh = {
   'files.address': '路径',
   'files.tree': '文件夹',
   'files.tree_toggle': '显示或隐藏文件夹树',
+  'files.tree_open': '打开文件夹树',
   'files.tree_resize': '调整文件夹树宽度',
   'files.password_title': '此文件夹需要密码',
   'files.password_label': '密码',

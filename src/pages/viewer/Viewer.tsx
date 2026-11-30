@@ -14,11 +14,13 @@ import { dir, storedPasswordFor } from '~/state/files'
 import { hrefFor } from '~/state/router'
 import { visibleObjs } from '~/state/selection'
 import { setting } from '~/state/session'
+import { narrow } from '~/state/viewport'
 import { Spinner } from '~/ui/Feedback'
 import { Select } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
 import { openMenu } from '~/ui/Menu'
 import { fetchBytes, type ViewCtx } from './context'
+import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
 import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
 import { Failed, ToolButton, Wait } from './parts'
@@ -51,6 +53,7 @@ export interface ViewerProps {
 export function Viewer(props: ViewerProps) {
   let root!: HTMLDivElement
   let tools!: HTMLDivElement
+  let stage!: HTMLDivElement
   const name = () => basename(props.path)
   const folder = () => dirname(props.path)
   const [data, setData] = createSignal<FsGetData | null>(null)
@@ -151,6 +154,8 @@ export function Viewer(props: ViewerProps) {
     const mo = new MutationObserver(() => document.activeElement === document.body && root.focus({ preventScroll: true }))
     mo.observe(root, { childList: true, subtree: true })
     onCleanup(() => mo.disconnect())
+    // Phones (spec §15): a swipe to the left shows the next file, to the right the previous one.
+    onCleanup(attachSwipe(stage, (d) => void go(d === 'left' ? next() : prev())))
   })
 
   const ctxFor = (d: FsGetData): ViewCtx => {
@@ -182,9 +187,13 @@ export function Viewer(props: ViewerProps) {
     const l = dir.data()
     return (l?.path === folder() ? l.allObjs.find((o) => o.name === name()) : undefined) ?? data()
   }
+  const copy = () => void copyLines([linkOf(folder(), data()!)])
+  const download = () => saveLink(linkOf(folder(), data()!), data()!.name)
   const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
     const d = data()
     openMenu(e.currentTarget.getBoundingClientRect(), [
+      // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
+      ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
       ...(d ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: folder(), name: d.name, linkOf: (sign) => linkOf(folder(), { name: d.name, sign }) }) }] : []),
       { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(frameSrc() ?? hrefFor(appConfig.basePath, props.path), '_blank', 'noopener') },
     ])
@@ -205,8 +214,10 @@ export function Viewer(props: ViewerProps) {
             </Show>
           </div>
           <div class="vw-acts">
-            <ToolButton icon="link" label={t('act.copyLink')} text disabled={!data()} onClick={() => void copyLines([linkOf(folder(), data()!)])} />
-            <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={() => saveLink(linkOf(folder(), data()!), data()!.name)} />
+            <Show when={!narrow()}>
+              <ToolButton icon="link" label={t('act.copyLink')} text disabled={!data()} onClick={copy} />
+              <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={download} />
+            </Show>
             <div ref={tools} class="vw-tools" />
             <Show when={kind() === 'iframe' ? iframes().length > 1 : iframes().length > 0}>
               <Select value={pick() === null ? BUILTIN : String(pick())} options={selectOpts()} onChange={(v) => void choose(v)} />
@@ -217,7 +228,7 @@ export function Viewer(props: ViewerProps) {
             <Icon name="close" size={16} />
           </button>
         </div>
-        <div class="vw-stage">
+        <div ref={stage} class="vw-stage">
           <Show when={data()} keyed fallback={<Wait error={error()} retry={() => setAttempt((n) => n + 1)} />}>
             {(d) => {
               const ctx = ctxFor(d)

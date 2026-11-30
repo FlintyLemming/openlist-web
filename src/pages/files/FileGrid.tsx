@@ -3,6 +3,7 @@ import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { FileIcon } from '~/ui/FileIcon'
 import { VirtualList, type VirtualListApi } from '~/ui/VirtualList'
+import { touchSelecting } from './touch'
 import { createViewEvents, observeNearEnd, type FileViewProps } from './view'
 
 const TILE_W = 120
@@ -43,12 +44,16 @@ export function FileGrid(props: FileViewProps) {
         role="gridcell"
         aria-selected={selected()}
         title={o().name}
+        onPointerDown={on.onPointerDown}
         onMouseDown={on.onMouseDown}
         onClick={on.onClick}
         onDblClick={on.onDblClick}
         onContextMenu={on.onContextMenu}
       >
-        <input type="checkbox" class="ck" tabindex="-1" aria-hidden="true" checked={selected()} onClick={check.onClick} onDblClick={check.onDblClick} />
+        {/* The corner around the box: a touch there toggles (a larger target than the box itself). */}
+        <span class="fg-ck">
+          <input type="checkbox" class="ck" tabindex="-1" aria-hidden="true" checked={selected()} onClick={check.onClick} onDblClick={check.onDblClick} />
+        </span>
         <div class="fg-thumb">
           <Show when={o().thumb && broken() !== o().thumb} fallback={<FileIcon kind={fileKind(o())} size={48} />}>
             <img src={o().thumb} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable={false} onError={() => setBroken(o().thumb)} />
@@ -93,7 +98,7 @@ export function FileGrid(props: FileViewProps) {
     <div
       ref={root}
       class="fg"
-      classList={{ kbd: ev.kbd(), 'has-cur': cursorAt() >= 0 }}
+      classList={{ kbd: ev.kbd(), 'has-cur': cursorAt() >= 0, selecting: touchSelecting() }}
       role="grid"
       aria-label={t('files.list')}
       aria-multiselectable="true"
@@ -102,6 +107,7 @@ export function FileGrid(props: FileViewProps) {
       tabindex="0"
       onKeyDown={ev.rootEvents.onKeyDown}
       onFocus={ev.rootEvents.onFocus}
+      onPointerDown={ev.rootEvents.onPointerDown}
       onMouseDown={ev.rootEvents.onMouseDown}
       onClick={ev.rootEvents.onClick}
       onContextMenu={ev.rootEvents.onContextMenu}

@@ -3,8 +3,7 @@ import { Portal, render } from 'solid-js/web'
 import { t } from '~/i18n'
 import { Button, IconButton } from './Button'
 import { TextInput } from './Field'
-
-const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+import { cycleTab } from './focus'
 
 type DialogProps = {
   open: boolean
@@ -44,19 +43,7 @@ function DialogBody(props: DialogProps) {
       if (tag === 'TEXTAREA' || tag === 'BUTTON' || tag === 'SELECT') return
       e.preventDefault()
       props.onConfirm()
-    } else if (e.key === 'Tab') {
-      const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)]
-      if (!items.length) return e.preventDefault()
-      const first = items[0]!
-      const last = items[items.length - 1]!
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) {
-        e.preventDefault()
-        last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault()
-        first.focus()
-      }
-    }
+    } else if (e.key === 'Tab') cycleTab(e, box)
   }
 
   return (

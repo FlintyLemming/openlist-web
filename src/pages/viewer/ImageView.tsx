@@ -81,7 +81,7 @@ export function ImageView(props: { ctx: ViewCtx }) {
     zoomTo(scale() * Math.exp((-e.deltaY * unit) / (e.ctrlKey ? 100 : 400)), fromCentre(e))
   }
   const onPointerDown = (e: PointerEvent & { currentTarget: HTMLDivElement }) => {
-    if (e.button !== 0 || !draggable()) return
+    if (e.button !== 0 || !draggable() || dragging()) return // one finger drags; a second one does not start another drag
     e.preventDefault()
     const el = e.currentTarget
     const start = { x: e.clientX, y: e.clientY, p: pan() }

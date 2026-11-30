@@ -18,10 +18,13 @@ export function closeMenu(): void {
   c?.host.remove()
 }
 
-function MenuView(props: { x: number; y: number; items: MenuItem[]; opener: HTMLElement | null }) {
+type MenuOpts = { sheet?: boolean; label?: string }
+
+function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; opener: HTMLElement | null }) {
   const [pos, setPos] = createSignal({ x: props.x, y: props.y })
   const [active, setActive] = createSignal(-1)
   let el!: HTMLDivElement
+  let scrim: HTMLDivElement | undefined
 
   const enabled = () => props.items.flatMap((it, i) => ('separator' in it || it.disabled ? [] : [i]))
   const move = (dir: 1 | -1) => {
@@ -38,10 +41,11 @@ function MenuView(props: { x: number; y: number; items: MenuItem[]; opener: HTML
   }
 
   onMount(() => {
-    setPos(clampMenuPosition(props.x, props.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight))
+    if (!props.sheet) setPos(clampMenuPosition(props.x, props.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight))
     el.focus({ preventScroll: true })
+    // A sheet's scrim counts as inside: closing on its press would let the tap's click land on the page underneath.
     const outside = (e: Event) => {
-      if (!el.contains(e.target as Node)) closeMenu()
+      if (!(scrim ?? el).contains(e.target as Node)) closeMenu()
     }
     const scroll = (e: Event) => {
       if (!el.contains(e.target as Node)) closeMenu()
@@ -80,13 +84,15 @@ function MenuView(props: { x: number; y: number; items: MenuItem[]; opener: HTML
     e.stopPropagation()
   }
 
-  return (
+  const menu = (
     <div
       ref={el}
       class="menu"
+      classList={{ sheet: !!props.sheet }}
       role="menu"
+      aria-label={props.label}
       tabindex="-1"
-      style={{ left: `${pos().x}px`, top: `${pos().y}px` }}
+      style={props.sheet ? undefined : { left: `${pos().x}px`, top: `${pos().y}px` }}
       onKeyDown={onKeyDown}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -116,16 +122,31 @@ function MenuView(props: { x: number; y: number; items: MenuItem[]; opener: HTML
       </For>
     </div>
   )
+  if (!props.sheet) return menu
+  return (
+    <div
+      ref={scrim}
+      class="sheet-scrim"
+      onMouseDown={(e) => e.target === e.currentTarget && e.preventDefault()}
+      onClick={(e) => e.target === e.currentTarget && closeMenu()}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      {menu}
+    </div>
+  )
 }
 
-/** Opens a context/dropdown menu at a point, or below a DOMRect anchor. Replaces any open menu. */
-export function openMenu(anchor: { x: number; y: number } | DOMRect, items: MenuItem[]): void {
+/** Opens a context/dropdown menu at a point, or below a DOMRect anchor; `sheet` shows it as a bottom sheet instead. */
+export function openMenu(anchor: { x: number; y: number } | DOMRect, items: MenuItem[], o: MenuOpts = {}): void {
   closeMenu()
   const x = 'left' in anchor ? anchor.left : anchor.x
   const y = 'bottom' in anchor ? anchor.bottom : anchor.y
   const host = document.createElement('div')
   document.body.append(host)
   const opener = document.activeElement as HTMLElement | null
-  const dispose = render(() => <MenuView x={x} y={y} items={items} opener={opener} />, host)
+  const dispose = render(() => <MenuView x={x} y={y} items={items} opener={opener} sheet={o.sheet} label={o.label} />, host)
   current = { dispose, host }
 }
+
+/** The same menu, full width at the bottom over a scrim (narrow and touch screens, spec §8.4, §15). It appears at once. */
+export const openSheet = (items: MenuItem[], label?: string): void => openMenu({ x: 0, y: 0 }, items, { sheet: true, label })

@@ -3,10 +3,13 @@ import { appConfig } from '~/config'
 import { hrefFor, navigate } from '~/state/router'
 import { setting } from '~/state/session'
 import { Badge } from '~/ui/Feedback'
+import { Icon, type IconName } from '~/ui/Icon'
 
 export interface TopBarItem {
   id: 'files' | 'transfer' | 'manage'
   label: string
+  /** Shown instead of the label on narrow screens (spec §15). */
+  icon: IconName
   href: string
   badge?: number
 }
@@ -33,7 +36,10 @@ export function TopBar(props: { items: TopBarItem[]; active: TopBarItem['id'] | 
               aria-current={it.id === props.active ? 'page' : undefined}
               onClick={(e) => onClick(e, it.href)}
             >
-              {it.label}
+              <span class="topbar-ico" aria-hidden="true">
+                <Icon name={it.icon} size={18} />
+              </span>
+              <span class="topbar-tab-label">{it.label}</span>
               <Show when={it.badge}>
                 <Badge n={it.badge!} />
               </Show>

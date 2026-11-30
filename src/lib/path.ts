@@ -44,6 +44,12 @@ export function decodePath(p: string): string {
     .join('/')
 }
 
+/** The last `n` crumbs of `path` (the root counts as one, named ''), and whether earlier ones were left out. */
+export function lastSegments(path: string, n: number): { names: string[]; cut: boolean } {
+  const all = ['', ...normalizePath(path).split('/').filter(Boolean)]
+  return { names: all.slice(-n), cut: all.length > n }
+}
+
 /** True when `a` is a strict ancestor directory of `p`. */
 export function isAncestor(a: string, p: string): boolean {
   const na = normalizePath(a)

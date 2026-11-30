@@ -6,9 +6,11 @@ import { formatDate, formatSize } from '~/lib/format'
 import { basename } from '~/lib/path'
 import { nextSort, type SortKey } from '~/lib/sort'
 import { prefs, setPref, type Prefs } from '~/state/prefs'
+import { narrow } from '~/state/viewport'
 import { FileIcon } from '~/ui/FileIcon'
 import { openMenu } from '~/ui/Menu'
 import { VirtualList, type VirtualListApi } from '~/ui/VirtualList'
+import { touchSelecting } from './touch'
 import { createViewEvents, observeNearEnd, type FileViewProps } from './view'
 
 type Col = keyof Prefs['colWidths']
@@ -18,6 +20,8 @@ const NAME_MIN = 120
 const MIN_W = 48
 const MAX_W = 480
 const WHERE_W = 220
+/** The phone's size column: a width set on a desktop (up to 480px) must not push the names off a phone. */
+const NARROW_SIZE_W = 84
 const LABEL: Record<SortKey, DictKey> = {
   name: 'col.name',
   size: 'col.size',
@@ -28,7 +32,10 @@ const LABEL: Record<SortKey, DictKey> = {
 
 const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
 
-/** Details view (spec §8.3): Synology columns, sortable and resizable headers, virtualized rows. */
+/**
+ * Details view (spec §8.3): Synology columns, sortable and resizable headers, virtualized rows. A phone keeps only the
+ * check box, the name and the size (spec §15).
+ */
 export function FileTable(props: FileViewProps) {
   let root!: HTMLDivElement
   let vl: VirtualListApi | undefined
@@ -37,12 +44,16 @@ export function FileTable(props: FileViewProps) {
   const isCursor = createSelector(() => props.sel.cursor)
   const rh = () => prefs.rowHeight
 
-  // Search hits have no dates, so their view swaps the date columns for the location.
-  const cols = (): Col[] => (props.where ? ['size', 'type'] : prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified'])
+  const wide = () => !narrow()
+  // Search hits have no dates, so their view swaps the date columns for the location (not on a phone, where the names
+  // keep their path below the searched folder instead).
+  const where = () => (wide() ? props.where : undefined)
+  const cols = (): Col[] =>
+    !wide() ? ['size'] : props.where ? ['size', 'type'] : prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified']
   const [drag, setDrag] = createSignal<{ col: Col; w: number } | null>(null)
-  const width = (c: Col) => (drag()?.col === c ? drag()!.w : prefs.colWidths[c])
-  const tracks = () => `${CHECK_W}px minmax(${NAME_MIN}px, 1fr) ${props.where ? `${WHERE_W}px ` : ''}${cols().map((c) => `${width(c)}px`).join(' ')}`
-  const minWidth = () => CHECK_W + NAME_MIN + (props.where ? WHERE_W : 0) + cols().reduce((s, c) => s + width(c), 0)
+  const width = (c: Col) => (!wide() ? NARROW_SIZE_W : drag()?.col === c ? drag()!.w : prefs.colWidths[c])
+  const tracks = () => `${CHECK_W}px minmax(${NAME_MIN}px, 1fr) ${where() ? `${WHERE_W}px ` : ''}${cols().map((c) => `${width(c)}px`).join(' ')}`
+  const minWidth = () => CHECK_W + NAME_MIN + (where() ? WHERE_W : 0) + cols().reduce((s, c) => s + width(c), 0)
 
   const startResize = (c: Col, e: PointerEvent & { currentTarget: HTMLElement }) => {
     e.preventDefault()
@@ -67,6 +78,7 @@ export function FileTable(props: FileViewProps) {
 
   const headMenu = (e: MouseEvent) => {
     e.preventDefault()
+    if (!wide()) return // no date columns to show
     openMenu({ x: e.clientX, y: e.clientY }, [
       {
         id: 'created',
@@ -97,7 +109,7 @@ export function FileTable(props: FileViewProps) {
             <span class="so" aria-hidden="true">{dir() === 'asc' ? '▲' : '▼'}</span>
           </Show>
         </button>
-        <Show when={p.col}>{(c) => <span class="ft-rs" aria-hidden="true" onPointerDown={(e) => startResize(c(), e)} />}</Show>
+        <Show when={wide() && p.col}>{(c) => <span class="ft-rs" aria-hidden="true" onPointerDown={(e) => startResize(c(), e)} />}</Show>
       </div>
     )
   }
@@ -106,17 +118,19 @@ export function FileTable(props: FileViewProps) {
     <div class="ft-head" role="row" aria-rowindex="1" onContextMenu={headMenu}>
       <div class="ft-h" role="columnheader" />
       <Head by="name" />
-      <Show when={props.where}>
+      <Show when={where()}>
         <div class="ft-h" role="columnheader">
           <span class="ft-hb plain">{t('search.where')}</span>
         </div>
       </Show>
       <Head by="size" right col="size" />
-      <Head by="type" col="type" />
-      <Show when={!props.where}>
-        <Head by="modified" col="modified" />
-        <Show when={prefs.showCreated}>
-          <Head by="created" col="created" />
+      <Show when={wide()}>
+        <Head by="type" col="type" />
+        <Show when={!props.where}>
+          <Head by="modified" col="modified" />
+          <Show when={prefs.showCreated}>
+            <Head by="created" col="created" />
+          </Show>
         </Show>
       </Show>
     </div>
@@ -135,6 +149,7 @@ export function FileTable(props: FileViewProps) {
         role="row"
         aria-rowindex={i + 2}
         aria-selected={selected()}
+        onPointerDown={on.onPointerDown}
         onMouseDown={on.onMouseDown}
         onClick={on.onClick}
         onDblClick={on.onDblClick}
@@ -146,10 +161,10 @@ export function FileTable(props: FileViewProps) {
         <div class="ft-c ft-nm" role="gridcell">
           <FileIcon kind={fileKind(o())} />
           <a href={props.hrefOf(o())} tabindex="-1" draggable={false}>
-            {props.where ? basename(o().name) : o().name}
+            {where() ? basename(o().name) : o().name}
           </a>
         </div>
-        <Show when={props.where}>
+        <Show when={where()}>
           {(w) => (
             <div class="ft-c m" role="gridcell">
               <button
@@ -170,11 +185,13 @@ export function FileTable(props: FileViewProps) {
           )}
         </Show>
         <div class="ft-c m r" role="gridcell">{o().is_dir ? '' : formatSize(o().size)}</div>
-        <div class="ft-c m" role="gridcell">{label(o())}</div>
-        <Show when={!props.where}>
-          <div class="ft-c m" role="gridcell">{formatDate(o().modified)}</div>
-          <Show when={prefs.showCreated}>
-            <div class="ft-c m" role="gridcell">{formatDate(o().created)}</div>
+        <Show when={wide()}>
+          <div class="ft-c m" role="gridcell">{label(o())}</div>
+          <Show when={!props.where}>
+            <div class="ft-c m" role="gridcell">{formatDate(o().modified)}</div>
+            <Show when={prefs.showCreated}>
+              <div class="ft-c m" role="gridcell">{formatDate(o().created)}</div>
+            </Show>
           </Show>
         </Show>
       </div>
@@ -195,7 +212,7 @@ export function FileTable(props: FileViewProps) {
     <div
       ref={root}
       class="ft"
-      classList={{ kbd: ev.kbd(), 'has-cur': cursorAt() >= 0 }}
+      classList={{ kbd: ev.kbd(), 'has-cur': cursorAt() >= 0, selecting: touchSelecting() }}
       role="grid"
       aria-label={t('files.list')}
       aria-multiselectable="true"
@@ -205,6 +222,7 @@ export function FileTable(props: FileViewProps) {
       style={{ '--ft-cols': tracks(), '--ft-min': `${minWidth()}px`, '--ft-rh': `${rh()}px` }}
       onKeyDown={ev.rootEvents.onKeyDown}
       onFocus={ev.rootEvents.onFocus}
+      onPointerDown={ev.rootEvents.onPointerDown}
       onMouseDown={ev.rootEvents.onMouseDown}
       onClick={ev.rootEvents.onClick}
       onContextMenu={ev.rootEvents.onContextMenu}

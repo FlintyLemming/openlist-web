@@ -2,9 +2,10 @@ import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 's
 import type { Obj } from '~/api/types'
 import { locale, t, type DictKey } from '~/i18n'
 import { prefs, setPref } from '~/state/prefs'
+import { narrow } from '~/state/viewport'
 import { Button, IconButton } from '~/ui/Button'
 import { Segmented } from '~/ui/Segmented'
-import { openMenu } from '~/ui/Menu'
+import { openMenu, openSheet, type MenuItem } from '~/ui/Menu'
 import type { IconName } from '~/ui/Icon'
 import { actionById, runAction, type ActionId } from './actions'
 import { buildCtx, menuItems, uploadMenu, viewItems } from './menus'
@@ -25,9 +26,17 @@ const MAIN: Tool[] = [
 ]
 const MORE: ActionId[] = ['decompress', 'batchRename', 'copyLink', 'removeEmptyDirs', 'details']
 const FOLDER_LEVEL = new Set<ActionId>(['mkdir', 'newFile', 'upload', 'uploadFolder', 'paste', 'removeEmptyDirs', 'refresh', 'selectAll'])
+/** Also in the phone's ⋯ sheet, which has no blank-area menu and no address-row 刷新 to fall back on. */
+const SHEET_FOLDER: ActionId[] = ['selectAll', 'paste', 'refresh']
 const GAP = 6
 
-/** The file page toolbar (spec §8.1): permissions decide what exists, the selection decides what is live. */
+/** Non-empty groups, one separator between neighbours. */
+const groups = (...gs: MenuItem[][]): MenuItem[] => gs.filter((g) => g.length).flatMap((g, i) => (i ? [{ separator: true } as const, ...g] : g))
+
+/**
+ * The file page toolbar (spec §8.1): permissions decide what exists, the selection decides what is live. On a phone
+ * (spec §15) only 上传, 新增 and ⋯ stay; ⋯ opens everything else as a bottom sheet.
+ */
 export function Toolbar(props: { open: (o: Obj) => void }) {
   const ctxFor = (id: ActionId) => buildCtx(props.open, FOLDER_LEVEL.has(id) ? 'blank' : undefined)
   const visible = (id: ActionId) => actionById(id).perm(ctxFor(id))
@@ -81,25 +90,25 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
     onCleanup(() => ro?.disconnect())
   })
   // New labels (language) or a different set of buttons (permissions) change the widths.
-  createEffect(on([locale, () => main().map((m) => m.id).join()], remeasure))
+  createEffect(on([locale, () => main().map((m) => m.id).join(), narrow], remeasure))
 
   const shownMain = () => main().slice(0, main().length - hidden())
   const overflow = () => main().slice(main().length - hidden()).map((m) => m.id)
 
-  const moreMenu = (e: MouseEvent) => {
-    const ids = [...overflow(), ...MORE.filter(visible)]
-    openMenu(
-      rect(e),
-      ids.map((id) => {
-        const a = actionById(id)
-        const tool = MAIN.find((m) => m.id === id)
-        return {
-          id, label: tool ? t(tool.label) : t(a.label), icon: a.icon, disabled: !live(id), danger: id === 'delete',
-          onSelect: () => run(id),
-        }
-      }),
-    )
+  const item = (id: ActionId): MenuItem => {
+    const a = actionById(id)
+    const tool = MAIN.find((m) => m.id === id)
+    return {
+      id, label: tool ? t(tool.label) : t(a.label), icon: a.icon, disabled: !live(id), danger: id === 'delete',
+      onSelect: () => run(id),
+    }
   }
+  const moreMenu = (e: MouseEvent) => openMenu(rect(e), [...overflow(), ...MORE.filter(visible)].map(item))
+  const sheet = () =>
+    openSheet(
+      groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(item), viewItems({ dates: false })),
+      t('tool.more'),
+    )
   const hasMore = () => overflow().length > 0 || MORE.some(visible)
 
   return (
@@ -128,31 +137,41 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           {t('tool.new')}
         </Button>
       </Show>
-      <Show when={showUpload() || showNew()}>
+      <Show when={(showUpload() || showNew()) && !narrow()}>
         <span class="vsep" />
       </Show>
-      <For each={shownMain()}>
-        {(m) => (
-          <Button data-tid={m.id} icon={m.icon} disabled={!live(m.id)} onMouseDown={keepFocus} onClick={() => run(m.id)}>
-            {t(m.label)}
+      <Show
+        when={!narrow()}
+        fallback={
+          <>
+            <span class="sp" />
+            <IconButton icon="more" label={t('tool.more')} aria-haspopup="menu" onMouseDown={keepFocus} onClick={sheet} />
+          </>
+        }
+      >
+        <For each={shownMain()}>
+          {(m) => (
+            <Button data-tid={m.id} icon={m.icon} disabled={!live(m.id)} onMouseDown={keepFocus} onClick={() => run(m.id)}>
+              {t(m.label)}
+            </Button>
+          )}
+        </For>
+        <Show when={hasMore()}>
+          <Button caret onMouseDown={keepFocus} onClick={moreMenu}>
+            {t('tool.more')}
           </Button>
-        )}
-      </For>
-      <Show when={hasMore()}>
-        <Button caret onMouseDown={keepFocus} onClick={moreMenu}>
-          {t('tool.more')}
-        </Button>
+        </Show>
+        <span class="sp" />
+        <Segmented
+          value={prefs.view}
+          items={[
+            { value: 'list', icon: 'list', title: t('view.list') },
+            { value: 'grid', icon: 'grid', title: t('view.grid') },
+          ]}
+          onChange={(v) => setPref('view', v)}
+        />
+        <IconButton icon="gear" label={t('tool.view_opts')} onMouseDown={keepFocus} onClick={(e) => openMenu(rect(e), viewItems())} />
       </Show>
-      <span class="sp" />
-      <Segmented
-        value={prefs.view}
-        items={[
-          { value: 'list', icon: 'list', title: t('view.list') },
-          { value: 'grid', icon: 'grid', title: t('view.grid') },
-        ]}
-        onChange={(v) => setPref('view', v)}
-      />
-      <IconButton icon="gear" label={t('tool.view_opts')} onMouseDown={keepFocus} onClick={(e) => openMenu(rect(e), viewItems())} />
     </div>
   )
 }

@@ -8,6 +8,8 @@ import './styles/ops.css'
 import './styles/upload.css'
 import './styles/viewer.css'
 import './styles/viewer-media.css'
+import './styles/touch.css'
+import './styles/mobile.css' // last: its narrow-screen rules override the ones above
 import { render } from 'solid-js/web'
 import { appConfig } from '~/config'
 import { initI18n } from '~/i18n'
@@ -16,11 +18,13 @@ import { setBootInfo } from '~/shell/bootstate'
 import { initRouter, route } from '~/state/router'
 import { boot } from '~/state/session'
 import { initTheme } from '~/state/theme'
+import { initViewport } from '~/state/viewport'
 
 // Not top-level await: Rolldown turns off its chunk merging for a graph with TLA, and modules shared with lazy chunks
 // (the viewer) would then split the initial bundle into many small files.
 async function start(): Promise<void> {
   initTheme()
+  initViewport()
   await initI18n()
   initRouter(appConfig.basePath)
   const root = document.getElementById('root')!

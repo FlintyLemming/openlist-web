@@ -274,26 +274,4 @@
   display: none;
 }
 
-@media (max-width: 640px) {
-  .vw-lbl {
-    display: none;
-  }
-  .vw-btn:has(.vw-lbl) {
-    width: 28px;
-    padding: 0;
-  }
-  .vw-panel {
-    margin: 8px;
-  }
-  .vw-nav {
-    width: 34px;
-    height: 34px;
-    margin-top: -17px;
-  }
-  .vw-nav.prev {
-    left: 8px;
-  }
-  .vw-nav.next {
-    right: 8px;
-  }
-}
+/* Phones: see mobile.css. */

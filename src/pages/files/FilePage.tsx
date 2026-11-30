@@ -5,15 +5,14 @@ import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { basename, dirname, joinPath } from '~/lib/path'
 import { dir, setStoredPassword, storedPasswordFor } from '~/state/files'
-import { prefs, setPref } from '~/state/prefs'
+import { prefs } from '~/state/prefs'
 import { search, setFilterText } from '~/state/search'
 import { hrefFor, loc, navigate } from '~/state/router'
 import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs, visibleOrder } from '~/state/selection'
 import { can, Perm, setting, settingNum } from '~/state/session'
 import { Button } from '~/ui/Button'
-import { openMenu } from '~/ui/Menu'
+import { openMenu, openSheet } from '~/ui/Menu'
 import { InfoBar, Spinner } from '~/ui/Feedback'
-import { FolderTree } from '~/ui/FolderTree'
 import { AddressBar } from './AddressBar'
 import { Announcement } from './Announcement'
 import { EmptyState } from './EmptyState'
@@ -27,14 +26,14 @@ import { afterViewer, createFileLocation, setPageFolder } from './location'
 import { HeaderBlock, ReadmeBlock } from './ReadmePanel'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
+import { SelectBar } from './SelectBar'
 import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
+import { setTouchSelecting, touchSelecting } from './touch'
+import { TreePane } from './TreePane'
 import { DropZone } from './upload/DropZone'
 import type { FileViewApi, FileViewProps } from './view'
 import { ViewerLayer } from './ViewerLayer'
-
-const MIN_TREE = 160
-const MAX_TREE = 400
 
 export function FilePage() {
   // The address is a folder, or a file shown in the viewer over its folder's listing (spec §9.1).
@@ -48,13 +47,18 @@ export function FilePage() {
   const page = createMemo(() => (mode() === 'pagination' ? Math.max(1, Math.floor(Number(loc().query.get('page'))) || 1) : 1))
   const q = createMemo(() => loc().query.get('q') ?? '')
   const searching = () => !!q()
-  const [dragW, setDragW] = createSignal<number | null>(null)
-  const treeW = () => dragW() ?? prefs.treeWidth
+  const [drawer, setDrawer] = createSignal(false) // the folder tree on a phone
 
   // Opening and closing the viewer leaves the folder alone: the listing, its filter and scroll position stay.
   createEffect(on([folder, page], ([f, pg]) => f !== null && void dir.open(f, { page: pg })))
-  // A new folder starts unfiltered; keywords in the address run an index search below it.
-  createEffect(on(folder, () => setFilterText('')))
+  // A new folder starts unfiltered and out of touch multi-select (its first selection, the folder just left, is not one);
+  // keywords in the address run an index search below it.
+  createEffect(
+    on(folder, () => {
+      setFilterText('')
+      setTouchSelecting(false)
+    }),
+  )
   createEffect(on([folder, q], ([f, kw]) => (kw && f !== null ? void search.start(f, kw) : search.stop())))
 
   let view: FileViewApi | undefined
@@ -107,7 +111,9 @@ export function FilePage() {
       if (!sel().selected.has(o.name)) dispatchSel({ t: 'click', name: o.name })
     } else dispatchSel({ t: 'clear' })
     const items = contextMenu(buildCtx(open))
-    if (items.length) openMenu({ x: e.clientX, y: e.clientY }, items)
+    // A touch long press on the blank area (Android) gets the bottom sheet, as touch menus do (spec §8.4).
+    if (items.length && (e as PointerEvent).pointerType === 'touch') openSheet(items)
+    else if (items.length) openMenu({ x: e.clientX, y: e.clientY }, items)
   }
 
   // Auto load more: each fresh report that the list end is in view asks for one more page.
@@ -179,55 +185,17 @@ export function FilePage() {
     return { page: page(), pages, go: (p: number) => navigate(path(), { query: { page: p > 1 ? String(p) : undefined } }) }
   }
 
-  const startDrag = (e: PointerEvent) => {
-    e.preventDefault()
-    const startX = e.clientX
-    const startW = prefs.treeWidth
-    const clamp = (x: number) => Math.min(MAX_TREE, Math.max(MIN_TREE, startW + x - startX))
-    const move = (ev: PointerEvent) => setDragW(clamp(ev.clientX))
-    const done = (ev: PointerEvent) => {
-      window.removeEventListener('pointermove', move)
-      window.removeEventListener('pointerup', done)
-      setPref('treeWidth', clamp(ev.clientX))
-      setDragW(null)
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', done)
-  }
-
-  const onKeyResize = (e: KeyboardEvent) => {
-    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-    e.preventDefault()
-    setPref('treeWidth', Math.min(MAX_TREE, Math.max(MIN_TREE, prefs.treeWidth + (e.key === 'ArrowRight' ? 16 : -16))))
-  }
-
   return (
     <div class="fp">
       <Announcement />
-      <AddressBar path={path()} onRefresh={() => void dir.open(path(), { page: page(), refresh: true })}>
+      <AddressBar path={path()} onRefresh={() => void dir.open(path(), { page: page(), refresh: true })} onMenu={() => setDrawer(true)} menuOpen={drawer()}>
         <SearchBox path={path()} q={q()} />
       </AddressBar>
       <div class="fp-tools">
         <Toolbar open={open} />
       </div>
       <div class="fp-body">
-        <Show when={!prefs.treeCollapsed}>
-          <aside class="side" style={{ width: `${treeW()}px` }}>
-            <FolderTree current={path()} onSelect={(p) => go(p)} />
-          </aside>
-          <div
-            class="fp-split"
-            role="separator"
-            aria-orientation="vertical"
-            aria-label={t('files.tree_resize')}
-            aria-valuemin={MIN_TREE}
-            aria-valuemax={MAX_TREE}
-            aria-valuenow={treeW()}
-            tabindex="0"
-            onPointerDown={startDrag}
-            onKeyDown={onKeyResize}
-          />
-        </Show>
+        <TreePane current={path()} onSelect={go} drawer={drawer()} onDrawer={setDrawer} />
         <section class="fp-main">
           <Switch>
             <Match when={dir.state().kind === 'need-password'}>
@@ -270,7 +238,9 @@ export function FilePage() {
           </Switch>
         </section>
       </div>
-      <StatusBar count={count()} selected={selectedObjs()} details={dir.mountDetails(path())} pager={pager()} />
+      <Show when={touchSelecting() && selectedObjs().length > 0} fallback={<StatusBar count={count()} selected={selectedObjs()} details={dir.mountDetails(path())} pager={pager()} />}>
+        <SelectBar open={open} />
+      </Show>
       <DropZone />
       <Show when={viewerPath()}>
         {(f) => (

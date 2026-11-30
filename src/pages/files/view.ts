@@ -1,7 +1,8 @@
-import { createMemo, createSignal, type JSX } from 'solid-js'
+import { createEffect, createMemo, createSignal, type JSX } from 'solid-js'
 import type { Obj } from '~/api/types'
 import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
 import type { KeyView } from './keyboard'
+import { createTouchPress, setTouchSelecting, touchSelecting } from './touch'
 
 /** What FileTable and FileGrid take: the listing in display order plus selection plumbing. */
 export interface FileViewProps {
@@ -38,7 +39,13 @@ const KEEP = 'button, a, input, [role="columnheader"]'
 /** Held for Shift/Ctrl/⌘ clicks; they do not switch to keyboard mode on their own. */
 const MODIFIERS = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'CapsLock'])
 
-/** Pointer, focus and keyboard behaviour shared by the table and the grid. `item` is the item element selector. */
+/** Where a tap toggles instead of opening: the check box and the space around it. */
+const CHECK_ZONE = '.ft-ck, .fg-ck'
+
+/**
+ * Pointer, focus and keyboard behaviour shared by the table and the grid. `item` is the item element selector.
+ * Touch (spec §8.4): a tap opens, a long press enters multi-select, where taps toggle. Mouse and pen keep the desktop rules.
+ */
 export function createViewEvents(props: FileViewProps, root: () => HTMLElement, item: string) {
   // Keyboard mode shows the cursor ring; a mouse press hides it again (the mockup shows none after clicks).
   // Tracked by hand: browsers treat our scripted focus on mouse down as :focus-visible.
@@ -60,7 +67,32 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     }
   }
 
+  // The last pointer pressed in the list decides for clicks that do not say (not every browser's click is a PointerEvent).
+  let pointer = 'mouse'
+  const touched = (e: MouseEvent) => {
+    const p = (e as PointerEvent).pointerType
+    return p ? p === 'touch' : pointer === 'touch'
+  }
+  /** The mode follows the selection: set after every change it makes, and off once nothing is selected. */
+  const toggle = (name: string) => {
+    props.dispatch({ t: 'toggle', name })
+    setTouchSelecting(props.sel.selected.size > 0)
+  }
+  // Entering selects only the item held (a selection left from the viewer is not added to); inside the mode it toggles.
+  const press = createTouchPress((name) => {
+    if (touchSelecting() && props.sel.selected.size) return toggle(name)
+    props.dispatch({ t: 'click', name })
+    setTouchSelecting(props.sel.selected.size > 0)
+  })
+  createEffect(() => {
+    if (props.sel.selected.size === 0) setTouchSelecting(false)
+  })
+
   const rootEvents = {
+    onPointerDown(e: PointerEvent) {
+      pointer = e.pointerType || 'mouse'
+      if (pointer !== 'touch') press.reset()
+    },
     onKeyDown(e: KeyboardEvent) {
       if (e.target !== e.currentTarget) return // header buttons handle their own keys
       if (!MODIFIERS.has(e.key)) setKbd(true)
@@ -86,6 +118,9 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
   }
 
   const itemEvents = (o: () => Obj) => ({
+    onPointerDown(e: PointerEvent) {
+      if (e.pointerType === 'touch') press.start(e, o().name)
+    },
     onMouseDown(e: MouseEvent) {
       if (e.button === 1) return // middle click opens the link in a new tab
       // Focus stays on the list: a focused link inside a recycled row would vanish on scroll.
@@ -94,12 +129,20 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
     onClick(e: MouseEvent) {
       e.preventDefault() // the name is a real link; a left click selects instead of navigating
-      props.dispatch(pointerAction(e, o().name))
+      if (press.takeClick()) return
+      if (!touched(e)) return props.dispatch(pointerAction(e, o().name))
+      if (touchSelecting() || (e.target as Element).closest(CHECK_ZONE)) toggle(o().name)
+      else props.onOpen(o())
     },
-    onDblClick() {
-      props.onOpen(o())
+    onDblClick(e: MouseEvent) {
+      if (!touched(e)) props.onOpen(o()) // a double tap: the first tap has already opened it
     },
     onContextMenu(e: MouseEvent) {
+      if (press.contextMenu(e)) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
       if (!props.onContextMenu) return
       e.preventDefault()
       e.stopPropagation()
@@ -111,7 +154,9 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
   const checkEvents = (o: () => Obj) => ({
     onClick(e: MouseEvent & { currentTarget: HTMLInputElement }) {
       e.stopPropagation()
-      props.dispatch({ t: 'toggle', name: o().name })
+      if (press.takeClick()) return e.preventDefault() // the box keeps what the long press made of it
+      if (touched(e)) toggle(o().name)
+      else props.dispatch({ t: 'toggle', name: o().name })
       e.currentTarget.checked = props.sel.selected.has(o().name)
     },
     onDblClick(e: MouseEvent) {

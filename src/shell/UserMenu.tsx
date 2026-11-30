@@ -55,7 +55,7 @@ export function UserMenu() {
   }
   return (
     <>
-      <IconButton variant="ghost" icon={isDark() ? 'sun' : 'moon'} label={t('theme.toggle')} onClick={toggleTheme} />
+      <IconButton variant="ghost" class="topbar-theme" icon={isDark() ? 'sun' : 'moon'} label={t('theme.toggle')} onClick={toggleTheme} />
       <Show
         when={!isGuest() && me()}
         fallback={
@@ -72,7 +72,7 @@ export function UserMenu() {
             <span class="topbar-avatar" aria-hidden="true">
               {u().username.slice(0, 1).toUpperCase()}
             </span>
-            <span>{u().username}</span>
+            <span class="topbar-uname">{u().username}</span>
             <Icon name="chevron-down" size={12} />
           </button>
         )}

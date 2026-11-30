@@ -21,7 +21,7 @@ function Placeholder(props: { children: JSX.Element }) {
 function Shell(props: { active: 'files' | 'transfer' | 'manage'; children: JSX.Element }) {
   return (
     <div class="app-shell">
-      <TopBar items={[{ id: 'files', label: t('nav.files'), href: '/' }]} active={props.active}>
+      <TopBar items={[{ id: 'files', label: t('nav.files'), href: '/', icon: 'folder' }]} active={props.active}>
         <UserMenu />
       </TopBar>
       <main class="app-main">{props.children}</main>

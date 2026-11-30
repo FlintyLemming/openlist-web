@@ -1,0 +1,167 @@
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FsGetData, Obj } from '~/api/types'
+
+const api = vi.hoisted(() => ({ fsGet: vi.fn(), fsList: vi.fn() }))
+vi.mock('~/api/fs', async (orig) => ({ ...(await orig<object>()), ...api }))
+vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), setting: () => '', me: () => ({ base_path: '/' }), token: () => 'tok' }))
+
+import { noSwipe } from '~/pages/viewer/gestures'
+import { Viewer } from '~/pages/viewer/Viewer'
+import { dir } from '~/state/files'
+import { initViewport } from '~/state/viewport'
+import { closeMenu } from '~/ui/Menu'
+import { useNarrow } from '../viewport'
+
+const typeOf = (n: string) => (/\.txt$/.test(n) ? 4 : /\.jpg$/.test(n) ? 5 : 0)
+const obj = (name: string): Obj => ({ name, size: 5, is_dir: false, modified: '', created: '', sign: 'sg', thumb: '', type: typeOf(name) })
+const got = (name: string): FsGetData => ({ ...obj(name), raw_url: `http://h/p/a/${name}`, readme: '', header: '', provider: 'Local', related: null })
+
+async function show(names: string[], at: string) {
+  api.fsList.mockResolvedValue({ code: 200, message: '', data: { content: names.map(obj), total: names.length, readme: '', header: '', write: true, provider: 'Local' } })
+  await dir.open('/a', { refresh: true })
+  const onSwitch = vi.fn()
+  render(() => <Viewer path={`/a/${at}`} writable onSwitch={onSwitch} onClose={vi.fn()} />)
+  return { onSwitch, stage: () => document.querySelector('.vw-stage') as HTMLElement }
+}
+
+type P = { clientX: number; clientY: number }
+const touchEvent = (type: string, touches: P[], changed: P[]) => {
+  const e = new Event(type, { bubbles: true, cancelable: true })
+  Object.defineProperties(e, { touches: { value: touches }, changedTouches: { value: changed } })
+  return e
+}
+/** One finger from `x0` to `x1` (the y wobbles 10px), on `el`. */
+const swipe = (el: Element, x0: number, x1: number, fingers = 1) => {
+  const start = { clientX: x0, clientY: 100 }
+  el.dispatchEvent(touchEvent('touchstart', Array(fingers).fill(start), [start]))
+  const end = { clientX: x1, clientY: 110 }
+  el.dispatchEvent(touchEvent('touchend', [], [end]))
+}
+const settle = () => new Promise((r) => setTimeout(r, 20))
+
+beforeEach(() => {
+  api.fsGet.mockImplementation(async (p: string) => ({ code: 200, message: '', data: got(p.slice(p.lastIndexOf('/') + 1)) }))
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new TextEncoder().encode('hello').buffer })))
+})
+afterEach(() => {
+  cleanup()
+  closeMenu()
+  initViewport(undefined)
+  document.body.innerHTML = '' // the synthetic stages of the noSwipe tests
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('noSwipe: touches that belong to something else', () => {
+  const stage = () => {
+    const s = document.createElement('div')
+    document.body.append(s)
+    return s
+  }
+  it('text fields, a pannable image and the audio player', () => {
+    const s = stage()
+    s.innerHTML = '<textarea></textarea><div class="vw-img grab"><img></div><div class="vw-img"><img id="fit"></div><audio controls></audio>'
+    expect(noSwipe(s.querySelector('textarea')!, { clientY: 0 }, s)).toBe(true)
+    expect(noSwipe(s.querySelector('.grab img')!, { clientY: 0 }, s)).toBe(true)
+    expect(noSwipe(s.querySelector('#fit')!, { clientY: 0 }, s)).toBe(false)
+    expect(noSwipe(s.querySelector('audio')!, { clientY: 0 }, s)).toBe(true)
+  })
+
+  it("a video's control band at the bottom, not its picture", () => {
+    const s = stage()
+    s.innerHTML = '<video controls></video>'
+    const v = s.querySelector('video')!
+    vi.spyOn(v, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500, left: 0, right: 300, width: 300, height: 500 } as DOMRect)
+    expect(noSwipe(v, { clientY: 480 }, s)).toBe(true)
+    expect(noSwipe(v, { clientY: 200 }, s)).toBe(false)
+  })
+
+  it('anything that scrolls sideways (a wide table in a document)', () => {
+    const s = stage()
+    s.innerHTML = '<div class="wide" style="overflow-x: auto"><span>cell</span></div><div class="fits" style="overflow-x: auto"><span>x</span></div>'
+    const wide = s.querySelector<HTMLElement>('.wide')!
+    Object.defineProperties(wide, { scrollWidth: { value: 900 }, clientWidth: { value: 300 } })
+    const fits = s.querySelector<HTMLElement>('.fits')!
+    Object.defineProperties(fits, { scrollWidth: { value: 300 }, clientWidth: { value: 300 } })
+    expect(noSwipe(wide.querySelector('span')!, { clientY: 0 }, s)).toBe(true)
+    expect(noSwipe(fits.querySelector('span')!, { clientY: 0 }, s)).toBe(false)
+  })
+})
+
+describe('Viewer swipe (spec §15)', () => {
+  it('a swipe to the left shows the next file, to the right the previous one', async () => {
+    const { onSwitch, stage } = await show(['a.bin', 'b.bin', 'c.bin'], 'b.bin')
+    swipe(stage(), 300, 200)
+    await waitFor(() => expect(onSwitch).toHaveBeenLastCalledWith('/a/c.bin'))
+    swipe(stage(), 100, 200)
+    await waitFor(() => expect(onSwitch).toHaveBeenLastCalledWith('/a/a.bin'))
+    expect(onSwitch).toHaveBeenCalledTimes(2)
+  })
+
+  it('short moves, two fingers and mouse drags switch nothing', async () => {
+    const { onSwitch, stage } = await show(['a.bin', 'b.bin', 'c.bin'], 'b.bin')
+    swipe(stage(), 300, 260)
+    swipe(stage(), 300, 100, 2)
+    fireEvent.mouseDown(stage(), { clientX: 300, clientY: 100 })
+    fireEvent.mouseMove(stage(), { clientX: 100, clientY: 100 })
+    fireEvent.mouseUp(stage(), { clientX: 100, clientY: 100 })
+    await settle()
+    expect(onSwitch).not.toHaveBeenCalled()
+  })
+
+  it('a swipe that starts in the text editor stays there', async () => {
+    const { onSwitch } = await show(['a.txt', 'b.txt'], 'a.txt')
+    swipe(await screen.findByRole('textbox'), 300, 100)
+    await settle()
+    expect(onSwitch).not.toHaveBeenCalled()
+  })
+
+  it('an image that has been zoomed in to pan stays put; fitted, it swipes', async () => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
+    const { onSwitch } = await show(['a.jpg', 'b.jpg'], 'a.jpg')
+    // The image is hidden until it loads, so it is looked up by its box rather than by role.
+    const img = await waitFor(() => {
+      const el = document.querySelector<HTMLImageElement>('.vw .vw-img img')
+      if (!el) throw new Error('no image yet')
+      return el
+    })
+    Object.defineProperties(img, { naturalWidth: { value: 800 }, naturalHeight: { value: 600 } })
+    fireEvent.load(img)
+    const zb = document.querySelector('[aria-label="放大"]')!
+    const zoomIn = screen.getByRole('button', { name: '放大' })
+    await waitFor(() => expect((zoomIn as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(zoomIn)
+    expect(document.querySelector('.vw-img')!.classList.contains('grab')).toBe(true)
+    swipe(img, 300, 100)
+    await settle()
+    expect(onSwitch).not.toHaveBeenCalled()
+    fireEvent.dblClick(document.querySelector('.vw-img')!) // back to fitted
+    expect(document.querySelector('.vw-img')!.classList.contains('grab')).toBe(false)
+    swipe(img, 300, 100)
+    await waitFor(() => expect(onSwitch).toHaveBeenLastCalledWith('/a/b.jpg'))
+  })
+})
+
+describe('Viewer bar on a phone', () => {
+  const bar = () => within(document.querySelector<HTMLElement>('.vw-bar')!) // the "no preview" card has its own buttons
+  it('keeps its room for the name: 复制直链 and 下载 move into ⋯', async () => {
+    useNarrow()
+    await show(['a.bin', 'b.bin'], 'a.bin')
+    await waitFor(() => expect(screen.getByRole('button', { name: '更多' })).toBeTruthy())
+    expect(bar().queryByRole('button', { name: '复制直链' })).toBeNull()
+    expect(bar().queryByRole('button', { name: '下载' })).toBeNull()
+    await waitFor(() => expect(document.querySelector('.vw-wait')).toBeNull()) // the file's data is in
+    fireEvent.click(screen.getByRole('button', { name: '更多' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['复制直链', '下载', '详细信息', '在新标签页打开'])
+  })
+
+  it('a desktop bar keeps both buttons and its short menu', async () => {
+    await show(['a.bin', 'b.bin'], 'a.bin')
+    expect(bar().getByRole('button', { name: '复制直链' })).toBeTruthy()
+    await waitFor(() => expect(document.querySelector('.vw-wait')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: '更多' }))
+    expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['详细信息', '在新标签页打开'])
+  })
+})
