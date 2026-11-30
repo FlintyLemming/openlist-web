@@ -76,15 +76,20 @@ export function createFileLocation(deps: {
    * folder's password prompt (`given` null) sends what the session stored, so the prompt's answer wins.
    */
   async function ask(p: string, id: number, given: string | null): Promise<void> {
-    const mine = (ctrl = new AbortController())
+    const mine = (ctrl = new AbortController()) // a newer address aborts both look-ups below
     const r = await deps.get(p, given || deps.password(p), mine.signal)
     if (id !== seq || r.code === -1) return
-    ctrl = null
     if (r.code === 200) return settle(p, r.data.is_dir ? 'dir' : 'file', r.data.is_dir ? undefined : r.data, given)
-    if (given !== null && isPasswordError(r) && deps.listing()?.path !== dirname(p)) {
-      // Maybe the folder holding it needs a password: list that folder (which asks for it), then ask again.
-      pending = p
-      return void setPlace({ folder: dirname(p), file: null })
+    const up = dirname(p)
+    if (given !== null && isPasswordError(r) && deps.listing()?.path !== up) {
+      // Whose password is it? If the folder holding it wants one (a file in a protected folder), list that folder,
+      // which asks for it, then ask again. If that folder opens without one, the address is the protected folder.
+      const u = await deps.get(up, deps.password(up), mine.signal)
+      if (id !== seq || u.code === -1) return
+      if (isPasswordError(u)) {
+        pending = p
+        return void setPlace({ folder: up, file: null })
+      }
     }
     settle(p, 'dir', undefined, given) // a protected folder, or a bad path: the listing reports it
   }

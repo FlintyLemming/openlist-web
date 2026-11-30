@@ -131,16 +131,26 @@ describe('createFileLocation', () => {
   })
 
   it('asks for the folder password first, then opens the file', async () => {
-    let n = 0
+    const table: Record<string, string> = {}
+    // Everything in /lock wants its password; the file and the folder both answer 403 without it.
     const { fl, get, setListing } = setup('/lock/f.txt', {
-      get: async () => (n++ === 0 ? { code: 403, message: 'password is incorrect or you have no permission', data: null as never } : got('f.txt')),
+      table,
+      get: async (p, pwd) => (pwd !== 'right' ? denied : p === '/lock' ? got('lock', true) : got('f.txt')),
     })
     await tick()
-    expect(fl.place()).toEqual({ folder: '/lock', file: null })
+    expect(fl.place()).toEqual({ folder: '/lock', file: null }) // its listing asks for the password
+    table['/lock'] = 'right'
     setListing(listingOf('/lock', [obj('f.txt')])) // the password was accepted
     await tick()
-    expect(get).toHaveBeenCalledTimes(2)
+    expect(get.mock.calls.map((c) => c[0])).toEqual(['/lock/f.txt', '/lock', '/lock/f.txt'])
     expect(fl.place()).toMatchObject({ folder: '/lock', file: '/lock/f.txt' })
+  })
+
+  it('opens a protected folder address at once, without showing its parent first', async () => {
+    const { fl, get } = setup('/lock', { get: async (p) => (p === '/lock' ? denied : got('', true)) })
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/lock', file: null }) // its listing asks for the password
+    expect(get.mock.calls.map((c) => c[0])).toEqual(['/lock', '/'])
   })
 
   it('treats a protected address whose folder lists fine as a protected folder', async () => {
