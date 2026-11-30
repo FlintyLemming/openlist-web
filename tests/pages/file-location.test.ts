@@ -90,6 +90,57 @@ describe('createFileLocation', () => {
     expect(fl.place()).toMatchObject({ folder: '/lock', file: '/lock/f.txt' })
   })
 
+  describe('an outdated ?pwd= while the right password is saved', () => {
+    /** /lock wants "right"; everything else opens without a password. */
+    const server = async (p: string, pwd: string) =>
+      p === '/lock' || p.startsWith('/lock/') ? (pwd !== 'right' ? denied : p === '/lock/f.txt' ? got('f.txt') : got(p.slice(p.lastIndexOf('/') + 1), true)) : got('', true)
+
+    it('opens the file with the saved password and saves nothing new', async () => {
+      const table: Record<string, string> = { '/lock': 'right' }
+      const { fl, setPassword } = setup('/lock/f.txt?pwd=old', { table, get: server })
+      await tick()
+      expect(fl.place()).toMatchObject({ folder: '/lock', file: '/lock/f.txt' })
+      expect(setPassword).not.toHaveBeenCalled()
+      expect(table).toEqual({ '/lock': 'right' })
+    })
+
+    it('opens the folder with the saved password and keeps it', async () => {
+      const table: Record<string, string> = { '/lock': 'right' }
+      const { fl, setPassword } = setup('/lock?pwd=old', { table, get: server })
+      await tick()
+      expect(fl.place()).toEqual({ folder: '/lock', file: null })
+      expect(setPassword).not.toHaveBeenCalled()
+      expect(table).toEqual({ '/lock': 'right' })
+    })
+
+    it('keeps the saved password when Back returns to the entry with the outdated ?pwd=', async () => {
+      const table: Record<string, string> = {}
+      const { fl } = setup('/lock?pwd=old', { table, get: server })
+      await tick()
+      expect(fl.place()).toEqual({ folder: '/lock', file: null }) // its listing asks for the password
+      expect(table).toEqual({}) // the refused ?pwd= is not kept
+      table['/lock'] = 'right' // typed at the prompt
+      fl.expect('/lock/sub', 'dir')
+      navigate('/lock/sub')
+      expect(fl.place()).toEqual({ folder: '/lock/sub', file: null })
+      history.back() // onto /lock?pwd=old, a path the page knows
+      await popped()
+      expect(fl.place()).toEqual({ folder: '/lock', file: null })
+      expect(table).toEqual({ '/lock': 'right' })
+    })
+
+    it('keeps a ?pwd= on a path the page knows once a look-up has accepted it', async () => {
+      const table: Record<string, string> = {}
+      const { fl, get } = setup('/', { table, listing: listingOf('/', [obj('lock', true)]), get: server })
+      await tick()
+      navigate('/lock', { query: { pwd: 'right' } }) // known from the listing, yet the password is checked first
+      await tick()
+      expect(get).toHaveBeenCalledWith('/lock', 'right', expect.any(AbortSignal))
+      expect(fl.place()).toEqual({ folder: '/lock', file: null })
+      expect(table).toEqual({ '/lock': 'right' })
+    })
+  })
+
   it('tells files from folders of the listed folder without asking the server', async () => {
     const { fl, get } = setup('/a', { listing: listingOf('/a', [obj('f.txt'), obj('sub', true)]) })
     await tick()

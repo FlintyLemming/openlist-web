@@ -56,7 +56,10 @@ export function createFileLocation(deps: {
     return page ? { page } : undefined
   }
 
-  /** `pwd`: a `?pwd=` from the address (old links). It belongs to a folder: the address itself, or the file's folder. */
+  /**
+   * `pwd`: a `?pwd=` from the address (old links) that a look-up has just accepted; a refused one is never kept. It
+   * belongs to a folder: the address itself, or the file's folder.
+   */
   function settle(p: string, kind: Kind, data?: FsGetData, pwd?: string | null): void {
     if (pwd) deps.setPassword(kind === 'dir' ? p : dirname(p), pwd)
     if (kind === 'dir') return void setPlace({ folder: p, file: null })
@@ -72,26 +75,36 @@ export function createFileLocation(deps: {
   }
 
   /**
-   * Asks `/fs/get` what `p` is. The first try sends the address's `?pwd=` if it has one (`given`); the retry after the
-   * folder's password prompt (`given` null) sends what the session stored, so the prompt's answer wins.
+   * Asks `/fs/get` what `p` is. The first try sends the address's `?pwd=` if it has one (`given`), which is kept only if
+   * that try succeeds. A refused one is an outdated link: a different password the session already has for the path is
+   * tried before anything else. The retry after the folder's password prompt (`given` null) sends what the session has,
+   * so the prompt's answer wins.
    */
   async function ask(p: string, id: number, given: string | null): Promise<void> {
-    const mine = (ctrl = new AbortController()) // a newer address aborts both look-ups below
-    const r = await deps.get(p, given || deps.password(p), mine.signal)
+    const mine = (ctrl = new AbortController()) // a newer address aborts every look-up below
+    const look = (path: string, pwd: string) => deps.get(path, pwd, mine.signal)
+    const saved = deps.password(p)
+    let r = await look(p, given || saved)
     if (id !== seq || r.code === -1) return
-    if (r.code === 200) return settle(p, r.data.is_dir ? 'dir' : 'file', r.data.is_dir ? undefined : r.data, given)
+    let accepted = given || null
+    if (given && saved && saved !== given && isPasswordError(r)) {
+      r = await look(p, saved)
+      if (id !== seq || r.code === -1) return
+      accepted = null
+    }
+    if (r.code === 200) return settle(p, r.data.is_dir ? 'dir' : 'file', r.data.is_dir ? undefined : r.data, accepted)
     const up = dirname(p)
     if (given !== null && isPasswordError(r) && deps.listing()?.path !== up) {
       // Whose password is it? If the folder holding it wants one (a file in a protected folder), list that folder,
       // which asks for it, then ask again. If that folder opens without one, the address is the protected folder.
-      const u = await deps.get(up, deps.password(up), mine.signal)
+      const u = await look(up, deps.password(up))
       if (id !== seq || u.code === -1) return
       if (isPasswordError(u)) {
         pending = p
         return void setPlace({ folder: up, file: null })
       }
     }
-    settle(p, 'dir', undefined, given) // a protected folder, or a bad path: the listing reports it
+    settle(p, 'dir') // a protected folder, or a bad path: the listing reports it (and asks for the password)
   }
 
   async function arrive(p: string): Promise<void> {
@@ -120,7 +133,8 @@ export function createFileLocation(deps: {
     }
     const pwd = loc().query.get('pwd') ?? ''
     const kind = known(p, cur, told)
-    if (kind) return settle(p, kind, undefined, pwd)
+    // A known path settles at once, unless its address carries a ?pwd=: that is kept only once a look-up accepts it.
+    if (kind && !pwd) return settle(p, kind)
     await ask(p, id, pwd)
   }
 
