@@ -36,6 +36,8 @@
   --toast-bg: #2b3542; /* spec §6.4: dark slate, white text */
   --toast-link: #6fb4f7;
   --auth-bg: #eef2f6; /* behind the login card (spec §17.4) */
+  --avatar: #0470d1; /* the spec's --blue-hover in both themes: white initial 4.95:1 (the mockup's #5aa9f2 was 2.50:1) */
+  --panel-ring: none; /* the viewer's page-coloured panel stands out from the dark stage on its own in light */
   --focus-glow: rgba(5, 127, 235, 0.15);
   --scroll: #c9d1da;
   --scroll-hover: #a9b4c0;
@@ -91,5 +93,6 @@
   --scroll-hover: #566270;
   --shadow-menu: 0 4px 14px rgba(0, 0, 0, 0.4);
   --shadow-dlg: 0 0 0 1px var(--line), 0 10px 36px rgba(0, 0, 0, 0.55); /* a dark shadow is invisible on a dark page */
+  --panel-ring: 0 0 0 1px var(--line); /* the dark panel on the dark viewer stage measured 1.13:1 */
   --mask: rgba(0, 0, 0, 0.55);
 }

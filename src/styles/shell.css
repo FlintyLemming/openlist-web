@@ -112,7 +112,7 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  background: #5aa9f2;
+  background: var(--avatar);
   color: #fff;
   display: grid;
   place-items: center;

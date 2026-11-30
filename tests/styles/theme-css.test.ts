@@ -67,6 +67,18 @@ describe('dark theme contrast (spec §6.1 starting values, tuned)', () => {
   it('dialogs get an edge on a dark page (their shadow alone is invisible there)', () => {
     expect(dark['shadow-dlg']).toMatch(/^0 0 0 1px var\(--line\),/)
   })
+
+  it("the viewer's text, Markdown and PDF panel gets the same edge on the dark stage (1.13:1 without it); light has none", () => {
+    expect(dark['panel-ring']).toBe('0 0 0 1px var(--line)')
+    expect(light['panel-ring']).toBe('none')
+    expect(read('viewer.css')).toMatch(/\.vw-panel \{[^}]*\bbox-shadow: var\(--panel-ring\);/)
+  })
+
+  it("the avatar's white initial reads on its fill in both themes (the mockup's #5aa9f2 was 2.50:1)", () => {
+    for (const t of [light, dark]) expect(contrast('#ffffff', hex(t, 'avatar'))).toBeGreaterThanOrEqual(4.5)
+    expect(light.avatar).toBe(light['blue-hover']) // ruling: the spec's --blue-hover, #0470d1
+    expect(read('shell.css')).toMatch(/\.topbar-avatar \{[^}]*\bbackground: var\(--avatar\);/)
+  })
 })
 
 describe('motion (spec §6.3)', () => {
@@ -113,7 +125,7 @@ describe('colours that follow the theme', () => {
   })
 
   it('style sheets name colours through tokens; the few literals left are white on fills and the brand mark', () => {
-    const allowed = new Set(['#fff', '#2b95f5', '#057feb', '#5aa9f2'])
+    const allowed = new Set(['#fff', '#2b95f5', '#057feb'])
     const bad: string[] = []
     for (const f of readdirSync(dir).filter((f) => f.endsWith('.css') && !['tokens.css', 'viewer.css', 'viewer-media.css'].includes(f))) {
       for (const [lit] of read(f).matchAll(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi)) if (!allowed.has(lit.toLowerCase())) bad.push(`${f}: ${lit}`)

@@ -178,6 +178,7 @@
   overflow: hidden;
   border-radius: 6px;
   background: var(--canvas);
+  box-shadow: var(--panel-ring);
   color: var(--t1);
 }
 .vw-frame {

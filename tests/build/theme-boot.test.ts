@@ -43,6 +43,16 @@ describe('index.html theme bootstrap (no white flash before the app starts)', ()
     expect(html).toMatch(/<style>[^<]*:root\[data-theme="dark"\]\s*\{[^}]*background:\s*#1c2129/)
   })
 
+  it('that colour is the dark --canvas of tokens.css, so the two cannot drift apart', () => {
+    const tokens = readFileSync(resolve('src/styles/tokens.css'), 'utf8')
+    const dark = tokens.slice(tokens.indexOf('[data-theme="dark"] {'))
+    const canvas = /--canvas:\s*(#[0-9a-f]{3,8})\s*;/i.exec(dark.slice(0, dark.indexOf('\n}')))?.[1]
+    const style = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? ''
+    const painted = /:root\[data-theme="dark"\]\s*\{[^}]*background:\s*(#[0-9a-f]{3,8})/i.exec(style)?.[1]
+    expect(canvas).toBeDefined()
+    expect(painted?.toLowerCase()).toBe(canvas!.toLowerCase())
+  })
+
   it('keeps every backend placeholder exactly once', () => {
     for (const p of ['cdn: undefined', 'base_path: undefined', 'main_color: undefined', 'Loading...', '<!-- customize head -->', '<!-- customize body -->'])
       expect([p, html.split(p).length - 1]).toEqual([p, 1])
