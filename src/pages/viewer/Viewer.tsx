@@ -113,9 +113,10 @@ export function Viewer(props: ViewerProps) {
   }
   props.ref?.({ canLeave })
 
+  const stops = () => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.classList.contains('vw-sentinel') && el.getClientRects().length > 0)
   // Keep Tab inside the viewer, as a dialog does: the list underneath is out of reach.
   const trapTab = (e: KeyboardEvent) => {
-    const items = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.getClientRects().length > 0)
+    const items = stops()
     const first = items[0]
     const last = items[items.length - 1]
     if (!first || !last) return e.preventDefault()
@@ -123,6 +124,9 @@ export function Viewer(props: ViewerProps) {
       e.preventDefault()
       last.focus()
     } else if (!e.shiftKey && document.activeElement === last) {
+      // A player or a frame takes Tab through its own controls while it stays the active element: leave it to the
+      // browser, and the sentinel at the end of the dialog brings the focus back to the first control.
+      if (last instanceof HTMLMediaElement || last instanceof HTMLIFrameElement) return
       e.preventDefault()
       first.focus()
     }
@@ -260,6 +264,7 @@ export function Viewer(props: ViewerProps) {
             </button>
           </Show>
         </div>
+        <span class="vw-sentinel" tabindex="0" aria-hidden="true" onFocus={() => (stops()[0] ?? root).focus({ preventScroll: true })} />
         <div class="vw-info">
           <Show when={info()}>
             {(o) => (

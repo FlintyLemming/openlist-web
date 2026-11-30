@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { createSignal } from 'solid-js'
-import { afterEach, beforeEach, expect, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import type { FsGetData, Obj } from '~/api/types'
 import { createResumeStore } from '~/lib/resume'
 import { Viewer } from '~/pages/viewer/Viewer'
@@ -55,6 +55,10 @@ export const spies = {} as { play: ReturnType<typeof vi.fn>; pause: ReturnType<t
 export const blobs: Blob[] = []
 export const revoked: string[] = []
 
+// The first import of a lazy view transforms it and its helpers (subtitles, players): do that before any test waits for it.
+beforeAll(async () => {
+  await Promise.all([import('~/pages/viewer/VideoView'), import('~/pages/viewer/AudioView')])
+}, 60_000)
 beforeEach(async () => {
   settings.map = {}
   localStorage.clear()

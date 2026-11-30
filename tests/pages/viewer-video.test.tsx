@@ -221,7 +221,7 @@ describe('VideoView (fix round 1)', () => {
     expect(remove.mock.calls.filter((c) => c[0] === 'pagehide').map((c) => c[1])).toEqual(added)
   })
 
-  it('Tab reaches the player: with a single file the focus wraps through it', async () => {
+  it('Tab reaches the player and its controls in a single-file folder, then wraps through a sentinel', async () => {
     await listing([obj('ep.mp4', 2)])
     vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList) // jsdom has no layout
     show('/a/ep.mp4')
@@ -229,14 +229,24 @@ describe('VideoView (fix round 1)', () => {
     // jsdom cannot focus a video; a browser can, and then document.activeElement is the player
     let active: Element = screen.getByRole('button', { name: '关闭' })
     vi.spyOn(document, 'activeElement', 'get').mockImplementation(() => active)
-    // the bar buttons come first in the DOM and the player last: Tab from the player wraps (the viewer does it itself)...
+    const first = screen.getByRole('button', { name: '复制直链' })
+    // The player is the last stop, and the native controls inside it (timeline, mute, full screen, menu) are reached by
+    // Tab while document.activeElement stays the player: Tab on it is left to the browser, never wrapped by the viewer...
     active = v
-    expect(fireEvent.keyDown(v, { key: 'Tab' })).toBe(false)
-    // ...and Tab from the close button is left to the browser, which goes on to the player
+    expect(fireEvent.keyDown(v, { key: 'Tab' })).toBe(true)
+    // ...and when focus leaves the dialog's end it lands on the sentinel, which hands it to the first control
+    const sentinel = document.querySelector('.vw-sentinel') as HTMLElement
+    expect(sentinel).toBeTruthy()
+    const focus = vi.spyOn(first, 'focus')
+    fireEvent.focus(sentinel)
+    expect(focus).toHaveBeenCalled()
+    // Tab from the close button is left to the browser, which goes on to the player
     active = screen.getByRole('button', { name: '关闭' })
     expect(fireEvent.keyDown(active, { key: 'Tab' })).toBe(true)
-    // shift+Tab from the first control lands on the player
-    active = screen.getByRole('button', { name: '复制直链' })
-    expect(fireEvent.keyDown(active, { key: 'Tab', shiftKey: true })).toBe(false)
+    // shift+Tab from the first control lands on the last real stop (the player), not on the sentinel
+    active = first
+    const toLast = vi.spyOn(v, 'focus')
+    expect(fireEvent.keyDown(first, { key: 'Tab', shiftKey: true })).toBe(false)
+    expect(toLast).toHaveBeenCalled()
   })
 })

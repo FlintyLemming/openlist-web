@@ -17,7 +17,24 @@ const listingOf = (path: string, objs: Obj[]): DirData =>
 const denied: Resp<FsGetData> = { code: 403, message: 'password is incorrect or you have no permission', data: null as never }
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
-const popped = () => new Promise((r) => setTimeout(r, 30))
+/**
+ * Lets the history settle: waits for the browser's popstate (jsdom delivers it as a later task, which a fixed 30 ms
+ * missed on a busy machine) and then for 30 ms without another one (a refused leave puts the entry back, which is
+ * a second popstate). With no popstate at all (an address replaced, not stepped) it gives up after 300 ms.
+ */
+const popped = () =>
+  new Promise<void>((resolve) => {
+    let timer = setTimeout(done, 300)
+    function bump() {
+      clearTimeout(timer)
+      timer = setTimeout(done, 30)
+    }
+    function done() {
+      window.removeEventListener('popstate', bump)
+      resolve()
+    }
+    window.addEventListener('popstate', bump)
+  })
 
 let dispose: (() => void) | undefined
 afterEach(() => dispose?.())

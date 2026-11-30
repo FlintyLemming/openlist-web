@@ -24,3 +24,22 @@ describe('viewer.css', () => {
     expect(bad).toEqual([])
   })
 })
+
+const rule = (selector: string) => {
+  const at = css.indexOf(`\n${selector} {`)
+  return at < 0 ? null : css.slice(at, css.indexOf('}', at))
+}
+
+describe('viewer.css states (fix round 2)', () => {
+  it('the side arrows show a hover cue that works on the dark stage too: a brighter ring', () => {
+    expect(rule('.vw-nav:hover')).toMatch(/box-shadow:\s*0 0 0 1px rgba\(255, 255, 255, 0?\.5\)/)
+    expect(rule('.vw-nav')).toMatch(/rgba\(255, 255, 255, 0?\.18\)/) // the resting ring stays faint
+    expect(rule('.vw-nav:hover')).not.toMatch(/transition/)
+  })
+  it('the video keeps a keyboard focus ring inside the stage; only mouse focus loses its outline', () => {
+    expect(rule('.vw-video')).not.toMatch(/outline/)
+    expect(rule('.vw-video:focus:not(:focus-visible)')).toMatch(/outline:\s*none/)
+    expect(rule('.vw-video:focus-visible')).toMatch(/outline:\s*2px solid var\(--blue\)/)
+    expect(rule('.vw-video:focus-visible')).toMatch(/outline-offset:\s*-2px/)
+  })
+})

@@ -108,17 +108,20 @@ export function toVtt(name: string, text: string): string {
   return text.replace(/^\uFEFF/, '')
 }
 
+/** Simplified Chinese as a whole word, alone or combined with Japanese (JPSC, SCJP, JPNCHS); not `cht`, `jptc` or `desc`. */
+const SIMPLIFIED = /^(?:jp|jpn)?(?:chs|sc|zh)(?:jp|jpn)?$/i
+
 const stemOf = (videoName: string) => {
   const dot = videoName.lastIndexOf('.')
   return (dot > 0 ? videoName.slice(0, dot) : videoName).toLowerCase()
 }
 
-/** Subtitle files next to a video: its name without the extension, then a separator or the extension's dot, starts theirs. */
+/** Subtitle files next to a video: its name without the extension, then anything but a letter or digit (a dot, space, bracket, fullwidth mark), starts theirs. */
 export function subtitleCandidates(videoName: string, related: readonly Obj[]): Obj[] {
   const stem = stemOf(videoName)
   return related.filter((o) => {
     const n = o.name.toLowerCase()
-    return !o.is_dir && SUBTITLE_EXTS.has(extname(o.name)) && n.startsWith(stem) && /^[.\s_-]/.test(n.slice(stem.length))
+    return !o.is_dir && SUBTITLE_EXTS.has(extname(o.name)) && n.startsWith(stem) && /^[^\p{L}\p{N}]/u.test(n.slice(stem.length))
   })
 }
 
@@ -128,7 +131,7 @@ export function defaultSubtitle(c: readonly Obj[], videoName: string): Obj | nul
   const chinese = (o: Obj) => {
     const n = o.name.toLowerCase()
     const tail = (n.startsWith(stem) ? n.slice(stem.length) : n).replace(/\.[^.]*$/, '')
-    return tail.split(/[^\p{L}\p{N}]+/u).some((w) => w === 'chs' || w === 'sc' || w === 'zh' || w.includes('简'))
+    return tail.split(/[^\p{L}\p{N}]+/u).some((w) => SIMPLIFIED.test(w) || w.includes('简'))
   }
   return c.find(chinese) ?? c[0] ?? null
 }

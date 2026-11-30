@@ -134,12 +134,20 @@
 }
 .vw-nav:hover {
   background: rgba(15, 20, 26, 0.75);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5); /* the cue that also shows on the dark stage */
 }
 .vw-nav.prev {
   left: 16px;
 }
 .vw-nav.next {
   right: 16px;
+}
+/* Focus that leaves the end of the dialog lands here and goes back to its first control. */
+.vw-sentinel {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 .vw-info {
   height: 34px;
