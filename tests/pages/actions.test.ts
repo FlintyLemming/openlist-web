@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Obj } from '~/api/types'
 import { actionsFor, runAction, type ActionCtx } from '~/pages/files/actions'
+import { initRouter, loc } from '~/state/router'
 import { Perm } from '~/state/session'
 
 const obj = (name: string, is_dir = false): Obj =>
@@ -79,5 +80,12 @@ describe('runAction', () => {
     const d = obj('d', true)
     await runAction('open', { ...base, target: 'folder', selection: [d], open })
     expect(open).toHaveBeenCalledWith(d)
+  })
+
+  it('opens a file at its own address when no handler is supplied', async () => {
+    history.replaceState(null, '', '/a')
+    initRouter('/')
+    await runAction('open', { ...base, target: 'file', selection: [obj('f.txt')] })
+    expect(loc().path).toBe('/a/f.txt')
   })
 })

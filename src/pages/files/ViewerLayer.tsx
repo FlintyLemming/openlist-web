@@ -1,0 +1,50 @@
+import { ErrorBoundary, lazy, onMount, Suspense, type ParentProps } from 'solid-js'
+import { t } from '~/i18n'
+import type { ViewerProps } from '~/pages/viewer/Viewer'
+import { Button } from '~/ui/Button'
+
+// The viewer and its views are separate chunks: none of their code is in the initial bundle.
+const Viewer = lazy(() => import('~/pages/viewer/Viewer').then((m) => ({ default: m.Viewer })))
+
+/** The viewer's dark cover on its own: at once while the viewer's code loads, and in its place if that fails. Esc closes. */
+function Shade(p: ParentProps<{ onClose: (byKey: boolean) => void }>) {
+  let el!: HTMLDivElement
+  // The list underneath must not keep the keys (Delete, Enter) while the cover is up.
+  onMount(() => el.focus({ preventScroll: true }))
+  return (
+    <div
+      ref={el}
+      class="vw"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('viewer.title')}
+      tabindex="-1"
+      onKeyDown={(e) => e.key === 'Escape' && p.onClose(true)}
+    >
+      {p.children}
+    </div>
+  )
+}
+
+/** The full-window viewer over the file list (spec §9.1), loaded on first use. */
+export function ViewerLayer(props: ViewerProps) {
+  return (
+    <ErrorBoundary
+      fallback={(err) => (
+        <Shade onClose={props.onClose}>
+          <div class="vw-card" role="alert">
+            <div class="vw-card-title">{t('viewer.view_failed')}</div>
+            <div class="vw-card-hint">{String(err?.message ?? err)}</div>
+            <div class="vw-card-acts">
+              <Button variant="primary" onClick={() => props.onClose(false)}>{t('common.close')}</Button>
+            </div>
+          </div>
+        </Shade>
+      )}
+    >
+      <Suspense fallback={<Shade onClose={props.onClose} />}>
+        <Viewer {...props} />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}

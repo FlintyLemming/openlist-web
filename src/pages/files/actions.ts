@@ -1,6 +1,6 @@
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
-import { t, type DictKey } from '~/i18n'
+import type { DictKey } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { joinPath } from '~/lib/path'
 import type { Clip } from '~/state/clipboard'
@@ -8,7 +8,6 @@ import { hrefFor, navigate } from '~/state/router'
 import { dispatchSel } from '~/state/selection'
 import { Perm } from '~/state/session'
 import type { IconName } from '~/ui/Icon'
-import { toast } from '~/ui/Toast'
 import * as ops from './fileOps'
 import { refreshDirs } from './ops'
 
@@ -23,8 +22,11 @@ export interface ActionCtx {
   can: (p: Perm) => boolean
   clip: Clip | null
   target: ActionTarget
-  /** Opens a file or folder; the file page supplies it so entering a folder keeps keyboard focus. */
-  open?: (o: Obj) => void
+  /**
+   * Opens a file or folder; the file page supplies it so entering a folder keeps keyboard focus. `edit` opens a file in
+   * the viewer's editor; `dir` is the folder `o` is in (ignored once the page shows another folder).
+   */
+  open?: (o: Obj, how?: { edit?: boolean; dir?: string }) => void
   /** Search results are on screen: only actions that read are offered. */
   readOnly?: boolean
 }
@@ -68,8 +70,7 @@ const DEFS: Def[] = [
       const o = c.selection[0]
       if (!o) return
       if (c.open) c.open(o)
-      else if (o.is_dir) navigate(joinPath(c.dir, o.name))
-      else toast.info(t('files.open_soon'))
+      else navigate(joinPath(c.dir, o.name)) // a file's address opens the viewer over its folder
     },
   },
   { id: 'openNewTab', label: 'act.openNewTab', icon: 'external', perm: always, shape: single, run: openInTab },

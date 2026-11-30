@@ -1,0 +1,287 @@
+/* Full-window viewer (spec §9.1): Synology-style dark top bar, dark stage for images, white panels for documents. */
+.vw {
+  position: fixed;
+  inset: 0;
+  z-index: 80; /* under dialogs, menus and toasts; the upload panel stays visible on top */
+  display: flex;
+  flex-direction: column;
+  background: rgba(15, 20, 26, 0.92);
+  color: #e8edf2;
+  font-size: 13px;
+  outline: none;
+}
+
+.vw-bar {
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 16px;
+  background: #11161c;
+}
+.vw-title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.vw-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+}
+.vw-ix {
+  flex-shrink: 0;
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vw-acts {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.vw-tools,
+.vw-tools > div {
+  display: contents;
+}
+
+/* Small translucent buttons on the dark bar. */
+.vw-btn {
+  height: 28px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.vw-btn.ico {
+  width: 28px;
+  padding: 0;
+}
+.vw-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.18);
+}
+.vw-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.26);
+}
+.vw-btn:disabled {
+  color: rgba(255, 255, 255, 0.32);
+  cursor: default;
+}
+.vw-x {
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  background: transparent;
+}
+.vw-bar .select {
+  color: rgba(255, 255, 255, 0.7);
+}
+.vw-bar .select select {
+  height: 28px;
+  border-color: transparent;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 12.5px;
+}
+.vw-bar .select select:disabled {
+  color: rgba(255, 255, 255, 0.32);
+}
+.vw-bar .select option {
+  color: #2b3542;
+  background: #fff;
+}
+
+.vw-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.vw-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  cursor: pointer;
+}
+.vw-nav:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.vw-nav.prev {
+  left: 16px;
+}
+.vw-nav.next {
+  right: 16px;
+}
+.vw-info {
+  height: 34px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.vw-info b {
+  color: #fff;
+  font-weight: 500;
+}
+.vw-wait {
+  margin: auto;
+}
+
+/* Text, Markdown, PDF and custom previews sit on a page-coloured panel (dark in dark mode). */
+.vw-panel {
+  flex: 1;
+  min-width: 0;
+  margin: 12px 72px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--t1);
+}
+.vw-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fff;
+}
+.vw-text {
+  flex: 1;
+  width: 100%;
+  padding: 14px 18px;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: var(--canvas);
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.6;
+  tab-size: 4;
+}
+.vw-text.hide {
+  display: none;
+}
+.vw-doc {
+  flex: 1;
+  overflow: auto;
+  padding: 24px 32px;
+}
+.vw-doc > .md {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+/* Images: natural size, placed by transform (no transitions). */
+.vw-img {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  touch-action: none;
+}
+.vw-img > img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.vw-img.grab {
+  cursor: grab;
+}
+.vw-img.grabbing {
+  cursor: grabbing;
+}
+
+/* Messages in the middle of the stage: no preview, failures, the large-file question. */
+.vw-card {
+  margin: auto;
+  min-width: 280px;
+  max-width: min(480px, calc(100% - 48px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 28px;
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--t1);
+  box-shadow: var(--shadow-dlg);
+  text-align: center;
+}
+.vw-card-title {
+  font-size: 14px;
+  font-weight: 500;
+}
+.vw-card-hint {
+  color: var(--t3);
+  font-size: 12.5px;
+  word-break: break-word;
+}
+.vw-card-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.vw-card-acts:empty {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .vw-lbl {
+    display: none;
+  }
+  .vw-btn:has(.vw-lbl) {
+    width: 28px;
+    padding: 0;
+  }
+  .vw-panel {
+    margin: 8px;
+  }
+  .vw-nav {
+    width: 34px;
+    height: 34px;
+    margin-top: -17px;
+  }
+  .vw-nav.prev {
+    left: 8px;
+  }
+  .vw-nav.next {
+    right: 8px;
+  }
+}

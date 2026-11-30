@@ -1,19 +1,19 @@
 import { createEffect, createMemo, createSignal, Match, on, Show, Switch } from 'solid-js'
+import { fsGet } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { basename, dirname, joinPath } from '~/lib/path'
-import { dir, setStoredPassword } from '~/state/files'
+import { dir, setStoredPassword, storedPasswordFor } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
 import { search, setFilterText } from '~/state/search'
 import { hrefFor, loc, navigate } from '~/state/router'
-import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs } from '~/state/selection'
-import { setting, settingNum } from '~/state/session'
+import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs, visibleOrder } from '~/state/selection'
+import { can, Perm, setting, settingNum } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { openMenu } from '~/ui/Menu'
 import { InfoBar, Spinner } from '~/ui/Feedback'
 import { FolderTree } from '~/ui/FolderTree'
-import { toast } from '~/ui/Toast'
 import { AddressBar } from './AddressBar'
 import { Announcement } from './Announcement'
 import { EmptyState } from './EmptyState'
@@ -23,6 +23,7 @@ import { runAction, type ActionId } from './actions'
 import { createListKeys } from './listKeys'
 import { buildCtx, contextMenu } from './menus'
 import { PasswordPrompt } from './PasswordPrompt'
+import { afterViewer, createFileLocation } from './location'
 import { HeaderBlock, ReadmeBlock } from './ReadmePanel'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
@@ -30,12 +31,18 @@ import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
 import { DropZone } from './upload/DropZone'
 import type { FileViewApi, FileViewProps } from './view'
+import { ViewerLayer } from './ViewerLayer'
 
 const MIN_TREE = 160
 const MAX_TREE = 400
 
 export function FilePage() {
-  const path = createMemo(() => loc().path)
+  // The address is a folder, or a file shown in the viewer over its folder's listing (spec §9.1).
+  const fl = createFileLocation({ listing: dir.data, get: fsGet, password: storedPasswordFor, setPassword: setStoredPassword })
+  const folder = createMemo(() => fl.place().folder)
+  const viewerPath = createMemo(() => fl.place().file)
+  /** The folder on screen; the address itself while the first one is being resolved. */
+  const path = () => folder() ?? loc().path
   const mode = () => setting('pagination_type') || 'all'
   const page = createMemo(() => (mode() === 'pagination' ? Math.max(1, Math.floor(Number(loc().query.get('page'))) || 1) : 1))
   const q = createMemo(() => loc().query.get('q') ?? '')
@@ -43,16 +50,11 @@ export function FilePage() {
   const [dragW, setDragW] = createSignal<number | null>(null)
   const treeW = () => dragW() ?? prefs.treeWidth
 
-  createEffect(
-    on([path, page], ([p, pg]) => {
-      const pwd = loc().query.get('pwd')
-      if (pwd) setStoredPassword(p, pwd)
-      void dir.open(p, { page: pg })
-    }),
-  )
+  // Opening and closing the viewer leaves the folder alone: the listing, its filter and scroll position stay.
+  createEffect(on([folder, page], ([f, pg]) => f !== null && void dir.open(f, { page: pg })))
   // A new folder starts unfiltered; keywords in the address run an index search below it.
-  createEffect(on(path, () => setFilterText('')))
-  createEffect(on([path, q], ([p, kw]) => (kw ? void search.start(p, kw) : search.stop())))
+  createEffect(on(folder, () => setFilterText('')))
+  createEffect(on([folder, q], ([f, kw]) => (kw && f !== null ? void search.start(f, kw) : search.stop())))
 
   let view: FileViewApi | undefined
   // Entering or leaving a folder from the list keeps focus (and keyboard mode) in the remounted list.
@@ -60,25 +62,36 @@ export function FilePage() {
   const go = (to: string) => {
     const list = document.activeElement?.closest('.ft, .fg')
     refocus = list ? { keyboard: list.classList.contains('kbd') } : null
+    fl.expect(to, 'dir')
     navigate(to)
   }
-  const open = (o: Obj) => {
-    const full = joinPath(path(), o.name)
-    if (o.is_dir) go(full)
-    else if (searching()) {
-      // A hit: its folder opens with the file selected (Task 13 opens the viewer from here too).
-      const folder = dirname(full)
-      if (folder === path()) {
-        // The folder stays the same, so its listing does not reload: select the hit once the results are gone.
-        go(folder)
-        dispatchSel({ t: 'click', name: basename(full) })
-        queueMicrotask(() => view?.reveal(basename(full)))
-      } else {
-        selectOnOpen(folder, basename(full))
-        go(folder)
-      }
-    } else toast.info(t('files.open_soon')) // Task 13 opens the viewer here
+  /** The file open in the viewer's editor (a file just created). */
+  const [editing, setEditing] = createSignal<string | null>(null)
+  let closedByKey = false
+  const open = (o: Obj, how: { edit?: boolean; dir?: string } = {}) => {
+    const f = folder()
+    if (f === null || (how.dir !== undefined && how.dir !== f)) return // the page has moved on
+    const full = joinPath(f, o.name)
+    if (o.is_dir) return go(full)
+    // A search hit opens in its own folder with the viewer on top (spec §8.7); closing lands on it in that folder.
+    if (searching() && dirname(full) !== f) selectOnOpen(dirname(full), basename(full))
+    setEditing(how.edit ? full : null)
+    fl.openFile(full, { fromFolder: !searching() })
   }
+  // Back from the viewer: the cursor lands on the file last shown, scrolled into view (spec §9.1).
+  const landOn = (shown: string) => {
+    fl.setGuard(null)
+    setEditing(null)
+    const name = basename(shown)
+    if (dirname(shown) === folder() && visibleOrder().includes(name)) {
+      const a = afterViewer(sel(), name)
+      if (a) dispatchSel(a)
+      view?.reveal(name)
+      view?.focus(closedByKey)
+    }
+    closedByKey = false
+  }
+  createEffect(on(viewerPath, (now, prev) => !now && prev && landOn(prev), { defer: true }))
   const up = () => {
     const p = path()
     if (p === '/') return
@@ -117,7 +130,7 @@ export function FilePage() {
       return searching() || mode() === 'auto_load_more' ? setNear : undefined
     },
     get where() {
-      return searching() ? { of: (o: Obj) => dirname(joinPath(path(), o.name)), go: (p: string) => navigate(p) } : undefined
+      return searching() ? { of: (o: Obj) => dirname(joinPath(path(), o.name)), go } : undefined
     },
     // Non-keyed Show: the blocks stay mounted while pages append or the listing refreshes.
     get before() {
@@ -199,7 +212,7 @@ export function FilePage() {
       <div class="fp-body">
         <Show when={!prefs.treeCollapsed}>
           <aside class="side" style={{ width: `${treeW()}px` }}>
-            <FolderTree current={path()} onSelect={(p) => navigate(p)} />
+            <FolderTree current={path()} onSelect={(p) => go(p)} />
           </aside>
           <div
             class="fp-split"
@@ -258,6 +271,25 @@ export function FilePage() {
       </div>
       <StatusBar count={count()} selected={selectedObjs()} details={dir.mountDetails(path())} pager={pager()} />
       <DropZone />
+      <Show when={viewerPath()}>
+        {(f) => (
+          <ViewerLayer
+            path={f()}
+            initial={fl.place().data}
+            edit={editing() === f()}
+            writable={can(Perm.Write) || !!dir.data()?.write}
+            onSwitch={(p) => {
+              setEditing(null)
+              fl.switchFile(p)
+            }}
+            onClose={(byKey) => {
+              closedByKey = byKey
+              fl.closeFile()
+            }}
+            ref={(api) => fl.setGuard(api.canLeave)}
+          />
+        )}
+      </Show>
     </div>
   )
 }

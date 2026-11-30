@@ -96,10 +96,21 @@ describe('other operations', () => {
     expect(refresh).toHaveBeenCalledWith(['/a'])
   })
 
-  it('creates an empty text file without overwriting', async () => {
+  it('creates an empty text file without overwriting, then opens it in the editor', async () => {
     dialogs.prompt.mockResolvedValue('n.txt')
-    await runAction('newFile', ctx({}))
+    const open = vi.fn()
+    await runAction('newFile', ctx({ open }))
     expect(api.fsPutText).toHaveBeenCalledWith('/a/n.txt', '', { overwrite: false, password: '' })
+    expect(refresh).toHaveBeenCalledWith(['/a'])
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ name: 'n.txt', is_dir: false }), { edit: true, dir: '/a' })
+  })
+
+  it('does not open an editor when the file could not be created', async () => {
+    dialogs.prompt.mockResolvedValue('n.txt')
+    api.fsPutText.mockResolvedValue({ code: 403, message: 'file exists', data: null })
+    const open = vi.fn()
+    await runAction('newFile', ctx({ open }))
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('refuses to copy into the same folder', async () => {

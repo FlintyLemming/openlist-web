@@ -6,6 +6,7 @@ import './styles/shell.css'
 import './styles/files.css'
 import './styles/ops.css'
 import './styles/upload.css'
+import './styles/viewer.css'
 import { render } from 'solid-js/web'
 import { appConfig } from '~/config'
 import { initI18n } from '~/i18n'
@@ -15,17 +16,21 @@ import { initRouter, route } from '~/state/router'
 import { boot } from '~/state/session'
 import { initTheme } from '~/state/theme'
 
-initTheme()
-await initI18n()
-initRouter(appConfig.basePath)
-
-const root = document.getElementById('root')!
-
-// import.meta.env.DEV is false in production builds, so the gallery chunk is never emitted there.
-if (import.meta.env.DEV && route().name === 'dev') {
-  const { UiGallery } = await import('./pages/dev/UiGallery')
-  render(() => <UiGallery />, root)
-} else {
-  setBootInfo(await boot())
-  render(() => <App />, root)
+// Not top-level await: Rolldown turns off its chunk merging for a graph with TLA, and modules shared with lazy chunks
+// (the viewer) would then split the initial bundle into many small files.
+async function start(): Promise<void> {
+  initTheme()
+  await initI18n()
+  initRouter(appConfig.basePath)
+  const root = document.getElementById('root')!
+  // import.meta.env.DEV is false in production builds, so the gallery chunk is never emitted there.
+  if (import.meta.env.DEV && route().name === 'dev') {
+    const { UiGallery } = await import('./pages/dev/UiGallery')
+    render(() => <UiGallery />, root)
+  } else {
+    setBootInfo(await boot())
+    render(() => <App />, root)
+  }
 }
+
+void start()

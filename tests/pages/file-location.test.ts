@@ -1,0 +1,261 @@
+import { createRoot, createSignal } from 'solid-js'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Resp } from '~/api/http'
+import type { FsGetData, Obj } from '~/api/types'
+import { emptySel } from '~/lib/selection'
+import { afterViewer, createFileLocation } from '~/pages/files/location'
+import type { DirData } from '~/state/files'
+import { initRouter, loc, navigate } from '~/state/router'
+
+const obj = (name: string, is_dir = false): Obj => ({ name, size: 1, is_dir, modified: '', created: '', sign: '', thumb: '', type: 0 })
+const got = (name: string, is_dir = false): Resp<FsGetData> => ({
+  code: 200, message: 'success', data: { ...obj(name, is_dir), raw_url: 'http://h/p/x', readme: '', header: '', provider: 'Local', related: null },
+})
+const listingOf = (path: string, objs: Obj[]): DirData =>
+  ({ path, objs, allObjs: objs, total: objs.length, readme: '', header: '', write: true, provider: '', page: 1, hasMore: false }) as DirData
+
+const tick = () => new Promise((r) => setTimeout(r, 0))
+const popped = () => new Promise((r) => setTimeout(r, 30))
+
+let dispose: (() => void) | undefined
+afterEach(() => dispose?.())
+
+function setup(at: string, o: { get?: (p: string, pwd: string) => Promise<Resp<FsGetData>>; listing?: DirData | null } = {}) {
+  history.replaceState(null, '', at)
+  initRouter('/')
+  const [listing, setListing] = createSignal<DirData | null>(o.listing ?? null)
+  const get = vi.fn(async (p: string, pwd: string) => (o.get ? o.get(p, pwd) : got(p.slice(p.lastIndexOf('/') + 1), true)))
+  const setPassword = vi.fn()
+  const fl = createRoot((d) => {
+    dispose = d
+    return createFileLocation({ listing, get, password: () => '', setPassword })
+  })
+  return { fl, get, setListing, setPassword }
+}
+
+beforeEach(() => vi.restoreAllMocks())
+
+describe('createFileLocation', () => {
+  it('knows the root is a folder without asking the server', () => {
+    const { fl, get } = setup('/')
+    expect(fl.place()).toEqual({ folder: '/', file: null })
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('resolves a deep link to a file with /fs/get, then shows its folder under the viewer', async () => {
+    const { fl, get } = setup('/a/f.txt', { get: async () => got('f.txt') })
+    expect(fl.place().folder).toBeNull()
+    await tick()
+    expect(get).toHaveBeenCalledWith('/a/f.txt', '', expect.any(AbortSignal))
+    expect(fl.place()).toMatchObject({ folder: '/a', file: '/a/f.txt' })
+    expect(fl.place().data?.name).toBe('f.txt')
+  })
+
+  it('opens a folder address as a folder', async () => {
+    const { fl } = setup('/a/b')
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/a/b', file: null })
+  })
+
+  it('stores ?pwd= for the address and, for a file, for its folder too', async () => {
+    const { setPassword } = setup('/a/f.txt?pwd=x', { get: async () => got('f.txt') })
+    expect(setPassword).toHaveBeenCalledWith('/a/f.txt', 'x')
+    await tick()
+    expect(setPassword).toHaveBeenCalledWith('/a', 'x')
+  })
+
+  it('tells files from folders of the listed folder without asking the server', async () => {
+    const { fl, get } = setup('/a', { listing: listingOf('/a', [obj('f.txt'), obj('sub', true)]) })
+    await tick()
+    get.mockClear()
+    navigate('/a/f.txt')
+    expect(fl.place()).toEqual({ folder: '/a', file: '/a/f.txt' })
+    navigate('/a')
+    expect(fl.place()).toEqual({ folder: '/a', file: null })
+    navigate('/a/sub')
+    expect(fl.place()).toEqual({ folder: '/a/sub', file: null })
+    navigate('/')
+    expect(fl.place()).toEqual({ folder: '/', file: null })
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('takes a hint for paths it cannot see in the listing', async () => {
+    const { fl, get } = setup('/a', { listing: listingOf('/a', []) })
+    await tick()
+    get.mockClear()
+    fl.expect('/x/y', 'dir')
+    navigate('/x/y')
+    expect(fl.place()).toEqual({ folder: '/x/y', file: null })
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('ignores an answer that arrives after the user moved on', async () => {
+    let release!: (r: Resp<FsGetData>) => void
+    const { fl } = setup('/slow/f.txt', { get: () => new Promise((r) => (release = r)) })
+    navigate('/')
+    release(got('f.txt'))
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/', file: null })
+  })
+
+  it('lets the listing report other errors', async () => {
+    const { fl } = setup('/nope', { get: async () => ({ code: 500, message: 'object not found', data: null as never }) })
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/nope', file: null })
+  })
+
+  it('asks for the folder password first, then opens the file', async () => {
+    let n = 0
+    const { fl, get, setListing } = setup('/lock/f.txt', {
+      get: async () => (n++ === 0 ? { code: 403, message: 'password is incorrect or you have no permission', data: null as never } : got('f.txt')),
+    })
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/lock', file: null })
+    setListing(listingOf('/lock', [obj('f.txt')])) // the password was accepted
+    await tick()
+    expect(get).toHaveBeenCalledTimes(2)
+    expect(fl.place()).toMatchObject({ folder: '/lock', file: '/lock/f.txt' })
+  })
+
+  it('treats a protected address whose folder lists fine as a protected folder', async () => {
+    const { fl } = setup('/a/lock', {
+      listing: listingOf('/a', []),
+      get: async () => ({ code: 403, message: 'password is incorrect or you have no permission', data: null as never }),
+    })
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/a/lock', file: null })
+  })
+})
+
+describe('viewer history', () => {
+  const start = async (at = '/a') => {
+    const s = setup(at, { listing: listingOf('/a', [obj('f.txt'), obj('g.txt')]) })
+    await tick()
+    return s
+  }
+
+  it('opens a file as a new entry and closes it by going back to the folder', async () => {
+    const { fl } = await start()
+    const len = history.length
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    expect(location.pathname).toBe('/a/f.txt')
+    expect(history.length).toBe(len + 1)
+    expect(fl.place()).toEqual({ folder: '/a', file: '/a/f.txt' })
+    const back = vi.spyOn(history, 'back')
+    fl.closeFile()
+    expect(back).toHaveBeenCalled()
+    await popped()
+    expect(loc().path).toBe('/a')
+    expect(fl.place()).toEqual({ folder: '/a', file: null })
+  })
+
+  it('switches files in place and still closes back to the folder', async () => {
+    const { fl } = await start()
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    const len = history.length
+    fl.switchFile('/a/g.txt')
+    expect(history.length).toBe(len)
+    expect(fl.place().file).toBe('/a/g.txt')
+    const back = vi.spyOn(history, 'back')
+    fl.closeFile()
+    expect(back).toHaveBeenCalled()
+  })
+
+  it('closes by replacing the address when the folder is not the previous entry', async () => {
+    const { fl } = await start()
+    fl.openFile('/a/f.txt', { fromFolder: false })
+    const len = history.length
+    const back = vi.spyOn(history, 'back')
+    fl.closeFile()
+    expect(back).not.toHaveBeenCalled()
+    expect(history.length).toBe(len)
+    expect(location.pathname).toBe('/a')
+    expect(fl.place()).toEqual({ folder: '/a', file: null })
+  })
+
+  it('keeps the page of a paged folder in the file address', async () => {
+    const { fl } = await start('/a?page=2')
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    expect(location.pathname + location.search).toBe('/a/f.txt?page=2')
+    fl.closeFile()
+    await popped()
+    expect(location.pathname + location.search).toBe('/a?page=2')
+  })
+
+  it('stays on the file when the guard refuses to leave it', async () => {
+    const { fl } = await start()
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    fl.setGuard(() => Promise.resolve(false))
+    history.back() // the browser's back button
+    await popped()
+    expect(location.pathname).toBe('/a/f.txt')
+    expect(fl.place()).toEqual({ folder: '/a', file: '/a/f.txt' })
+    fl.setGuard(() => true)
+    history.back()
+    await popped()
+    expect(fl.place()).toEqual({ folder: '/a', file: null })
+  })
+
+  it('keeps the way back to the folder after refusing to leave with the back button', async () => {
+    const { fl } = await start()
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    fl.setGuard(() => Promise.resolve(false))
+    history.back()
+    await popped()
+    expect(location.pathname).toBe('/a/f.txt')
+    fl.setGuard(() => true)
+    const back = vi.spyOn(history, 'back')
+    fl.closeFile()
+    expect(back).toHaveBeenCalled()
+    await popped()
+    expect(location.pathname).toBe('/a')
+    expect(fl.place()).toEqual({ folder: '/a', file: null })
+  })
+
+  it('puts a file back after a refused leave without asking the server again', async () => {
+    history.pushState(null, '', '/x')
+    const { fl, get } = setup('/b/f.txt', { get: async () => got('f.txt') })
+    await tick()
+    expect(fl.place().file).toBe('/b/f.txt')
+    fl.setGuard(() => Promise.resolve(false))
+    history.back()
+    await popped()
+    expect(location.pathname).toBe('/b/f.txt')
+    expect(fl.place()).toMatchObject({ folder: '/b', file: '/b/f.txt' })
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes back only once when asked to close again before the way back lands', async () => {
+    const { fl } = await start()
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    const back = vi.spyOn(history, 'back')
+    fl.closeFile()
+    fl.closeFile() // Esc pressed twice, or Esc and then ×
+    expect(back).toHaveBeenCalledTimes(1)
+    await popped()
+    expect(fl.place()).toEqual({ folder: '/a', file: null })
+    fl.openFile('/a/g.txt', { fromFolder: true })
+    fl.closeFile()
+    expect(back).toHaveBeenCalledTimes(2)
+  })
+
+  it('opens the file already shown only once', async () => {
+    const { fl } = await start()
+    const push = vi.spyOn(history, 'pushState')
+    fl.openFile('/a/f.txt', { fromFolder: true })
+    fl.openFile('/a/f.txt', { fromFolder: true }) // a double Enter
+    expect(push).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('afterViewer', () => {
+  it('keeps the selection when the cursor is already on the file shown last', () => {
+    expect(afterViewer({ selected: new Set(['a', 'b']), anchor: 'a', cursor: 'b' }, 'b')).toBeNull()
+    expect(afterViewer({ selected: new Set(), anchor: null, cursor: 'b' }, 'b')).toBeNull()
+  })
+
+  it('otherwise selects the file shown last, which takes the cursor', () => {
+    expect(afterViewer({ selected: new Set(['a']), anchor: 'a', cursor: 'a' }, 'c')).toEqual({ t: 'click', name: 'c' })
+    expect(afterViewer(emptySel, 'c')).toEqual({ t: 'click', name: 'c' })
+  })
+})

@@ -59,12 +59,14 @@ export async function upload(c: ActionCtx, folder: boolean): Promise<void> {
   if (files.length) uploadQueue.enqueue(files, c.dir, { overwrite: prefs.uploadOverwrite, asTask: prefs.uploadAsTask })
 }
 
+/** Creates an empty file and opens it in the viewer's editor (spec §8.8). */
 export async function newFile(c: ActionCtx): Promise<void> {
   const name = await askName(c, t('act.newFile'))
   if (name === null) return
   if (failed(await fsPutText(joinPath(c.dir, name), '', { overwrite: false, password: storedPasswordFor(c.dir) }))) return
-  selectOnOpen(c.dir, name) // Task 13: open the new file in the viewer's edit mode
+  selectOnOpen(c.dir, name) // the cursor is on it once the editor closes
   await refreshDirs([c.dir])
+  c.open?.({ name, size: 0, is_dir: false, modified: '', created: '', sign: '', thumb: '', type: 0 }, { edit: true, dir: c.dir })
 }
 
 export async function rename(c: ActionCtx): Promise<void> {
@@ -154,20 +156,22 @@ export async function copyPaths(c: ActionCtx): Promise<void> {
   await copyLines(c.selection.map((o) => joinPath(c.dir, o.name)))
 }
 
-async function copyLines(lines: string[]): Promise<void> {
+export async function copyLines(lines: string[]): Promise<void> {
   if (await copyText(lines.join('\n'))) toast.success(t('ops.link_copied'))
   else toast.error(t('ops.copy_failed'))
 }
 
 export function download(c: ActionCtx): void {
-  for (const o of c.selection) {
-    if (o.is_dir) continue
-    const a = document.createElement('a')
-    a.href = linkOf(c.dir, o)
-    a.download = o.name
-    a.rel = 'noopener'
-    document.body.append(a)
-    a.click()
-    a.remove()
-  }
+  for (const o of c.selection) if (!o.is_dir) saveLink(linkOf(c.dir, o), o.name)
+}
+
+/** Lets the browser download `href` as `name`. */
+export function saveLink(href: string, name: string): void {
+  const a = document.createElement('a')
+  a.href = href
+  a.download = name
+  a.rel = 'noopener'
+  document.body.append(a)
+  a.click()
+  a.remove()
 }
