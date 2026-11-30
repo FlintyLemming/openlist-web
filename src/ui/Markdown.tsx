@@ -4,10 +4,18 @@ import { Spinner } from './Feedback'
 type Libs = { parse: (src: string) => string; sanitize: (html: string) => string }
 let libs: Promise<Libs> | undefined
 
+/**
+ * Whoever can upload a .md writes its HTML. Nothing in it may restyle the app (`<style>`, `style=""`) or pass for part
+ * of it (a form with a password field over the page); `.md` also contains paint, so fixed-position boxes stay inside.
+ */
+const PURIFY = { FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea'], FORBID_ATTR: ['style'] }
+
 // marked and DOMPurify are loaded on first use so they stay out of the initial bundle.
 function loadLibs(): Promise<Libs> {
   if (libs) return libs
-  const p = (libs = Promise.all([import('marked'), import('dompurify')]).then(([{ marked }, { default: DOMPurify }]) => {
+  const p = (libs = Promise.all([import('marked'), import('dompurify')]).then(([{ Marked }, { default: DOMPurify }]) => {
+    // Task-list boxes as marks: they would be <input>s, which are not allowed.
+    const md = new Marked({ renderer: { checkbox: ({ checked }) => (checked ? '☑ ' : '☐ ') } })
     DOMPurify.addHook('afterSanitizeAttributes', (node) => {
       if (node.tagName === 'A' && node.getAttribute('href')) {
         node.setAttribute('target', '_blank')
@@ -15,8 +23,8 @@ function loadLibs(): Promise<Libs> {
       }
     })
     return {
-      parse: (src) => marked.parse(src, { async: false }) as string,
-      sanitize: (html) => DOMPurify.sanitize(html),
+      parse: (src) => md.parse(src, { async: false }) as string,
+      sanitize: (html) => DOMPurify.sanitize(html, PURIFY),
     }
   }))
   // Do not cache a failure: a later mount may retry after a transient chunk error.

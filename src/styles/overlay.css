@@ -172,8 +172,9 @@
 
 .vlist-area { box-sizing: border-box; overflow: hidden; }
 
-/* Markdown */
-.md { line-height: 1.65; word-break: break-word; }
+/* Markdown. Paint containment keeps any box in a document (even one borrowing the app's fixed-position classes) inside
+   it; what is too wide scrolls instead of being cut off. */
+.md { line-height: 1.65; word-break: break-word; contain: paint; overflow-x: auto; }
 .md > :first-child { margin-top: 0; }
 .md > :last-child { margin-bottom: 0; }
 .md h1, .md h2, .md h3, .md h4 { margin: 1.1em 0 0.5em; line-height: 1.35; }
