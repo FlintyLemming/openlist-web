@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, Match, on, Show, Switch } from 'solid-js'
+import { createEffect, createMemo, createRenderEffect, createSignal, Match, on, Show, Switch } from 'solid-js'
 import { fsGet } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
@@ -23,7 +23,7 @@ import { runAction, type ActionId } from './actions'
 import { createListKeys } from './listKeys'
 import { buildCtx, contextMenu } from './menus'
 import { PasswordPrompt } from './PasswordPrompt'
-import { afterViewer, createFileLocation } from './location'
+import { afterViewer, createFileLocation, setPageFolder } from './location'
 import { HeaderBlock, ReadmeBlock } from './ReadmePanel'
 import { SearchBox } from './SearchBox'
 import { SearchResults } from './SearchResults'
@@ -41,6 +41,7 @@ export function FilePage() {
   const fl = createFileLocation({ listing: dir.data, get: fsGet, password: storedPasswordFor, setPassword: setStoredPassword })
   const folder = createMemo(() => fl.place().folder)
   const viewerPath = createMemo(() => fl.place().file)
+  createRenderEffect(() => setPageFolder(folder())) // folder-level actions act there (see buildCtx)
   /** The folder on screen; the address itself while the first one is being resolved. */
   const path = () => folder() ?? loc().path
   const mode = () => setting('pagination_type') || 'all'

@@ -19,6 +19,12 @@ type Kind = 'dir' | 'file'
 /** Leaving the file is allowed when this returns (or resolves to) true; the viewer asks about unsaved edits. */
 export type LeaveGuard = () => boolean | Promise<boolean>
 
+/**
+ * The folder the file page shows for its address (the file page publishes its place here): folder-level actions act in
+ * it. null while a file address is still being resolved, when there is no folder to act in yet.
+ */
+export const [pageFolder, setPageFolder] = createSignal<string | null>(null)
+
 /** `history.state` of a viewer entry pushed on top of its folder's entry: closing can go back to it. */
 const MARK = 'olwViewerOf'
 const isPasswordError = (r: Resp<unknown>) => r.code === 403 && /password/i.test(r.message)
@@ -50,10 +56,10 @@ export function createFileLocation(deps: {
     return page ? { page } : undefined
   }
 
-  function settle(p: string, kind: Kind, data?: FsGetData): void {
+  /** `pwd`: a `?pwd=` from the address (old links). It belongs to a folder: the address itself, or the file's folder. */
+  function settle(p: string, kind: Kind, data?: FsGetData, pwd?: string | null): void {
+    if (pwd) deps.setPassword(kind === 'dir' ? p : dirname(p), pwd)
     if (kind === 'dir') return void setPlace({ folder: p, file: null })
-    const pwd = loc().query.get('pwd')
-    if (pwd) deps.setPassword(dirname(p), pwd)
     setPlace(data ? { folder: dirname(p), file: p, data } : { folder: dirname(p), file: p })
   }
 
@@ -65,18 +71,22 @@ export function createFileLocation(deps: {
     return o ? (o.is_dir ? 'dir' : 'file') : null
   }
 
-  async function ask(p: string, id: number, retried: boolean): Promise<void> {
+  /**
+   * Asks `/fs/get` what `p` is. The first try sends the address's `?pwd=` if it has one (`given`); the retry after the
+   * folder's password prompt (`given` null) sends what the session stored, so the prompt's answer wins.
+   */
+  async function ask(p: string, id: number, given: string | null): Promise<void> {
     const mine = (ctrl = new AbortController())
-    const r = await deps.get(p, deps.password(p), mine.signal)
+    const r = await deps.get(p, given || deps.password(p), mine.signal)
     if (id !== seq || r.code === -1) return
     ctrl = null
-    if (r.code === 200) return settle(p, r.data.is_dir ? 'dir' : 'file', r.data.is_dir ? undefined : r.data)
-    if (!retried && isPasswordError(r) && deps.listing()?.path !== dirname(p)) {
+    if (r.code === 200) return settle(p, r.data.is_dir ? 'dir' : 'file', r.data.is_dir ? undefined : r.data, given)
+    if (given !== null && isPasswordError(r) && deps.listing()?.path !== dirname(p)) {
       // Maybe the folder holding it needs a password: list that folder (which asks for it), then ask again.
       pending = p
       return void setPlace({ folder: dirname(p), file: null })
     }
-    settle(p, 'dir') // a protected folder, or a bad path: the listing reports it
+    settle(p, 'dir', undefined, given) // a protected folder, or a bad path: the listing reports it
   }
 
   async function arrive(p: string): Promise<void> {
@@ -92,21 +102,21 @@ export function createFileLocation(deps: {
     if (cur.file && guard) {
       const ok = guard()
       if (ok !== true && !(await ok)) {
-        // Unsaved edits and the user chose to stay: put the file back in the address. Sent back to its folder's
-        // entry (the browser's back button), the file's new entry sits right above the folder again.
+        // Unsaved edits and the user chose to stay: put the file back in the address. Sent back to its folder's own
+        // entry (the browser's back button; not its search results), the file's new entry sits right above it again.
         if (id === seq) {
+          const onFolder = p === cur.folder && !loc().query.has('q')
           navigate(cur.file, { query: keep() })
-          if (p === cur.folder) history.replaceState({ [MARK]: cur.folder }, '')
+          if (onFolder) history.replaceState({ [MARK]: cur.folder }, '')
         }
         return
       }
       if (id !== seq) return
     }
-    const pwd = loc().query.get('pwd')
-    if (pwd) deps.setPassword(p, pwd)
+    const pwd = loc().query.get('pwd') ?? ''
     const kind = known(p, cur, told)
-    if (kind) return settle(p, kind)
-    await ask(p, id, false)
+    if (kind) return settle(p, kind, undefined, pwd)
+    await ask(p, id, pwd)
   }
 
   createEffect(on(() => loc().path, (p) => void arrive(p)))
@@ -115,7 +125,7 @@ export function createFileLocation(deps: {
       if (!pending || !d || d.path !== dirname(pending)) return
       const p = pending
       pending = null
-      void ask(p, seq, true)
+      void ask(p, seq, null)
     }),
   )
 

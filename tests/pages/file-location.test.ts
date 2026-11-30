@@ -4,7 +4,7 @@ import type { Resp } from '~/api/http'
 import type { FsGetData, Obj } from '~/api/types'
 import { emptySel } from '~/lib/selection'
 import { afterViewer, createFileLocation } from '~/pages/files/location'
-import type { DirData } from '~/state/files'
+import { passwordFor, type DirData } from '~/state/files'
 import { initRouter, loc, navigate } from '~/state/router'
 
 const obj = (name: string, is_dir = false): Obj => ({ name, size: 1, is_dir, modified: '', created: '', sign: '', thumb: '', type: 0 })
@@ -14,21 +14,28 @@ const got = (name: string, is_dir = false): Resp<FsGetData> => ({
 const listingOf = (path: string, objs: Obj[]): DirData =>
   ({ path, objs, allObjs: objs, total: objs.length, readme: '', header: '', write: true, provider: '', page: 1, hasMore: false }) as DirData
 
+const denied: Resp<FsGetData> = { code: 403, message: 'password is incorrect or you have no permission', data: null as never }
+
 const tick = () => new Promise((r) => setTimeout(r, 0))
 const popped = () => new Promise((r) => setTimeout(r, 30))
 
 let dispose: (() => void) | undefined
 afterEach(() => dispose?.())
 
-function setup(at: string, o: { get?: (p: string, pwd: string) => Promise<Resp<FsGetData>>; listing?: DirData | null } = {}) {
+/** `table`: a password table the way the session keeps it (nearest folder with a password wins). */
+function setup(
+  at: string,
+  o: { get?: (p: string, pwd: string) => Promise<Resp<FsGetData>>; listing?: DirData | null; table?: Record<string, string> } = {},
+) {
   history.replaceState(null, '', at)
   initRouter('/')
   const [listing, setListing] = createSignal<DirData | null>(o.listing ?? null)
   const get = vi.fn(async (p: string, pwd: string) => (o.get ? o.get(p, pwd) : got(p.slice(p.lastIndexOf('/') + 1), true)))
-  const setPassword = vi.fn()
+  const table = o.table ?? {}
+  const setPassword = vi.fn((p: string, pwd: string) => void (table[p] = pwd))
   const fl = createRoot((d) => {
     dispose = d
-    return createFileLocation({ listing, get, password: () => '', setPassword })
+    return createFileLocation({ listing, get, password: (p) => passwordFor(p, table), setPassword })
   })
   return { fl, get, setListing, setPassword }
 }
@@ -57,11 +64,30 @@ describe('createFileLocation', () => {
     expect(fl.place()).toEqual({ folder: '/a/b', file: null })
   })
 
-  it('stores ?pwd= for the address and, for a file, for its folder too', async () => {
-    const { setPassword } = setup('/a/f.txt?pwd=x', { get: async () => got('f.txt') })
-    expect(setPassword).toHaveBeenCalledWith('/a/f.txt', 'x')
+  it('sends ?pwd= with the first look-up and keeps it for the folder of a file address', async () => {
+    const { get, setPassword } = setup('/a/f.txt?pwd=x', { get: async () => got('f.txt') })
     await tick()
+    expect(get).toHaveBeenCalledWith('/a/f.txt', 'x', expect.any(AbortSignal))
     expect(setPassword).toHaveBeenCalledWith('/a', 'x')
+    expect(setPassword).not.toHaveBeenCalledWith('/a/f.txt', 'x') // folders have passwords, files do not
+  })
+
+  it('keeps ?pwd= for a folder address', async () => {
+    const { setPassword } = setup('/a/b?pwd=y')
+    await tick()
+    expect(setPassword).toHaveBeenCalledWith('/a/b', 'y')
+  })
+
+  it('lets the password typed at the folder prompt win over a wrong ?pwd= on a file address', async () => {
+    const table: Record<string, string> = {}
+    const { fl, get, setListing } = setup('/lock/f.txt?pwd=wrong', { table, get: async (_p, pwd) => (pwd === 'right' ? got('f.txt') : denied) })
+    await tick()
+    expect(fl.place()).toEqual({ folder: '/lock', file: null }) // the folder asks for its password
+    table['/lock'] = 'right' // typed at the prompt
+    setListing(listingOf('/lock', [obj('f.txt')]))
+    await tick()
+    expect(get).toHaveBeenLastCalledWith('/lock/f.txt', 'right', expect.any(AbortSignal))
+    expect(fl.place()).toMatchObject({ folder: '/lock', file: '/lock/f.txt' })
   })
 
   it('tells files from folders of the listed folder without asking the server', async () => {
@@ -210,6 +236,21 @@ describe('viewer history', () => {
     await popped()
     expect(location.pathname).toBe('/a')
     expect(fl.place()).toEqual({ folder: '/a', file: null })
+  })
+
+  it('does not take the search results for the folder when putting a file back', async () => {
+    const { fl } = setup('/a?q=kw', { listing: listingOf('/a', [obj('f.txt')]) })
+    await tick()
+    fl.openFile('/a/f.txt', { fromFolder: false }) // a hit in the searched folder
+    fl.setGuard(() => Promise.resolve(false))
+    history.back() // back onto the results, refused
+    await popped()
+    expect(location.pathname).toBe('/a/f.txt')
+    fl.setGuard(() => true)
+    const back = vi.spyOn(history, 'back')
+    fl.closeFile()
+    expect(back).not.toHaveBeenCalled()
+    expect(location.pathname + location.search).toBe('/a')
   })
 
   it('puts a file back after a refused leave without asking the server again', async () => {

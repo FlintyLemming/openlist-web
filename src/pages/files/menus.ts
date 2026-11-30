@@ -3,12 +3,12 @@ import { t } from '~/i18n'
 import { clip } from '~/state/clipboard'
 import { dir } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
-import { loc } from '~/state/router'
 import { search } from '~/state/search'
 import { selectedObjs } from '~/state/selection'
 import { can } from '~/state/session'
 import type { MenuItem } from '~/ui/Menu'
 import { actionById, runAction, type ActionCtx, type ActionId, type ActionTarget } from './actions'
+import { pageFolder } from './location'
 
 const targetOf = (sel: readonly Obj[]): ActionTarget =>
   sel.length === 0 ? 'blank' : sel.length > 1 ? 'multi' : sel[0]!.is_dir ? 'folder' : 'file'
@@ -16,15 +16,19 @@ const targetOf = (sel: readonly Obj[]): ActionTarget =>
 /** What the actions see right now. Pass `target: 'blank'` for the folder-level actions (new, upload, paste). */
 export function buildCtx(open?: (o: Obj) => void, target?: ActionTarget): ActionCtx {
   const selection = selectedObjs()
+  const d = dir.data()
+  // The folder on screen: the listing's, else the one the address resolved to (being listed, or asking for its
+  // password). None while a file address is still being resolved (never the file path): nothing to create in yet.
+  const folder = d?.path ?? pageFolder()
   return {
-    dir: dir.data()?.path ?? loc().path,
+    dir: folder ?? '/',
     selection,
-    write: dir.data()?.write ?? false,
+    write: d?.write ?? false,
     can,
     clip: clip(),
     target: target ?? targetOf(selection),
     open,
-    readOnly: !!search.query(),
+    readOnly: !!search.query() || folder === null,
   }
 }
 

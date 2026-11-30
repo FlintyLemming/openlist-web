@@ -27,7 +27,10 @@ export interface ActionCtx {
    * the viewer's editor; `dir` is the folder `o` is in (ignored once the page shows another folder).
    */
   open?: (o: Obj, how?: { edit?: boolean; dir?: string }) => void
-  /** Search results are on screen: only actions that read are offered. */
+  /**
+   * Search results are on screen, or no folder is known yet (a file address still resolving): only actions that read
+   * are offered.
+   */
   readOnly?: boolean
 }
 
