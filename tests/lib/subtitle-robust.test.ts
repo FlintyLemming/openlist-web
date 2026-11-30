@@ -65,3 +65,15 @@ describe('subtitle matching', () => {
     expect(pick('v.mkv', ['v.eng.srt', 'v.chsx.srt'])).toBe('v.eng.srt')
   })
 })
+
+describe('subtitle names: combining marks belong to the word', () => {
+  const names = (video: string, files: string[]) => subtitleCandidates(video, files.map(o)).map((x) => x.name)
+  it('a vowel sign or a decomposed accent right after the video name continues the word, so it is not listed', () => {
+    expect(names('कम.mkv', ['कम.srt', 'कमी.srt'])).toEqual(['कम.srt'])
+    expect(names('ก.mkv', ['ก.srt', 'กิ.srt'])).toEqual(['ก.srt'])
+    expect(names('Cafe.mkv', ['Cafe.srt', 'Café.srt'])).toEqual(['Cafe.srt'])
+  })
+  it('a language word with a combining mark stays one word', () => {
+    expect(defaultSubtitle([o('Show.eng.srt'), o('Show.chśx.srt'), o('Show.chs.srt')], 'Show.mkv')?.name).toBe('Show.chs.srt')
+  })
+})

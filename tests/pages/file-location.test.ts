@@ -18,23 +18,13 @@ const denied: Resp<FsGetData> = { code: 403, message: 'password is incorrect or 
 
 const tick = () => new Promise((r) => setTimeout(r, 0))
 /**
- * Lets the history settle: waits for the browser's popstate (jsdom delivers it as a later task, which a fixed 30 ms
- * missed on a busy machine) and then for 30 ms without another one (a refused leave puts the entry back, which is
- * a second popstate). With no popstate at all (an address replaced, not stepped) it gives up after 300 ms.
+ * Lets the history settle after back()/forward(): waits for the browser's popstate (jsdom delivers it as a later task,
+ * which a fixed 30 ms missed on a busy machine), then one more task so the handler's promise work finishes. A refused
+ * leave puts the entry back with pushState, which fires no second popstate. A popstate that never comes is a failure,
+ * reported by the test timeout.
  */
 const popped = () =>
-  new Promise<void>((resolve) => {
-    let timer = setTimeout(done, 300)
-    function bump() {
-      clearTimeout(timer)
-      timer = setTimeout(done, 30)
-    }
-    function done() {
-      window.removeEventListener('popstate', bump)
-      resolve()
-    }
-    window.addEventListener('popstate', bump)
-  })
+  new Promise<void>((resolve) => window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true }))
 
 let dispose: (() => void) | undefined
 afterEach(() => dispose?.())

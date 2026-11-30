@@ -33,5 +33,6 @@ export default defineConfig({
   server: {
     proxy: Object.fromEntries(proxied.map((p) => [`^${p}(/|$)`, { target: backend, changeOrigin: true }])),
   },
-  test: { environment: 'jsdom', env: { TZ: 'UTC' }, setupFiles: ['./tests/setup.ts'] },
+  // testTimeout stays well above asyncUtilTimeout (tests/setup.ts) so a failing wait reports its own message and DOM.
+  test: { environment: 'jsdom', env: { TZ: 'UTC' }, setupFiles: ['./tests/setup.ts'], testTimeout: 15_000 },
 })
