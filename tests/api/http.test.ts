@@ -150,3 +150,15 @@ it('words a non-JSON answer in the UI language: never empty, never the proxy tex
   expect(h1.message).toBe('请求失败（HTTP 502）')
   expect(h1.cause).toBe('Bad Gateway')
 })
+
+it('treats the SPA page an unknown route returns (HTML with 200) as a failure', async () => {
+  fetchMock.mockResolvedValue(new Response('<!doctype html><html></html>', { status: 200 }))
+  expect(await get('/task/merge/undone')).toMatchObject({ code: 502, message: '服务器返回了无法识别的内容', data: null })
+})
+
+it('treats JSON that is not an envelope as a failure', async () => {
+  fetchMock.mockResolvedValue(new Response('{}', { status: 200 }))
+  expect((await get('/x')).code).toBe(502)
+  fetchMock.mockResolvedValue(new Response('[1]', { status: 200 }))
+  expect((await get('/x')).code).toBe(502)
+})

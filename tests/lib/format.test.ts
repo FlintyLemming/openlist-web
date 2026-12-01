@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDate, formatSize } from '~/lib/format'
+import { formatClock, formatDate, formatPair, formatSize } from '~/lib/format'
 
 describe('format', () => {
   it('formatSize', () => {
@@ -28,5 +28,13 @@ describe('format', () => {
     expect(formatClock(723)).toBe('12:03')
     expect(formatClock(3723)).toBe('1:02:03')
     expect(formatClock(5)).toBe('0:05')
+  })
+  it('formatPair', () => {
+    expect(formatPair(2577000000, 6120000000)).toBe('2.4 / 5.7 GB')
+    expect(formatPair(21797000000, 52183000000)).toBe('20.3 / 48.6 GB')
+    expect(formatPair(512, 2048)).toBe('0.5 / 2 KB')
+    expect(formatPair(0, 1000)).toBe('0 / 1000 B')
+    expect(formatPair(3000, 2048)).toBe('2 / 2 KB')
+    expect(formatPair(10, 0)).toBe('')
   })
 })

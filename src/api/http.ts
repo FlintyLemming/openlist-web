@@ -88,9 +88,16 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o
 
   let resp: Resp<T>
   try {
-    const json = JSON.parse(text)
-    resp = { code: json.code, message: json.message, data: json.data }
+    const json: unknown = JSON.parse(text)
+    if (!json || typeof json !== 'object' || Array.isArray(json) || typeof (json as { code?: unknown }).code !== 'number') {
+      throw new Error('not an envelope')
+    }
+    const env = json as { code: number; message?: unknown; data?: unknown }
+    resp = { code: env.code, message: typeof env.message === 'string' ? env.message : '', data: env.data as T }
   } catch {
+    if (res.status >= 200 && res.status < 300) {
+      return { ...fail<T>(502, t('common.bad_reply')), cause: res.statusText }
+    }
     // Not the backend's envelope (a proxy's error page; no reason phrase at all over HTTP/2): say it in the UI's language.
     return { ...fail<T>(res.status, t('common.http_error', { status: res.status })), cause: res.statusText }
   }

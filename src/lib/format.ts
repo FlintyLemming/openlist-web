@@ -17,6 +17,24 @@ export function formatSize(bytes: number): string {
   return `${shown(v, i)} ${UNITS[i]}`
 }
 
+/** `sent / total` using the total's unit (1 decimal for KB+, integer for B); '' when total <= 0. */
+export function formatPair(sent: number, total: number): string {
+  if (!Number.isFinite(total) || total <= 0) return ''
+  const clamped = Math.min(total, Math.max(0, Number.isFinite(sent) ? sent : 0))
+  let i = 0
+  let div = 1
+  while (total / div >= 1024 && i < UNITS.length - 1) {
+    div *= 1024
+    i++
+  }
+  const shown = (n: number, u: number) => (u === 0 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, ''))
+  if (Number(shown(total / div, i)) >= 1024 && i < UNITS.length - 1) {
+    div *= 1024
+    i++
+  }
+  return `${shown(clamped / div, i)} / ${shown(total / div, i)} ${UNITS[i]}`
+}
+
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** `YYYY-MM-DD HH:mm` in local time; '' for invalid dates and the zero date. */

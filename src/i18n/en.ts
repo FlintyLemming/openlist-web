@@ -26,6 +26,7 @@ export const en: Record<keyof typeof zh, string> = {
   'common.close': 'Close',
   'common.network_error': 'Can’t reach the server',
   'common.http_error': 'Request failed (HTTP {status})',
+  'common.bad_reply': 'The server sent a reply the app does not understand',
   'common.not_kept': 'The browser blocks site storage: after a reload you’ll need to sign in and enter folder passwords again',
   'nav.files': 'Files',
   'nav.transfer': 'Transfers',

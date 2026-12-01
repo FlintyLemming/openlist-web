@@ -41,6 +41,12 @@ scripts/dev-backend.sh reset               # stop and delete data and storage
 
 `OPENLIST_SRC` selects the backend source checkout (default `../OpenList`). `INIT_WIZARD=1` skips the preset admin so the init wizard can be tested. `scripts/seed-storage.sh` mounts the storage and creates sample files (needs `jq`; `ffmpeg` is optional).
 
+For slow offline-download testing (`127.0.0.1:5398`):
+
+```bash
+wsl.exe -e bash -lc "nohup python3 /mnt/d/Projects/openlist-web/scripts/slow-server.py >/tmp/olw-slow.log 2>&1 &"
+```
+
 ## Credits
 
 The official OpenList frontend (MIT licensed) is the reference for the backend API usage, player list and other behaviour ported here. Thanks to its authors.

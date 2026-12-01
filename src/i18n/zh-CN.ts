@@ -24,6 +24,7 @@ export const zh = {
   'common.close': '关闭',
   'common.network_error': '无法连接到服务器',
   'common.http_error': '请求失败（HTTP {status}）',
+  'common.bad_reply': '服务器返回了无法识别的内容',
   'common.not_kept': '浏览器禁止网站保存数据：刷新页面后需要重新登录、重新输入文件夹密码',
   'nav.files': '文件',
   'nav.transfer': '传输',
