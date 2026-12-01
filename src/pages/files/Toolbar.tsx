@@ -25,6 +25,7 @@ const MAIN: Tool[] = [
   { id: 'copyTo', label: 'tool.copyTo', icon: 'copy' },
   { id: 'moveTo', label: 'tool.moveTo', icon: 'move' },
   { id: 'delete', label: 'act.delete', icon: 'delete' },
+  { id: 'share', label: 'act.share', icon: 'share' },
 ]
 const MORE: ActionId[] = ['decompress', 'batchRename', 'copyLink', 'removeEmptyDirs', 'details']
 const FOLDER_LEVEL = new Set<ActionId>(['mkdir', 'newFile', 'upload', 'uploadFolder', 'offlineDownload', 'paste', 'removeEmptyDirs', 'refresh', 'selectAll'])

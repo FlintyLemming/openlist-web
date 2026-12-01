@@ -1,3 +1,4 @@
+import { zhShare } from './zh-CN.share'
 import { zhTransfer } from './zh-CN.transfer'
 
 export const zh = {
@@ -131,6 +132,7 @@ export const zh = {
   'act.copy': '复制',
   'act.paste': '粘贴',
   'act.delete': '删除',
+  'act.share': '分享',
   'act.decompress': '解压',
   'act.details': '详细信息',
   'act.mkdir': '新建文件夹',
@@ -276,4 +278,5 @@ export const zh = {
   'viewer.view_failed': '无法打开查看器',
   'viewer.failed_hint': '可能是网络中断，或网站刚刚更新：刷新页面后再试',
   ...zhTransfer,
+  ...zhShare,
 } as const

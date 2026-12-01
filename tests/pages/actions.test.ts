@@ -13,13 +13,13 @@ const ids = (c: Partial<ActionCtx>) => actionsFor({ ...base, ...c }).map((a) => 
 
 describe('actionsFor', () => {
   it('offers only read actions while search results are shown', () => {
-    const readOnly = ['open', 'openNewTab', 'download', 'copyLink', 'copyPath', 'details', 'refresh', 'selectAll']
+    const readOnly = ['open', 'openNewTab', 'download', 'copyLink', 'copyPath', 'share', 'details', 'refresh', 'selectAll']
     for (const target of ['file', 'folder', 'multi', 'blank'] as const) {
       const sel = target === 'blank' ? [] : target === 'multi' ? [zip, obj('b.zip')] : [target === 'folder' ? obj('d', true) : zip]
       const got = ids({ target, selection: sel, readOnly: true, write: true, clip: { mode: 'cut', dir: '/z', names: ['q'] } as never })
       expect(got.every((id) => readOnly.includes(id))).toBe(true)
     }
-    expect(ids({ target: 'file', selection: [zip], readOnly: true })).toEqual(['open', 'openNewTab', 'download', 'copyLink', 'details'])
+    expect(ids({ target: 'file', selection: [zip], readOnly: true })).toEqual(['open', 'openNewTab', 'download', 'copyLink', 'share', 'details'])
   })
 
   it('ignores write shortcuts while search results are shown', async () => {
@@ -35,7 +35,7 @@ describe('actionsFor', () => {
 
   it('offers everything for a single archive to an admin', () => {
     expect(ids({ target: 'file', can: () => true, write: true, selection: [zip] })).toEqual([
-      'open', 'openNewTab', 'download', 'copyLink', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'decompress', 'details',
+      'open', 'openNewTab', 'download', 'copyLink', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'share', 'decompress', 'details',
     ])
   })
 
@@ -46,14 +46,26 @@ describe('actionsFor', () => {
 
   it('has folder and multi-selection menus', () => {
     expect(ids({ target: 'folder', selection: [obj('d', true)] })).toEqual([
-      'open', 'openNewTab', 'packageDownload', 'copyPath', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'details',
+      'open', 'openNewTab', 'packageDownload', 'copyPath', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'share', 'details',
     ])
     expect(ids({ target: 'multi', selection: [obj('a'), obj('b')] })).toEqual([
-      'packageDownload', 'copyLink', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete',
+      'packageDownload', 'copyLink', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'share',
     ])
     expect(ids({ target: 'multi', selection: [obj('a'), obj('d', true)] })).toEqual([
-      'packageDownload', 'copyPath', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete',
+      'packageDownload', 'copyPath', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'share',
     ])
+  })
+
+  it('share needs the raw bit 14, admins too', () => {
+    for (const [target, selection] of [
+      ['file', [zip]],
+      ['folder', [obj('d', true)]],
+      ['multi', [obj('a'), obj('b')]],
+    ] as const) {
+      expect(ids({ target, selection: [...selection], can: () => true, has: () => false })).not.toContain('share')
+      expect(ids({ target, selection: [...selection], can: (p) => p !== Perm.Share })).not.toContain('share')
+      expect(ids({ target, selection: [...selection], can: () => false, has: (p) => p === Perm.Share })).toContain('share')
+    }
   })
 
   it('offers offline download to users with the raw permission bit 2, whatever their write bit', () => {

@@ -15,7 +15,7 @@ describe('style sheets (split by responsibility, global constraint: files ≲ 30
       'overlay.css',
       'shell.css', 'auth.css', 'filepage.css', // was shell.css
       'files.css', 'search.css', 'readme.css', // was files.css
-      'ops.css', 'upload.css', 'viewer.css', 'viewer-media.css', 'transfer.css', 'transfer-forms.css', 'touch.css',
+      'ops.css', 'upload.css', 'viewer.css', 'viewer-media.css', 'transfer.css', 'transfer-forms.css', 'share.css', 'touch.css',
       'mobile.css', // last: its narrow-screen rules override the ones above
     ])
   })

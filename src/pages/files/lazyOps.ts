@@ -21,3 +21,8 @@ export async function packageSelection(c: ActionCtx): Promise<void> {
   const m = await loadChunk(() => import('~/pages/files/package/PackageDialog'))
   if (m) await m.packageDownload({ dir: c.dir, objs: c.selection, source: m.fileSpaceSource() })
 }
+
+export async function shareSelection(c: ActionCtx): Promise<void> {
+  const m = await loadChunk(() => import('~/pages/files/dialogs/ShareDialog'))
+  if (m) await m.shareDialog({ dir: c.dir, objs: c.selection })
+}

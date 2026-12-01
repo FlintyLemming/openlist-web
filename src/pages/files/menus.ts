@@ -39,7 +39,7 @@ export function buildCtx(open?: (o: Obj) => void, target?: ActionTarget): Action
 /** Separator between neighbours from different groups. The key order is the menu order (spec §8.5). */
 const GROUP: Record<ActionId, number> = {
   open: 0, openNewTab: 0, download: 1, packageDownload: 1, copyLink: 1, copyPath: 1, rename: 2, batchRename: 2,
-  copyTo: 3, moveTo: 3, cut: 3, copy: 3, delete: 4, decompress: 5, details: 5,
+  copyTo: 3, moveTo: 3, cut: 3, copy: 3, delete: 4, share: 5, decompress: 5, details: 5,
   mkdir: 6, newFile: 6, upload: 7, uploadFolder: 7, offlineDownload: 7, paste: 8, removeEmptyDirs: 8, refresh: 9, selectAll: 9,
 }
 

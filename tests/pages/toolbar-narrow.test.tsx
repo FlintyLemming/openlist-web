@@ -4,7 +4,7 @@ import type { Obj } from '~/api/types'
 
 const api = vi.hoisted(() => ({ fsList: vi.fn() }))
 vi.mock('~/api/fs', async (orig) => ({ ...(await orig<object>()), ...api }))
-vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), can: () => true }))
+vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), can: () => true, permBit: () => true }))
 
 import { Toolbar } from '~/pages/files/Toolbar'
 import { clearClip, setClip } from '~/state/clipboard'
@@ -44,7 +44,7 @@ const sheet = () => {
 describe('Toolbar on a phone (spec §15)', () => {
   it('desktop keeps every button, the view switch and the view options', () => {
     render(() => <Toolbar open={vi.fn()} />)
-    expect(buttons()).toEqual(['上传', '新增', '下载', '重命名', '复制到', '移动到', '删除', '更多', '列表', '网格', '视图选项'])
+    expect(buttons()).toEqual(['上传', '新增', '下载', '重命名', '复制到', '移动到', '删除', '分享', '更多', '列表', '网格', '视图选项'])
     expect(screen.getByRole('button', { name: '更多' }).classList.contains('icon-btn')).toBe(false)
     expect(screen.getByRole('group', { name: '视图' })).toBeTruthy()
   })
@@ -63,7 +63,7 @@ describe('Toolbar on a phone (spec §15)', () => {
     useNarrow()
     render(() => <Toolbar open={vi.fn()} />)
     expect(sheet()).toEqual([
-      '下载(off)', '重命名(off)', '复制到(off)', '移动到(off)', '删除(off)', '|',
+      '下载(off)', '重命名(off)', '复制到(off)', '移动到(off)', '删除(off)', '分享(off)', '|',
       '解压(off)', '批量重命名(off)', '复制直链(off)', '删除空文件夹', '详细信息(off)', '|',
       '全选', '刷新', '|',
       '列表', '网格', '|', '紧凑行高', '标准行高', '宽松行高',
@@ -77,7 +77,7 @@ describe('Toolbar on a phone (spec §15)', () => {
     dispatchSel({ t: 'click', name: 'f.txt' })
     setClip({ mode: 'copy', dir: '/b', names: ['x'] })
     const items = sheet()
-    expect(items.slice(0, 5)).toEqual(['下载', '重命名', '复制到', '移动到', '删除'])
+    expect(items.slice(0, 6)).toEqual(['下载', '重命名', '复制到', '移动到', '删除', '分享'])
     expect(items).toContain('详细信息')
     expect(items).toContain('粘贴')
   })

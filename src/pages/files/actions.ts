@@ -40,7 +40,7 @@ export interface ActionCtx {
 
 export type ActionId =
   | 'open' | 'openNewTab' | 'download' | 'packageDownload' | 'copyLink' | 'copyPath' | 'rename' | 'batchRename' | 'copyTo' | 'moveTo' | 'cut' | 'copy'
-  | 'paste' | 'delete' | 'decompress' | 'details' | 'mkdir' | 'newFile' | 'upload' | 'uploadFolder' | 'offlineDownload' | 'removeEmptyDirs' | 'refresh' | 'selectAll'
+  | 'paste' | 'delete' | 'share' | 'decompress' | 'details' | 'mkdir' | 'newFile' | 'upload' | 'uploadFolder' | 'offlineDownload' | 'removeEmptyDirs' | 'refresh' | 'selectAll'
 
 export interface FileAction {
   id: ActionId
@@ -97,6 +97,7 @@ const DEFS: Def[] = [
   { id: 'cut', label: 'act.cut', shortcut: `${MOD}X`, perm: (c) => c.can(Perm.Move), shape: some, run: (c) => ops.toClip(c, 'cut') },
   { id: 'copy', label: 'act.copy', shortcut: `${MOD}C`, perm: (c) => c.can(Perm.Copy), shape: some, run: (c) => ops.toClip(c, 'copy') },
   { id: 'delete', label: 'act.delete', icon: 'delete', shortcut: 'Del', perm: (c) => c.can(Perm.Remove), shape: some, run: ops.remove },
+  { id: 'share', label: 'act.share', icon: 'share', perm: (c) => (c.has ?? c.can)(Perm.Share), shape: some, run: lazyOps.shareSelection },
   {
     id: 'decompress', label: 'act.decompress', perm: (c) => c.can(Perm.Decompress),
     shape: (c) => c.target === 'file' && c.selection.length === 1 && fileKind(c.selection[0]!) === 'archive', run: ops.decompress,

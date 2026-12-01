@@ -1,0 +1,106 @@
+/* Share creation dialog (.shr-*); Task 25 appends the share browsing page (.shp-*). Tokens only, no motion. */
+.shr-files {
+  margin: 0;
+  padding: 6px 10px;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  color: var(--t1);
+}
+.shr-files li {
+  padding: 2px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shr-files .more {
+  color: var(--t3);
+}
+
+.shr-radios {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.shr-inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shr-inline > .input {
+  flex: 1;
+}
+
+.shr-date {
+  margin-top: 6px;
+  width: 100%;
+}
+.shr-num {
+  max-width: 140px;
+}
+
+.shr-hint {
+  color: var(--t3);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.shr-alert .infobar {
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--danger);
+}
+.shr-alert .infobar > .icon {
+  color: var(--danger);
+}
+
+.shr-result {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.shr-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.shr-done > .icon {
+  color: var(--ok);
+}
+
+.shr-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  color: var(--t2);
+  font-size: 12.5px;
+}
+.shr-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.shr-code code {
+  padding: 2px 8px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--t1);
+  font-family: var(--mono);
+  font-size: 13px;
+  user-select: text;
+}
+.shr-exp {
+  color: var(--t3);
+}
+
+@media (width < 768px) {
+  .shr-num {
+    max-width: none;
+  }
+}

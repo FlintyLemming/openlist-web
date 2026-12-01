@@ -1,4 +1,5 @@
 import type { zh } from './zh-CN'
+import { enShare } from './en.share'
 import { enTransfer } from './en.transfer'
 
 export const en: Record<keyof typeof zh, string> = {
@@ -132,6 +133,7 @@ export const en: Record<keyof typeof zh, string> = {
   'act.copy': 'Copy',
   'act.paste': 'Paste',
   'act.delete': 'Delete',
+  'act.share': 'Share',
   'act.decompress': 'Extract',
   'act.details': 'Details',
   'act.mkdir': 'New folder',
@@ -277,4 +279,5 @@ export const en: Record<keyof typeof zh, string> = {
   'viewer.view_failed': 'Could not open the viewer',
   'viewer.failed_hint': 'The connection may have dropped, or the site was just updated: reload the page and try again',
   ...enTransfer,
+  ...enShare,
 }

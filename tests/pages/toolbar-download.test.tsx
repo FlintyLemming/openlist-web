@@ -14,7 +14,7 @@ vi.mock('~/state/session', async (orig) => ({
   permBit: () => true,
   settingBool: (k: string) => (k === 'package_download' ? state.pkgOn : false),
 }))
-vi.mock('~/pages/files/lazyOps', () => lazy)
+vi.mock('~/pages/files/lazyOps', async (orig) => ({ ...(await orig<object>()), ...lazy }))
 vi.mock('~/pages/files/fileOps', async (orig) => ({
   ...(await orig<typeof import('~/pages/files/fileOps')>()),
   download: fops.download,
