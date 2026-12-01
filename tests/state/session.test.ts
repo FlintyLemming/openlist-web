@@ -94,6 +94,14 @@ describe('token and 401 handling', () => {
     clearToken()
     expect(localStorage.getItem('token')).toBeNull()
   })
+  it('clearing it leaves a token another tab has signed in with since', () => {
+    setToken('mine')
+    localStorage.setItem('token', 'theirs') // one token per browser: the other tab's sign-in replaced it
+    clearToken()
+    expect(token()).toBe('')
+    expect(localStorage.getItem('token')).toBe('theirs')
+    localStorage.removeItem('token')
+  })
   it('redirects to login with the current location on 401', async () => {
     history.replaceState(null, '', '/files/a?x=1')
     initRouter('/')

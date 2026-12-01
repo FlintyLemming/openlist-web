@@ -69,9 +69,11 @@ export function setToken(t: string): void {
   }
 }
 export function clearToken(): void {
+  const mine = tokenSig()
   setTokenSig('')
   try {
-    localStorage.removeItem(TOKEN_KEY)
+    // Only this tab's own: one that another tab has signed in with since is that tab's (one token per browser).
+    if (localStorage.getItem(TOKEN_KEY) === mine) localStorage.removeItem(TOKEN_KEY)
   } catch {
     // ignore
   }

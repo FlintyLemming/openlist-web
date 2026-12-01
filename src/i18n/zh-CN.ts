@@ -39,6 +39,7 @@ export const zh = {
   'theme.toggle': '切换主题',
   'session.expired': '登录已失效',
   'session.expired_unsaved': '登录已失效，修改还没有保存。在新标签页重新登录后，回到这里保存。',
+  'session.other_account': '已登录为 {next}；请在那里退出，以 {cur} 登录后再保存。修改还在这里，也可以先复制下来。',
   'session.sign_in_again': '重新登录',
   'session.sign_in_new_tab': '在新标签页登录',
   'login.title': '登录',

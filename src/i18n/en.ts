@@ -41,6 +41,7 @@ export const en: Record<keyof typeof zh, string> = {
   'theme.toggle': 'Toggle theme',
   'session.expired': 'Your session has ended',
   'session.expired_unsaved': 'Your session has ended and your changes aren’t saved. Sign in again in a new tab, then come back here to save.',
+  'session.other_account': 'Signed in as {next}. To save here, sign out there and sign in as {cur}. Your changes are still here, and you can copy them.',
   'session.sign_in_again': 'Sign in again',
   'session.sign_in_new_tab': 'Sign in in a new tab',
   'login.title': 'Sign in',
