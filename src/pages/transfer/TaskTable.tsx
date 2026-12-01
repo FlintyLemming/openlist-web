@@ -1,8 +1,10 @@
-import { createMemo, createSelector, createSignal, createUniqueId, Match, Show, Switch, type JSX } from 'solid-js'
+import { createEffect, createMemo, createSelector, createSignal, createUniqueId, Match, Show, Switch, type JSX } from 'solid-js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
+import { createTouchPress } from '~/pages/files/touch'
 import type { UploadItem } from '~/state/uploads'
+import { narrow } from '~/state/viewport'
 import { FileIcon } from '~/ui/FileIcon'
 import { Icon } from '~/ui/Icon'
 import { VirtualList, type VirtualListApi } from '~/ui/VirtualList'
@@ -35,6 +37,7 @@ export interface TaskTableProps {
   onSelect: (a: SelAction) => void
   onToggleGroup: (key: string) => void
   onRowOp: (op: Op, row: Row) => void
+  onRowTap?: (row: Row) => void
   onCopyLink: (url: string) => void
   onKeyDown: (e: KeyboardEvent) => void
   onContextMenu: (e: MouseEvent, row: Row | null, at?: { x: number; y: number }) => void
@@ -47,12 +50,34 @@ export function TaskTable(props: TaskTableProps) {
   let vl: VirtualListApi | undefined
   const uid = createUniqueId()
   const [kbd, setKbd] = createSignal(false)
+  const [selecting, setSelecting] = createSignal(false)
   const isCursor = createSelector(() => props.sel.cursor)
+
+  let pointer = 'mouse'
+  const touched = (e: MouseEvent) => {
+    const p = (e as PointerEvent).pointerType
+    return p ? p === 'touch' : pointer === 'touch'
+  }
+  const toggleTouch = (key: string) => {
+    props.onSelect({ t: 'toggle', name: key })
+    setSelecting(props.sel.selected.size > 0)
+  }
+  const press = createTouchPress((key) => {
+    if (selecting() && props.sel.selected.size) return toggleTouch(key)
+    props.onSelect({ t: 'click', name: key })
+    setSelecting(props.sel.selected.size > 0)
+  })
+  createEffect(() => {
+    if (props.sel.selected.size === 0) setSelecting(false)
+  })
+
   const tracks = () =>
-    props.admin
-      ? '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px 88px'
-      : '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px'
-  const minW = () => (props.admin ? 902 : 814)
+    narrow()
+      ? '32px minmax(120px, 1fr) 76px 96px'
+      : props.admin
+        ? '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px 88px'
+        : '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px'
+  const minW = () => (narrow() ? 324 : props.admin ? 902 : 814)
   const cursorIdx = () => (props.sel.cursor ? props.rows.findIndex((v) => v.row.key === props.sel.cursor) : -1)
 
   const header = (
@@ -61,12 +86,14 @@ export function TaskTable(props: TaskTableProps) {
       <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_name')}</span></div>
       <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_state')}</span></div>
       <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_progress')}</span></div>
-      <div class="ft-h r" role="columnheader"><span class="ft-hb plain">{t('transfer.col_speed')}</span></div>
-      <div class="ft-h r" role="columnheader"><span class="ft-hb plain">{t('transfer.col_eta')}</span></div>
-      <div class="ft-h r" role="columnheader"><span class="ft-hb plain">{t('transfer.col_size')}</span></div>
-      <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_dest')}</span></div>
-      <Show when={props.admin}>
-        <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_creator')}</span></div>
+      <Show when={!narrow()}>
+        <div class="ft-h r" role="columnheader"><span class="ft-hb plain">{t('transfer.col_speed')}</span></div>
+        <div class="ft-h r" role="columnheader"><span class="ft-hb plain">{t('transfer.col_eta')}</span></div>
+        <div class="ft-h r" role="columnheader"><span class="ft-hb plain">{t('transfer.col_size')}</span></div>
+        <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_dest')}</span></div>
+        <Show when={props.admin}>
+          <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_creator')}</span></div>
+        </Show>
       </Show>
     </div>
   )
@@ -98,12 +125,27 @@ export function TaskTable(props: TaskTableProps) {
               role="row"
               aria-rowindex={i + 2}
               aria-selected={selected()}
+              onPointerDown={(e) => {
+                pointer = e.pointerType || 'mouse'
+                if (pointer === 'touch') press.start(e, key())
+                else press.reset()
+              }}
               onMouseDown={(e) => {
                 setKbd(false)
                 if (!(e.target as Element).closest('button, a, input')) root.focus({ preventScroll: true })
               }}
-              onClick={(e) => props.onSelect(pointerAction(e, key()))}
+              onClick={(e) => {
+                if (press.takeClick()) return
+                if (!touched(e)) return props.onSelect(pointerAction(e, key()))
+                if (selecting() || (e.target as Element).closest('.ft-ck')) return toggleTouch(key())
+                if (!(e.target as Element).closest('button, a, input')) props.onRowTap?.(row())
+              }}
               onContextMenu={(e) => {
+                if (press.contextMenu(e)) {
+                  e.preventDefault()
+                  e.stopPropagation()
+                  return
+                }
                 e.preventDefault()
                 e.stopPropagation()
                 root.focus({ preventScroll: true })
@@ -119,7 +161,9 @@ export function TaskTable(props: TaskTableProps) {
                   checked={selected()}
                   onClick={(e) => {
                     e.stopPropagation()
-                    props.onSelect({ t: 'toggle', name: key() })
+                    if (press.takeClick()) return e.preventDefault()
+                    if (touched(e)) toggleTouch(key())
+                    else props.onSelect({ t: 'toggle', name: key() })
                   }}
                 />
               </div>
@@ -162,21 +206,10 @@ export function TaskTable(props: TaskTableProps) {
               </div>
               <Switch>
                 <Match when={kind() === 'task'}>
-                  <TaskRowCells
-                    row={asTask()}
-                    speed={props.speedOf(asTask().key) ?? ZERO_SPEED}
-                    admin={props.admin}
-                    onOp={props.onRowOp}
-                    onCopyLink={props.onCopyLink}
-                  />
+                  <TaskRowCells row={asTask()} speed={props.speedOf(asTask().key) ?? ZERO_SPEED} admin={props.admin} onOp={props.onRowOp} onCopyLink={props.onCopyLink} />
                 </Match>
                 <Match when={kind() === 'group'}>
-                  <GroupRowCells
-                    row={asGroup()}
-                    speed={props.speedOf(asGroup().key) ?? ZERO_SPEED}
-                    admin={props.admin}
-                    onOp={props.onRowOp}
-                  />
+                  <GroupRowCells row={asGroup()} speed={props.speedOf(asGroup().key) ?? ZERO_SPEED} admin={props.admin} onOp={props.onRowOp} />
                 </Match>
                 <Match when={kind() === 'local'}>
                   <LocalRowCells row={asLocal()} getItem={props.localOf} admin={props.admin} onOp={props.onRowOp} />
@@ -203,7 +236,7 @@ export function TaskTable(props: TaskTableProps) {
     <div
       ref={root}
       class="ft tt"
-      classList={{ kbd: kbd(), 'has-cur': cursorIdx() >= 0 }}
+      classList={{ kbd: kbd(), 'has-cur': cursorIdx() >= 0, selecting: selecting() }}
       role="grid"
       aria-label={t('transfer.list')}
       aria-multiselectable="true"
@@ -229,10 +262,9 @@ export function TaskTable(props: TaskTableProps) {
     <div
       ref={box}
       class="fv"
+      onPointerDown={(e) => { pointer = e.pointerType || 'mouse'; if (pointer !== 'touch') press.reset() }}
       onClick={(e) => {
-        if (!(e.target as Element).closest('.tt-row, button, a, input, [role="columnheader"]')) {
-          props.onSelect({ t: 'clear' })
-        }
+        if (!(e.target as Element).closest('.tt-row, button, a, input, [role="columnheader"]')) props.onSelect({ t: 'clear' })
       }}
     >
       <VirtualList
@@ -246,14 +278,8 @@ export function TaskTable(props: TaskTableProps) {
           vl = api
           props.ref?.({
             el: root,
-            reveal: (key) => {
-              const i = props.rows.findIndex((v) => v.row.key === key)
-              if (i >= 0) vl?.scrollToIndex(i)
-            },
-            page: () => {
-              const h = box.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0
-              return Math.max(1, Math.floor((h - ROW_H) / ROW_H) - 1)
-            },
+            reveal: (key) => { const i = props.rows.findIndex((v) => v.row.key === key); if (i >= 0) vl?.scrollToIndex(i) },
+            page: () => Math.max(1, Math.floor(((box.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0) - ROW_H) / ROW_H) - 1),
           })
         }}
       />

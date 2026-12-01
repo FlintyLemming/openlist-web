@@ -7,6 +7,7 @@ import { isAdmin } from '~/state/session'
 import { tasks } from '~/state/tasks'
 import { uploadQueue } from '~/state/uploads'
 import { StatusDot } from '~/ui/Feedback'
+import { Select } from '~/ui/Field'
 import { Icon, type IconName } from '~/ui/Icon'
 import { SIDE_ALWAYS, toolLabel, TOOLS, toolStatus, type ToolStatus } from './tools'
 
@@ -118,5 +119,21 @@ export function TransferSide(props: TransferSideProps) {
         </a>
       </Show>
     </aside>
+  )
+}
+
+/** Phone top category selector replacing TransferSide below 768px (spec §15). */
+export function TransferCatSelect(props: { active: Category; onDownloaders?: boolean }) {
+  const options = createMemo(() => {
+    const base = CATS.map((c) => ({ value: c.href, label: t(c.label) }))
+    if (isAdmin()) base.push({ value: '/@transfer/downloaders', label: t('dl.title') })
+    return base
+  })
+  const value = () =>
+    props.onDownloaders ? '/@transfer/downloaders' : (CATS.find((c) => c.id === props.active)?.href ?? '/@transfer')
+  return (
+    <div class="tr-cat-bar">
+      <Select aria-label={t('transfer.category')} value={value()} options={options()} onChange={(href) => navigate(href)} />
+    </div>
   )
 }

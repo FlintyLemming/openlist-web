@@ -21,6 +21,7 @@ export const enTransfer: Record<keyof typeof zhTransfer, string> = {
   'task.group_files': '· {n} {n|file|files}',
   'task.expand_group': 'Expand or collapse group',
   'transfer.tasks': 'Tasks',
+  'transfer.category': 'Category',
   'transfer.cat_all': 'All',
   'transfer.cat_offline': 'Offline downloads',
   'transfer.cat_upload': 'Uploads',

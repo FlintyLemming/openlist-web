@@ -265,10 +265,33 @@
 }
 
 @media (width < 768px) {
+  .dlg-row {
+    flex-wrap: wrap;
+  }
+  .dlg-k {
+    width: 100%;
+  }
+  .dlg-sel,
+  .dlg-sel .select {
+    width: 100%;
+  }
+  .dlg-note {
+    margin-left: 0;
+  }
   .dl-page {
     padding: 14px;
   }
   .dl-grid {
     grid-template-columns: 1fr;
+  }
+  .dl-secret-row,
+  .dl-folder-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (width < 768px) and (pointer: coarse) {
+  .dlg-links {
+    font-size: 16px;
   }
 }

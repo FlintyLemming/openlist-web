@@ -192,3 +192,42 @@
   font-size: 12.5px;
   color: var(--t3);
 }
+
+/* Phone category bar and narrow transfer adjustments */
+.tr-cat-bar {
+  flex-shrink: 0;
+  padding: 8px 8px 4px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line2);
+}
+.tr-cat-bar .select,
+.tr-cat-bar .select select {
+  width: 100%;
+}
+
+@media (width < 768px) {
+  .tr-bar {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .tr-bar .btn {
+    padding: 0 8px;
+    flex-shrink: 0;
+  }
+  .tr-bar .seg {
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tr-bar .seg-item {
+    padding: 0 6px;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .tt-pb {
+    gap: 4px;
+  }
+  .tt-pb .p {
+    width: 30px;
+  }
+}

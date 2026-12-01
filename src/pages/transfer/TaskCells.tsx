@@ -6,6 +6,7 @@ import { etaParts } from '~/lib/speed'
 import { canCancel, canDelete, canRetry, phaseOf } from '~/lib/task-state'
 import { hrefFor, navigate } from '~/state/router'
 import type { UploadItem } from '~/state/uploads'
+import { narrow } from '~/state/viewport'
 import { Button } from '~/ui/Button'
 import { ProgressBar } from '~/ui/Feedback'
 import { Icon } from '~/ui/Icon'
@@ -143,21 +144,20 @@ export function TaskRowCells(props: {
           </Show>
         </Show>
       </div>
-      <Show
-        when={phase() !== 'failed'}
-        fallback={<FailedActions actions={failedActs()} />}
-      >
-        <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
-        <div class="ft-c m r" role="gridcell">
-          <Show when={st() === 2} fallback={phase() === 'running' && !isWaiting() ? formatEta(props.speed.eta) : '—'}>
-            <span title={t('task.elapsed')}>{formatElapsed(tk().start_time, tk().end_time)}</span>
-          </Show>
-        </div>
-        <div class="ft-c m r" role="gridcell">{sizeText()}</div>
-      </Show>
-      <DestCell dest={props.row.dest} done={st() === 2} />
-      <Show when={props.admin}>
-        <div class="ft-c m" role="gridcell">{tk().creator || '—'}</div>
+      <Show when={!narrow()}>
+        <Show when={phase() !== 'failed'} fallback={<FailedActions actions={failedActs()} />}>
+          <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
+          <div class="ft-c m r" role="gridcell">
+            <Show when={st() === 2} fallback={phase() === 'running' && !isWaiting() ? formatEta(props.speed.eta) : '—'}>
+              <span title={t('task.elapsed')}>{formatElapsed(tk().start_time, tk().end_time)}</span>
+            </Show>
+          </div>
+          <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+        </Show>
+        <DestCell dest={props.row.dest} done={st() === 2} />
+        <Show when={props.admin}>
+          <div class="ft-c m" role="gridcell">{tk().creator || '—'}</div>
+        </Show>
       </Show>
     </>
   )
@@ -205,14 +205,16 @@ export function GroupRowCells(props: {
           </div>
         </Show>
       </div>
-      <Show when={phase() !== 'failed'} fallback={<FailedActions actions={failedActs()} />}>
-        <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
-        <div class="ft-c m r" role="gridcell">{props.row.state === 1 ? formatEta(props.speed.eta) : '—'}</div>
-        <div class="ft-c m r" role="gridcell">{sizeText()}</div>
-      </Show>
-      <DestCell dest={props.row.dest} done={props.row.state === 2} />
-      <Show when={props.admin}>
-        <div class="ft-c m" role="gridcell">{props.row.members[0]?.task.creator || '—'}</div>
+      <Show when={!narrow()}>
+        <Show when={phase() !== 'failed'} fallback={<FailedActions actions={failedActs()} />}>
+          <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
+          <div class="ft-c m r" role="gridcell">{props.row.state === 1 ? formatEta(props.speed.eta) : '—'}</div>
+          <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+        </Show>
+        <DestCell dest={props.row.dest} done={props.row.state === 2} />
+        <Show when={props.admin}>
+          <div class="ft-c m" role="gridcell">{props.row.members[0]?.task.creator || '—'}</div>
+        </Show>
       </Show>
     </>
   )
@@ -274,14 +276,16 @@ export function LocalRowCells(props: {
               </Show>
             </Show>
           </div>
-          <Show when={it().status !== 'error'} fallback={<FailedActions actions={failedActs()} />}>
-            <div class="ft-c m r" role="gridcell">{it().status === 'uploading' ? formatSpeed(it().speed) : '—'}</div>
-            <div class="ft-c m r" role="gridcell">{formatEta(eta())}</div>
-            <div class="ft-c m r" role="gridcell">{sizeText()}</div>
-          </Show>
-          <DestCell dest={dest()} done={it().status === 'done'} />
-          <Show when={props.admin}>
-            <div class="ft-c m" role="gridcell">—</div>
+          <Show when={!narrow()}>
+            <Show when={it().status !== 'error'} fallback={<FailedActions actions={failedActs()} />}>
+              <div class="ft-c m r" role="gridcell">{it().status === 'uploading' ? formatSpeed(it().speed) : '—'}</div>
+              <div class="ft-c m r" role="gridcell">{formatEta(eta())}</div>
+              <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+            </Show>
+            <DestCell dest={dest()} done={it().status === 'done'} />
+            <Show when={props.admin}>
+              <div class="ft-c m" role="gridcell">—</div>
+            </Show>
           </Show>
         </>
       )}

@@ -19,6 +19,7 @@ export const zhTransfer = {
   'task.group_files': '· {n} 个文件',
   'task.expand_group': '展开或收起分组',
   'transfer.tasks': '任务',
+  'transfer.category': '分类',
   'transfer.cat_all': '全部',
   'transfer.cat_offline': '离线下载',
   'transfer.cat_upload': '上传',

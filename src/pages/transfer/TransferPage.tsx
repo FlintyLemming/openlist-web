@@ -11,16 +11,18 @@ import { navigate } from '~/state/router'
 import { account, isAdmin, me } from '~/state/session'
 import { pollAllowed, tasks, watchTasks } from '~/state/tasks'
 import { uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
+import { narrow } from '~/state/viewport'
 import { setFocusHome } from '~/ui/focus'
-import { openMenu } from '~/ui/Menu'
+import { openMenu, openSheet } from '~/ui/Menu'
 import { Downloaders } from './Downloaders'
 import type { SpeedInfo } from './TaskCells'
 import { TaskTable, type TaskTableApi } from './TaskTable'
 import { TaskToolbar } from './TaskToolbar'
-import { TransferSide } from './TransferSide'
+import { TransferCatSelect, TransferSide } from './TransferSide'
 import { TransferStatus } from './TransferStatus'
 import { categoryOfSub, filterCounts, groupBytes, localPhase, taskRows, visibleRows, withLocal, type Row } from './rows'
 import { allows, buildTaskMenu, confirmAndClear, confirmAndRunOp, picked, pickedRow } from './taskOps'
+import { buildTaskSheet } from './taskSheet'
 
 const ZERO_SPEED: SpeedInfo = { speed: 0, eta: null }
 
@@ -193,6 +195,11 @@ export default function TransferPage(props: { sub: string }) {
     const items = buildTaskMenu(currentPicked(), destOfRow(row))
     if (items.length) openMenu(at ?? { x: e.clientX, y: e.clientY }, items, { keyboard: !!at })
   }
+  const onRowTap = (row: Row) => {
+    const items = buildTaskSheet(row, speedOf(row.key), row.kind === 'local' ? localOf(row.id) : undefined)
+    const label = row.kind === 'local' ? (localOf(row.id)?.name ?? '') : row.name
+    if (items.length) openSheet(items, label)
+  }
 
   const onKeyDown = (e: KeyboardEvent) => {
     const curKey = sel().cursor
@@ -231,8 +238,13 @@ export default function TransferPage(props: { sub: string }) {
 
   return (
     <div class="tr">
-      <TransferSide active={cat()} onDownloaders={isDownloaders()} ready={dlReady()} values={dlValues()} />
+      <Show when={!narrow()}>
+        <TransferSide active={cat()} onDownloaders={isDownloaders()} ready={dlReady()} values={dlValues()} />
+      </Show>
       <section class="tr-main">
+        <Show when={narrow()}>
+          <TransferCatSelect active={cat()} onDownloaders={isDownloaders()} />
+        </Show>
         <Show
           when={!isDownloaders()}
           fallback={
@@ -267,6 +279,7 @@ export default function TransferPage(props: { sub: string }) {
             onSelect={onSelect}
             onToggleGroup={(k) => setGroupOpen(k)}
             onRowOp={(op, r) => void confirmAndRunOp(op, pickedRow(r))}
+            onRowTap={onRowTap}
             onCopyLink={(url) => void copyLines([url])}
             onKeyDown={onKeyDown}
             onContextMenu={onContextMenu}
