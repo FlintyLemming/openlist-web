@@ -1,4 +1,4 @@
-import { createEffect, createSelector, createSignal, createUniqueId, onCleanup, Show } from 'solid-js'
+import { createEffect, createSelector, createSignal, createUniqueId, onCleanup, Show, type JSX } from 'solid-js'
 import type { Obj } from '~/api/types'
 import { t, type DictKey } from '~/i18n'
 import { fileKind, typeLabel } from '~/lib/filetype'
@@ -38,6 +38,7 @@ const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
  */
 export function FileTable(props: FileViewProps) {
   let root!: HTMLDivElement
+  let box!: HTMLDivElement
   let vl: VirtualListApi | undefined
   const uid = createUniqueId()
   const ev = createViewEvents(props, () => root, '.ft-row')
@@ -204,11 +205,13 @@ export function FileTable(props: FileViewProps) {
     const cb = props.onNearEnd
     if (!cb) return
     void props.objs // re-observe on every change so the next report is fresh, never a stale "still near"
-    onCleanup(observeNearEnd(root.querySelector('.ft-body')!, end, 5 * rh(), cb))
+    onCleanup(observeNearEnd(box.querySelector('.ft-body')!, end, 5 * rh(), cb))
   })
 
   const cursorAt = () => ev.indexOf(props.sel.cursor)
-  return (
+  // The grid is the column header and the rows; the folder's header text, the readme and 加载更多 scroll with them but
+  // sit beside it (a grid holds rows only).
+  const grid = (rows: JSX.Element) => (
     <div
       ref={root}
       class="ft"
@@ -220,24 +223,31 @@ export function FileTable(props: FileViewProps) {
       aria-activedescendant={cursorAt() >= 0 ? `${uid}-${cursorAt()}` : undefined}
       tabindex="0"
       style={{ '--ft-cols': tracks(), '--ft-min': `${minWidth()}px`, '--ft-rh': `${rh()}px` }}
-      onKeyDown={ev.rootEvents.onKeyDown}
-      onFocus={ev.rootEvents.onFocus}
-      onPointerDown={ev.rootEvents.onPointerDown}
-      onMouseDown={ev.rootEvents.onMouseDown}
-      onClick={ev.rootEvents.onClick}
-      onContextMenu={ev.rootEvents.onContextMenu}
+      onKeyDown={ev.gridEvents.onKeyDown}
+      onFocus={ev.gridEvents.onFocus}
+    >
+      {header}
+      {rows}
+    </div>
+  )
+  return (
+    <div
+      ref={box}
+      class="fv"
+      tabindex="-1"
+      onFocus={ev.areaEvents.onFocus}
+      onPointerDown={ev.areaEvents.onPointerDown}
+      onMouseDown={ev.areaEvents.onMouseDown}
+      onClick={ev.areaEvents.onClick}
+      onContextMenu={ev.areaEvents.onContextMenu}
     >
       <VirtualList
         class="ft-body"
         count={props.objs.length}
         rowHeight={rh()}
         stickyTop={HEAD_H}
-        before={
-          <>
-            {props.before}
-            {header}
-          </>
-        }
+        before={props.before}
+        wrap={grid}
         after={
           <>
             {end}
@@ -255,7 +265,7 @@ export function FileTable(props: FileViewProps) {
               if (i >= 0) vl?.scrollToIndex(i)
             },
             metrics: () => {
-              const h = root.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0
+              const h = box.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0
               return { page: Math.max(1, Math.floor((h - HEAD_H) / rh()) - 1) }
             },
             focus: ev.focus,

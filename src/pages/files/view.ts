@@ -11,8 +11,11 @@ export interface FileViewProps {
   dispatch: (a: SelAction) => void
   hrefOf: (o: Obj) => string
   onOpen: (o: Obj) => void
-  /** Right click on an item, or on the empty area (`null`). The view has already kept the browser menu away. */
-  onContextMenu?: (e: MouseEvent, o: Obj | null) => void
+  /**
+   * Right click on an item, or on the empty area (`null`). The view has already kept the browser menu away. `at` is set
+   * when the keyboard asked (the Menu key, Shift+F10): where the menu goes, by the row it is for.
+   */
+  onContextMenu?: (e: MouseEvent, o: Obj | null, at?: { x: number; y: number }) => void
   /** Keys pressed while the list itself has focus. */
   onKeyDown?: (e: KeyboardEvent) => void
   /** Reports whether the end of the list is within 5 rows of the viewport (auto load more). */
@@ -56,7 +59,9 @@ export function readmeSelection(): Selection | null {
 }
 
 /**
- * Pointer, focus and keyboard behaviour shared by the table and the grid. `item` is the item element selector.
+ * Pointer, focus and keyboard behaviour shared by the table and the grid. `root` is the role=grid element (it takes the
+ * focus and the keys); `item` is the item element selector. `gridEvents` go on the grid, `areaEvents` on the element
+ * around the whole scroll area, whose folder header, readme and 加载更多 stay outside the grid (they are not rows).
  * Touch (spec §8.4): a tap opens, a long press enters multi-select, where taps toggle. Mouse and pen keep the desktop rules.
  */
 export function createViewEvents(props: FileViewProps, root: () => HTMLElement, item: string) {
@@ -101,11 +106,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     if (props.sel.selected.size === 0) setTouchSelecting(false)
   })
 
-  const rootEvents = {
-    onPointerDown(e: PointerEvent) {
-      pointer = e.pointerType || 'mouse'
-      if (pointer !== 'touch') press.reset()
-    },
+  const gridEvents = {
     onKeyDown(e: KeyboardEvent) {
       if (e.target !== e.currentTarget) return // header buttons handle their own keys
       if (!MODIFIERS.has(e.key)) setKbd(true)
@@ -113,6 +114,45 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
     onFocus() {
       if (!scripted && focusVisible()) setKbd(true) // tabbed in
+    },
+  }
+
+  /** What the Menu key acts on: the selection (at the cursor when it is selected), else the cursor's item. */
+  const keyTarget = (): string | null => {
+    const s = props.sel
+    if (s.selected.size) return s.cursor !== null && s.selected.has(s.cursor) ? s.cursor : (props.objs.find((o) => s.selected.has(o.name))?.name ?? null)
+    return indexOf(s.cursor) >= 0 ? s.cursor : null
+  }
+  const keyMenu = (e: MouseEvent) => {
+    e.preventDefault()
+    const name = keyTarget()
+    const o = name === null ? null : (props.objs[indexOf(name)] ?? null)
+    const row = o && root().querySelector(`${item}.${name === props.sel.cursor ? 'cur' : 'sel'}`)
+    const r = (row ?? root().closest('.vlist') ?? root()).getBoundingClientRect()
+    props.onContextMenu!(e, o, row ? { x: r.left + Math.min(40, r.width / 2), y: r.bottom } : { x: r.left + 8, y: r.top + 8 })
+  }
+
+  // A press on blank space or on the readme's text focuses the area (it can take focus, Tab cannot); the grid gets it,
+  // and with it the keys, once the press is over: moving focus during the press stops the browser selecting text.
+  let pressing = false
+  const pressOver = () => {
+    pressing = false
+    window.removeEventListener('pointerup', pressOver, true)
+    window.removeEventListener('pointercancel', pressOver, true)
+    if (document.activeElement === root().closest('.fv')) focus()
+  }
+  const areaEvents = {
+    onFocus(e: FocusEvent) {
+      if (e.target === e.currentTarget && !pressing) focus()
+    },
+    onPointerDown(e: PointerEvent) {
+      pointer = e.pointerType || 'mouse'
+      if (pointer !== 'touch') press.reset()
+      if (!pressing) {
+        pressing = true
+        window.addEventListener('pointerup', pressOver, true)
+        window.addEventListener('pointercancel', pressOver, true)
+      }
     },
     onMouseDown() {
       setKbd(false)
@@ -124,6 +164,8 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
       const t = e.target as Element
       if (t.closest('[role="columnheader"], .ft-head') || !props.onContextMenu) return // the header has its own menu
       if (t.closest(TEXT_BLOCK)) return // Copy, Copy link address: the browser's menu
+      // The Menu key or Shift+F10 on the focused list: the browser sends it to the grid itself (rows are not focused).
+      if (t === root()) return keyMenu(e)
       if (!t.closest(item)) {
         e.preventDefault()
         props.onContextMenu(e, null)
@@ -181,7 +223,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
   })
 
-  return { kbd, indexOf, focus, rootEvents, itemEvents, checkEvents }
+  return { kbd, indexOf, focus, gridEvents, areaEvents, itemEvents, checkEvents }
 }
 
 /** Calls `cb` as `target` enters or leaves the band `margin` px below `root`'s viewport; stopping reports false. */

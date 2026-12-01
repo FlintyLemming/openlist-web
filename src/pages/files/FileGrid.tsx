@@ -1,4 +1,4 @@
-import { createEffect, createSelector, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js'
+import { createEffect, createSelector, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { FileIcon } from '~/ui/FileIcon'
@@ -15,6 +15,7 @@ const ROW_H = 140
 /** Thumbnail view (spec §8.3): fixed 120×132 tiles, virtualized by row; same selection rules as the table. */
 export function FileGrid(props: FileViewProps) {
   let root!: HTMLDivElement
+  let box!: HTMLDivElement
   let body: HTMLElement | undefined
   let vl: VirtualListApi | undefined
   const uid = createUniqueId()
@@ -71,13 +72,13 @@ export function FileGrid(props: FileViewProps) {
     const cb = props.onNearEnd
     if (!cb) return
     void props.objs // re-observe on every change so the next report is fresh, never a stale "still near"
-    onCleanup(observeNearEnd(root.querySelector('.fg-body')!, end, 5 * ROW_H, cb))
+    onCleanup(observeNearEnd(box.querySelector('.fg-body')!, end, 5 * ROW_H, cb))
   })
 
   const cursorAt = () => ev.indexOf(props.sel.cursor)
   const mounted = (api: VirtualListApi) => {
     vl = api
-    body = root.querySelector<HTMLElement>('.fg-body')!
+    body = box.querySelector<HTMLElement>('.fg-body')!
     const measure = () => setWidth(body!.clientWidth)
     measure()
     if (typeof ResizeObserver !== 'undefined') {
@@ -94,7 +95,8 @@ export function FileGrid(props: FileViewProps) {
     })
   }
 
-  return (
+  // The grid is the rows of tiles; the folder's header text, the readme and 加载更多 sit beside it (see FileTable).
+  const grid = (rowsEl: JSX.Element) => (
     <div
       ref={root}
       class="fg"
@@ -105,18 +107,29 @@ export function FileGrid(props: FileViewProps) {
       aria-rowcount={rows()}
       aria-activedescendant={cursorAt() >= 0 ? `${uid}-${cursorAt()}` : undefined}
       tabindex="0"
-      onKeyDown={ev.rootEvents.onKeyDown}
-      onFocus={ev.rootEvents.onFocus}
-      onPointerDown={ev.rootEvents.onPointerDown}
-      onMouseDown={ev.rootEvents.onMouseDown}
-      onClick={ev.rootEvents.onClick}
-      onContextMenu={ev.rootEvents.onContextMenu}
+      onKeyDown={ev.gridEvents.onKeyDown}
+      onFocus={ev.gridEvents.onFocus}
+    >
+      {rowsEl}
+    </div>
+  )
+  return (
+    <div
+      ref={box}
+      class="fv"
+      tabindex="-1"
+      onFocus={ev.areaEvents.onFocus}
+      onPointerDown={ev.areaEvents.onPointerDown}
+      onMouseDown={ev.areaEvents.onMouseDown}
+      onClick={ev.areaEvents.onClick}
+      onContextMenu={ev.areaEvents.onContextMenu}
     >
       <VirtualList
         class="fg-body"
         count={rows()}
         rowHeight={ROW_H}
         before={props.before}
+        wrap={grid}
         after={
           <>
             {end}

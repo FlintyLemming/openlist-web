@@ -14,6 +14,11 @@ export function VirtualList(props: {
   after?: JSX.Element
   /** Height of sticky content pinned to the top of the viewport (a header in `before`); scrollToIndex keeps rows below it. */
   stickyTop?: number
+  /**
+   * Puts the rows in an element of the caller's (a role=grid with its own header row) between `before` and `after`,
+   * which stay outside it. It must not be positioned: row offsets are measured from the scroll box.
+   */
+  wrap?: (rows: JSX.Element) => JSX.Element
   ref?: (api: VirtualListApi) => void
 }) {
   let box!: HTMLDivElement
@@ -53,16 +58,20 @@ export function VirtualList(props: {
     return Array.from({ length: end - start }, (_, k) => start + k)
   })
 
+  const rows = (
+    <div
+      ref={area}
+      class="vlist-area"
+      style={{ height: `${props.count * props.rowHeight}px`, 'padding-top': `${range().start * props.rowHeight}px` }}
+    >
+      <For each={indices()}>{(i) => props.renderRow(i)}</For>
+    </div>
+  )
+  const wrap = props.wrap
   return (
     <div ref={box} class={['vlist', props.class ?? ''].filter(Boolean).join(' ')} onScroll={sync}>
       {props.before}
-      <div
-        ref={area}
-        class="vlist-area"
-        style={{ height: `${props.count * props.rowHeight}px`, 'padding-top': `${range().start * props.rowHeight}px` }}
-      >
-        <For each={indices()}>{(i) => props.renderRow(i)}</For>
-      </div>
+      {wrap ? wrap(rows) : rows}
       {props.after}
     </div>
   )

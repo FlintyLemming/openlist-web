@@ -74,7 +74,7 @@ describe('text in the folder readme and header can be copied (F11)', () => {
     expect(fireEvent.contextMenu(await screen.findByText('解压密码：abc123'))).toBe(true)
     expect(fireEvent.contextMenu(screen.getByText('HEADERTEXT'))).toBe(true)
     expect(document.querySelector('[role=menu]')).toBeNull()
-    expect(fireEvent.contextMenu(list())).toBe(false) // the blank area still has the folder menu
+    expect(fireEvent.contextMenu(document.querySelector('.fv')!)).toBe(false) // the blank area still has the folder menu
   })
 
   it('once the list is used again the shortcuts act on files', async () => {

@@ -1,10 +1,14 @@
-/* File table and grid (spec §6.4, §8.3; synology.html variant B). */
-.ft,
-.fg {
+/* File table and grid (spec §6.4, §8.3; synology.html variant B). .fv is the whole scroll area; the role=grid .ft / .fg
+   inside it holds the column header and the rows, beside the folder's header text and readme (F45). */
+.fv {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  outline: none;
+}
+.ft,
+.fg {
   outline: none;
 }
 .ft-body,

@@ -112,14 +112,15 @@ export function FilePage() {
   // Paste goes to the folder on screen, whatever is selected.
   const act = (id: ActionId) => void runAction(id, buildCtx(open, id === 'paste' ? 'blank' : undefined))
   const onKeyDown = createListKeys({ view: () => view, open, up, act })
-  const onContextMenu = (e: MouseEvent, o: Obj | null) => {
+  // `at`: asked from the keyboard (the Menu key, Shift+F10), for the selection: it stays, and the menu starts on its first item.
+  const onContextMenu = (e: MouseEvent, o: Obj | null, at?: { x: number; y: number }) => {
     if (o) {
       if (!sel().selected.has(o.name)) dispatchSel({ t: 'click', name: o.name })
     } else dispatchSel({ t: 'clear' })
     const items = contextMenu(buildCtx(open))
     // A touch long press on the blank area (Android) gets the bottom sheet, as touch menus do (spec §8.4).
     if (items.length && (e as PointerEvent).pointerType === 'touch') openSheet(items)
-    else if (items.length) openMenu({ x: e.clientX, y: e.clientY }, items)
+    else if (items.length) openMenu(at ?? { x: e.clientX, y: e.clientY }, items, { keyboard: !!at })
   }
 
   // Auto load more: each fresh report that the list end is in view asks for one more page.
