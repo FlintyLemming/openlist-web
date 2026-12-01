@@ -1,4 +1,4 @@
-import type { Accessor } from 'solid-js'
+import { createSignal, type Accessor } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { uploadFile } from '~/api/multipart'
 import { NetworkError, type UploadHooks, type UploadOpts } from '~/api/upload'
@@ -58,26 +58,46 @@ export function createUploadQueue(deps: {
   const max = deps.max ?? MAX_CONCURRENT
   const accountNow = deps.account ?? (() => '')
   const [state, setState] = createStore<{ items: UploadItem[] }>({ items: [] })
+  const [active, setActive] = createSignal(0)
   /** What an item needs to run again; `ctrl` belongs to its current attempt, `owner` is the account that queued it. */
   const jobs = new Map<string, { file: File; o: { overwrite: boolean; asTask: boolean }; owner: string; ctrl?: AbortController }>()
+  const pos = new Map<string, number>()
   let seq = 0
+  let running = 0
+  let nextPending = 0
 
-  const find = (id: string) => state.items.find((i) => i.id === id)
-  const patch = (id: string, p: Partial<UploadItem>) => setState('items', (i) => i.id === id, p)
+  const rebuildPos = () => {
+    pos.clear()
+    for (let i = 0; i < state.items.length; i++) pos.set(state.items[i]!.id, i)
+  }
+  const find = (id: string) => {
+    const i = pos.get(id)
+    return i === undefined ? undefined : state.items[i]
+  }
+  const patch = (id: string, p: Partial<UploadItem>) => {
+    const i = pos.get(id)
+    if (i === undefined) return
+    const prev = state.items[i]!.status
+    if (p.status !== undefined && p.status !== prev) {
+      running += (isRunning(p.status) ? 1 : 0) - (isRunning(prev) ? 1 : 0)
+      const da = (isActive(p.status) ? 1 : 0) - (isActive(prev) ? 1 : 0)
+      if (da !== 0) setActive((n) => n + da)
+    }
+    setState('items', i, p)
+  }
 
   const uploads: Accessor<UploadItem[]> = () => state.items
-  const activeCount: Accessor<number> = () => state.items.reduce((n, i) => n + (isActive(i.status) ? 1 : 0), 0)
+  const activeCount: Accessor<number> = active
 
   function pump(): void {
-    let running = state.items.filter((i) => isRunning(i.status)).length
-    for (const it of state.items) {
-      if (running >= max) return
+    while (running < max && nextPending < state.items.length) {
+      const it = state.items[nextPending]!
+      nextPending++
       if (it.status !== 'pending') continue
       if (jobs.get(it.id)?.owner !== accountNow()) {
         patch(it.id, { status: 'error', speed: 0, error: t('upload.signed_out') })
         continue
       }
-      running++
       void run(it.id)
     }
   }
@@ -102,6 +122,7 @@ export function createUploadQueue(deps: {
       })
       if (!live()) return
       patch(id, { status: 'done', progress: 100, speed: 0 })
+      jobs.delete(id) // finished uploads cannot be retried: drop the File reference
       for (const d of foldersTouched(it.dir, it.relPath)) deps.onFinished(d)
     } catch (e) {
       if (live()) patch(id, { status: 'error', speed: 0, error: messageOf(e) })
@@ -113,12 +134,15 @@ export function createUploadQueue(deps: {
 
   function enqueue(files: { file: File; relPath: string }[], targetDir: string, o: { overwrite: boolean; asTask: boolean }): void {
     const dir = normalizePath(targetDir)
-    const added = files.map(({ file, relPath }): UploadItem => {
+    const base = state.items.length
+    const added = files.map(({ file, relPath }, k): UploadItem => {
       const id = `up${++seq}`
       const rel = normalizePath(relPath).slice(1)
       jobs.set(id, { file, o: { overwrite: o.overwrite, asTask: o.asTask }, owner: accountNow() })
+      pos.set(id, base + k)
       return { id, name: basename(rel), relPath: rel, dir, size: file.size, status: 'pending', progress: 0, speed: 0 }
     })
+    setActive((n) => n + added.length)
     setState('items', (l) => [...l, ...added])
     pump()
   }
@@ -139,6 +163,8 @@ export function createUploadQueue(deps: {
     if (!it || !job || (it.status !== 'error' && it.status !== 'canceled') || job.owner !== accountNow()) return
     if (o) job.o = { overwrite: o.overwrite, asTask: o.asTask }
     patch(id, { status: 'pending', progress: 0, speed: 0, error: undefined })
+    const idx = pos.get(id)
+    if (idx !== undefined && idx < nextPending) nextPending = idx
     pump()
   }
 
@@ -146,6 +172,8 @@ export function createUploadQueue(deps: {
   function clearFinished(): void {
     for (const i of state.items) if (i.status === 'done') jobs.delete(i.id)
     setState('items', (l) => l.filter((i) => i.status !== 'done'))
+    rebuildPos()
+    nextPending = 0
   }
 
   /** Drops one upload that is over (failed, canceled or done) with its file; a running one must be canceled first. */
@@ -154,14 +182,20 @@ export function createUploadQueue(deps: {
     if (!it || isActive(it.status)) return
     jobs.delete(id)
     setState('items', (l) => l.filter((i) => i.id !== id))
+    rebuildPos()
+    nextPending = 0
   }
 
   /** Stops every upload and forgets all items with their files (the account that queued them signed out). */
   function reset(): void {
-    const running = [...jobs.values()]
+    const activeJobs = [...jobs.values()]
     jobs.clear()
+    pos.clear()
+    running = 0
+    nextPending = 0
+    setActive(0)
     setState('items', [])
-    for (const j of running) j.ctrl?.abort()
+    for (const j of activeJobs) j.ctrl?.abort()
   }
 
   return { uploads, activeCount, enqueue, cancel, retry, clearFinished, remove, reset }

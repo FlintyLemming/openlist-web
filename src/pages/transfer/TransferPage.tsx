@@ -3,16 +3,21 @@ import type { TaskInfo, TaskType } from '~/api/task'
 import { emptySel, reduceSel, type Sel, type SelAction } from '~/lib/selection'
 import { createSpeedTracker } from '~/lib/speed'
 import { phaseOf, TYPES_OF, type Filter } from '~/lib/task-state'
+import { copyLines } from '~/pages/files/fileOps'
+import { fileKeymap } from '~/pages/files/keyboard'
+import { navigate } from '~/state/router'
 import { account, isAdmin, me } from '~/state/session'
 import { tasks, watchTasks } from '~/state/tasks'
-import { uploadQueue, type UploadStatus } from '~/state/uploads'
+import { uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
 import { setFocusHome } from '~/ui/focus'
+import { openMenu } from '~/ui/Menu'
 import type { SpeedInfo } from './TaskCells'
-import { TaskTable } from './TaskTable'
+import { TaskTable, type TaskTableApi } from './TaskTable'
 import { TaskToolbar } from './TaskToolbar'
 import { TransferSide } from './TransferSide'
 import { TransferStatus } from './TransferStatus'
-import { categoryOfSub, filterCounts, groupBytes, localPhase, taskRows, visibleRows, withLocal } from './rows'
+import { categoryOfSub, filterCounts, groupBytes, localPhase, taskRows, visibleRows, withLocal, type Row } from './rows'
+import { allows, buildTaskMenu, confirmAndClear, confirmAndRunOp, picked, pickedRow } from './taskOps'
 
 const ZERO_SPEED: SpeedInfo = { speed: 0, eta: null }
 
@@ -23,30 +28,18 @@ export default function TransferPage(props: { sub: string }) {
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
   const [sel, setSel] = createSignal<Sel>(emptySel)
 
-  let gridEl: HTMLDivElement | undefined
-  onCleanup(setFocusHome(() => gridEl ?? null))
+  let tableApi: TaskTableApi | undefined
+  onCleanup(setFocusHome(() => tableApi?.el ?? null))
   onCleanup(watchTasks(types))
 
-  // watchTasks already triggers refreshUndone immediately on mount; only fetch done on entry.
   void tasks.refreshDone(types())
-
-  createEffect(
-    on(
-      cat,
-      () => {
-        const ts = types()
-        void tasks.refreshUndone(ts)
-        void tasks.refreshDone(ts)
-      },
-      { defer: true },
-    ),
-  )
 
   const refresh = () => {
     const ts = types()
     void tasks.refreshUndone(ts)
     void tasks.refreshDone(ts)
   }
+  createEffect(on(cat, refresh, { defer: true }))
 
   const onFilter = (f: Filter) => {
     setFilter(f)
@@ -59,28 +52,24 @@ export default function TransferPage(props: { sub: string }) {
     for (const type of types()) {
       for (const task of tasks.undone(type)) {
         const k = `${type}:${task.id}`
-        if (seen.has(k)) continue
-        seen.add(k)
-        out.push({ type, task })
+        if (!seen.has(k)) {
+          seen.add(k)
+          out.push({ type, task })
+        }
       }
       for (const task of tasks.done(type)) {
         const k = `${type}:${task.id}`
-        if (seen.has(k)) continue
-        seen.add(k)
-        out.push({ type, task })
+        if (!seen.has(k)) {
+          seen.add(k)
+          out.push({ type, task })
+        }
       }
     }
     return out
   })
 
   const tracker = createSpeedTracker()
-  createEffect(
-    on(
-      account,
-      () => tracker.reset(),
-      { defer: true },
-    ),
-  )
+  createEffect(on(account, () => tracker.reset(), { defer: true }))
 
   const taskSpeeds = createMemo(() => {
     const now = Date.now()
@@ -97,11 +86,21 @@ export default function TransferPage(props: { sub: string }) {
 
   const includeLocal = () => cat() === 'all' || cat() === 'upload'
   const localIds = createMemo(() => (includeLocal() ? uploadQueue.uploads().map((u) => ({ id: u.id })) : []))
+  const localPos = createMemo(() => {
+    const m = new Map<string, number>()
+    if (includeLocal()) {
+      const items = uploadQueue.uploads()
+      for (let i = 0; i < items.length; i++) m.set(items[i]!.id, i)
+    }
+    return m
+  })
+  const localOf = (id: string): UploadItem | undefined => {
+    const i = localPos().get(id)
+    return i === undefined ? undefined : uploadQueue.uploads()[i]
+  }
   const statusMap = createMemo(() => {
     const m = new Map<string, UploadStatus>()
-    if (includeLocal()) {
-      for (const u of uploadQueue.uploads()) m.set(u.id, u.status)
-    }
+    if (includeLocal()) for (const u of uploadQueue.uploads()) m.set(u.id, u.status)
     return m
   })
 
@@ -138,50 +137,105 @@ export default function TransferPage(props: { sub: string }) {
   })
 
   const speedOf = (key: string): SpeedInfo => taskSpeeds().get(key) ?? groupSpeeds().get(key) ?? ZERO_SPEED
-
   const counts = createMemo(() => {
     const phases = entries().map((e) => phaseOf(e.task.state))
-    if (includeLocal()) {
-      for (const st of statusMap().values()) phases.push(localPhase(st))
-    }
+    if (includeLocal()) for (const st of statusMap().values()) phases.push(localPhase(st))
     return filterCounts(phases)
   })
-
   const running = createMemo(() => tasks.running(types()) + (includeLocal() ? uploadQueue.activeCount() : 0))
-
   const totalSpeed = createMemo(() => {
     let sum = 0
     for (const s of taskSpeeds().values()) sum += s.speed
-    if (includeLocal()) {
-      for (const u of uploadQueue.uploads()) if (u.status === 'uploading') sum += u.speed
-    }
+    if (includeLocal()) for (const u of uploadQueue.uploads()) if (u.status === 'uploading') sum += u.speed
     return sum
   })
 
+  const currentPicked = createMemo(() => picked(allRows(), sel().selected))
   const onSelect = (a: SelAction) => setSel((s) => reduceSel(s, a, visKeys()))
-
-  const onToggleGroup = (key: string) => {
+  const setGroupOpen = (key: string, open?: boolean) => {
     setExpanded((prev) => {
       const next = new Set(prev)
-      if (!next.delete(key)) next.add(key)
+      if (open ?? !next.has(key)) next.add(key)
+      else next.delete(key)
       return next
     })
+  }
+
+  const destOfRow = (r: Row | null): string | null =>
+    !r ? null : r.kind === 'local' ? (localOf(r.id)?.dir ?? null) : r.dest.path
+
+  const onContextMenu = (e: MouseEvent, row: Row | null, at?: { x: number; y: number }) => {
+    if (row && !sel().selected.has(row.key)) onSelect({ t: 'click', name: row.key })
+    const items = buildTaskMenu(currentPicked(), destOfRow(row))
+    if (items.length) openMenu(at ?? { x: e.clientX, y: e.clientY }, items, { keyboard: !!at })
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    const curKey = sel().cursor
+    const curRow = curKey ? vis().find((v) => v.row.key === curKey)?.row ?? null : null
+    if (curRow?.kind === 'group' && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      setGroupOpen(curRow.key, e.key === 'ArrowRight')
+      e.preventDefault()
+      return
+    }
+    if (e.key === 'Escape') {
+      onSelect({ t: 'clear' })
+      e.preventDefault()
+      return
+    }
+    const r = fileKeymap(e, { page: tableApi?.page() })
+    if (!r) return
+    if ('action' in r) {
+      onSelect(r.action)
+      if (sel().cursor) tableApi?.reveal(sel().cursor!)
+      e.preventDefault()
+    } else if ('command' in r) {
+      if (r.command === 'selectAll') onSelect({ t: 'all' })
+      else if (r.command === 'delete') void confirmAndRunOp('delete', currentPicked())
+      else if (r.command === 'open') {
+        const target = curRow ?? vis().find((v) => sel().selected.has(v.row.key))?.row ?? null
+        if (target?.kind === 'group') setGroupOpen(target.key)
+        else if (target?.kind === 'task' && target.task.state === 2 && target.dest.path) navigate(target.dest.path)
+        else if (target?.kind === 'local' && localOf(target.id)?.status === 'done') {
+          const d = localOf(target.id)?.dir
+          if (d) navigate(d)
+        }
+      } else return
+      e.preventDefault()
+    }
   }
 
   return (
     <div class="tr">
       <TransferSide active={cat()} />
       <section class="tr-main">
-        <TaskToolbar filter={filter()} counts={counts()} onFilter={onFilter} onRefresh={refresh} />
+        <TaskToolbar
+          filter={filter()}
+          counts={counts()}
+          canRetry={allows('retry', currentPicked())}
+          canCancel={allows('cancel', currentPicked())}
+          canDelete={allows('delete', currentPicked())}
+          onRetry={() => void confirmAndRunOp('retry', currentPicked())}
+          onCancel={() => void confirmAndRunOp('cancel', currentPicked())}
+          onDelete={() => void confirmAndRunOp('delete', currentPicked())}
+          onClear={(op) => void confirmAndClear(op, cat(), allRows(), isAdmin())}
+          onFilter={onFilter}
+          onRefresh={refresh}
+        />
         <TaskTable
           rows={vis()}
           sel={sel()}
           expanded={expanded()}
           admin={isAdmin()}
           speedOf={speedOf}
+          localOf={localOf}
           onSelect={onSelect}
-          onToggleGroup={onToggleGroup}
-          ref={(el) => (gridEl = el)}
+          onToggleGroup={(k) => setGroupOpen(k)}
+          onRowOp={(op, r) => void confirmAndRunOp(op, pickedRow(r))}
+          onCopyLink={(url) => void copyLines([url])}
+          onKeyDown={onKeyDown}
+          onContextMenu={onContextMenu}
+          ref={(api) => (tableApi = api)}
         />
         <TransferStatus running={running()} speed={totalSpeed()} error={tasks.error()} />
       </section>

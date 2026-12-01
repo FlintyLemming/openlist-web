@@ -1,18 +1,25 @@
-import { Show } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { appConfig } from '~/config'
 import { t, type DictKey } from '~/i18n'
 import { formatClock, formatPair, formatSize } from '~/lib/format'
 import { etaParts } from '~/lib/speed'
-import { phaseOf } from '~/lib/task-state'
+import { canCancel, canDelete, canRetry, phaseOf } from '~/lib/task-state'
 import { hrefFor, navigate } from '~/state/router'
-import { uploadQueue } from '~/state/uploads'
+import type { UploadItem } from '~/state/uploads'
+import { Button } from '~/ui/Button'
 import { ProgressBar } from '~/ui/Feedback'
 import { Icon } from '~/ui/Icon'
-import { groupBytes, localView, stateView, type Dest, type GroupRow, type StateView, type TaskRow } from './rows'
+import { groupBytes, localView, stateView, type Dest, type GroupRow, type LocalRow, type Row, type StateView, type TaskRow } from './rows'
+import { allows, type Op } from './taskOps'
 
 export interface SpeedInfo {
   speed: number
   eta: number | null
+}
+
+interface InlineAction {
+  label: string
+  run: () => void
 }
 
 function formatEta(seconds: number | null): string {
@@ -28,9 +35,7 @@ function formatElapsed(start: string | null, end: string | null): string {
   return formatClock(Math.round(ms / 1000))
 }
 
-function formatSpeed(bps: number): string {
-  return bps > 0 ? `${formatSize(bps)}/s` : '—'
-}
+const formatSpeed = (bps: number): string => (bps > 0 ? `${formatSize(bps)}/s` : '—')
 
 function StateCell(props: { view: StateView; title?: string }) {
   return (
@@ -66,7 +71,34 @@ function DestCell(props: { dest: Dest; done: boolean }) {
   )
 }
 
-export function TaskRowCells(props: { row: TaskRow; speed: SpeedInfo; admin: boolean }) {
+function FailedActions(props: { actions: readonly InlineAction[] }) {
+  return (
+    <div class="ft-c tt-acts" role="gridcell">
+      <For each={props.actions}>
+        {(a, i) => (
+          <Button
+            variant={i() === 0 ? 'primary' : 'default'}
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation()
+              a.run()
+            }}
+          >
+            {a.label}
+          </Button>
+        )}
+      </For>
+    </div>
+  )
+}
+
+export function TaskRowCells(props: {
+  row: TaskRow
+  speed: SpeedInfo
+  admin: boolean
+  onOp: (op: Op, row: Row) => void
+  onCopyLink: (url: string) => void
+}) {
   const tk = () => props.row.task
   const view = () => stateView(props.row.type, tk())
   const st = () => tk().state
@@ -82,6 +114,15 @@ export function TaskRowCells(props: { row: TaskRow; speed: SpeedInfo; admin: boo
     return formatPair((tk().progress / 100) * total, total)
   }
 
+  const failedActs = (): InlineAction[] => {
+    const acts: InlineAction[] = []
+    if (canRetry(st())) acts.push({ label: t('task.retry'), run: () => props.onOp('retry', props.row) })
+    if (canCancel(st())) acts.push({ label: t('task.cancel'), run: () => props.onOp('cancel', props.row) })
+    if (props.row.url) acts.push({ label: t('task.copy_link'), run: () => props.onCopyLink(props.row.url!) })
+    if (canDelete(st())) acts.push({ label: t('task.delete'), run: () => props.onOp('delete', props.row) })
+    return acts
+  }
+
   return (
     <>
       <StateCell view={view()} title={phase() === 'running' ? tk().status || undefined : undefined} />
@@ -94,10 +135,7 @@ export function TaskRowCells(props: { row: TaskRow; speed: SpeedInfo; admin: boo
             </span>
           }
         >
-          <Show
-            when={!isWaiting()}
-            fallback={<span class="tt-m">—</span>}
-          >
+          <Show when={!isWaiting()} fallback={<span class="tt-m">—</span>}>
             <div class="tt-pb">
               <ProgressBar value={pct()} tone={view().bar} label={props.row.name} />
               <span class="p">{pct()}%</span>
@@ -105,16 +143,18 @@ export function TaskRowCells(props: { row: TaskRow; speed: SpeedInfo; admin: boo
           </Show>
         </Show>
       </div>
-      <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
-      <div class="ft-c m r" role="gridcell">
-        <Show
-          when={st() === 2}
-          fallback={phase() === 'running' && !isWaiting() ? formatEta(props.speed.eta) : '—'}
-        >
-          <span title={t('task.elapsed')}>{formatElapsed(tk().start_time, tk().end_time)}</span>
-        </Show>
-      </div>
-      <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+      <Show
+        when={phase() !== 'failed'}
+        fallback={<FailedActions actions={failedActs()} />}
+      >
+        <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
+        <div class="ft-c m r" role="gridcell">
+          <Show when={st() === 2} fallback={phase() === 'running' && !isWaiting() ? formatEta(props.speed.eta) : '—'}>
+            <span title={t('task.elapsed')}>{formatElapsed(tk().start_time, tk().end_time)}</span>
+          </Show>
+        </div>
+        <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+      </Show>
       <DestCell dest={props.row.dest} done={st() === 2} />
       <Show when={props.admin}>
         <div class="ft-c m" role="gridcell">{tk().creator || '—'}</div>
@@ -123,8 +163,14 @@ export function TaskRowCells(props: { row: TaskRow; speed: SpeedInfo; admin: boo
   )
 }
 
-export function GroupRowCells(props: { row: GroupRow; speed: SpeedInfo; admin: boolean }) {
+export function GroupRowCells(props: {
+  row: GroupRow
+  speed: SpeedInfo
+  admin: boolean
+  onOp: (op: Op, row: Row) => void
+}) {
   const view = () => stateView('offline_download_transfer', { state: props.row.state, status: '' })
+  const phase = () => phaseOf(props.row.state)
   const bytes = () => groupBytes(props.row.members)
   const pct = () => {
     const b = bytes()
@@ -137,16 +183,20 @@ export function GroupRowCells(props: { row: GroupRow; speed: SpeedInfo; admin: b
     if (props.row.state === 2 || props.row.state === 4) return formatSize(b.total)
     return formatPair(b.sent, b.total)
   }
-  const creator = () => props.row.members[0]?.task.creator || '—'
+  const failedActs = (): InlineAction[] => {
+    const p = { tasks: props.row.members, local: [] }
+    const acts: InlineAction[] = []
+    if (allows('retry', p)) acts.push({ label: t('task.retry'), run: () => props.onOp('retry', props.row) })
+    if (allows('cancel', p)) acts.push({ label: t('task.cancel'), run: () => props.onOp('cancel', props.row) })
+    if (allows('delete', p)) acts.push({ label: t('task.delete'), run: () => props.onOp('delete', props.row) })
+    return acts
+  }
 
   return (
     <>
       <StateCell view={view()} />
       <div class="ft-c" role="gridcell">
-        <Show
-          when={props.row.state !== 0}
-          fallback={<span class="tt-m">—</span>}
-        >
+        <Show when={props.row.state !== 0} fallback={<span class="tt-m">—</span>}>
           <div class="tt-pb">
             <ProgressBar value={pct()} tone={view().bar} label={props.row.name} />
             <span class="p">
@@ -155,19 +205,26 @@ export function GroupRowCells(props: { row: GroupRow; speed: SpeedInfo; admin: b
           </div>
         </Show>
       </div>
-      <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
-      <div class="ft-c m r" role="gridcell">{props.row.state === 1 ? formatEta(props.speed.eta) : '—'}</div>
-      <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+      <Show when={phase() !== 'failed'} fallback={<FailedActions actions={failedActs()} />}>
+        <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
+        <div class="ft-c m r" role="gridcell">{props.row.state === 1 ? formatEta(props.speed.eta) : '—'}</div>
+        <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+      </Show>
       <DestCell dest={props.row.dest} done={props.row.state === 2} />
       <Show when={props.admin}>
-        <div class="ft-c m" role="gridcell">{creator()}</div>
+        <div class="ft-c m" role="gridcell">{props.row.members[0]?.task.creator || '—'}</div>
       </Show>
     </>
   )
 }
 
-export function LocalRowCells(props: { id: string; admin: boolean }) {
-  const item = () => uploadQueue.uploads().find((u) => u.id === props.id)
+export function LocalRowCells(props: {
+  row: LocalRow
+  getItem: (id: string) => UploadItem | undefined
+  admin: boolean
+  onOp: (op: Op, row: Row) => void
+}) {
+  const item = () => props.getItem(props.row.id)
   const view = () => localView(item()?.status ?? 'pending')
   const pct = () => {
     const it = item()
@@ -190,6 +247,10 @@ export function LocalRowCells(props: { id: string; admin: boolean }) {
     const d = item()?.dir ?? ''
     return { text: d === '/' ? '/' : d.replace(/^\/+/, ''), path: d || null }
   }
+  const failedActs = (): InlineAction[] => [
+    { label: t('task.retry'), run: () => props.onOp('retry', props.row) },
+    { label: t('task.remove'), run: () => props.onOp('delete', props.row) },
+  ]
 
   return (
     <Show when={item()}>
@@ -213,9 +274,11 @@ export function LocalRowCells(props: { id: string; admin: boolean }) {
               </Show>
             </Show>
           </div>
-          <div class="ft-c m r" role="gridcell">{it().status === 'uploading' ? formatSpeed(it().speed) : '—'}</div>
-          <div class="ft-c m r" role="gridcell">{formatEta(eta())}</div>
-          <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+          <Show when={it().status !== 'error'} fallback={<FailedActions actions={failedActs()} />}>
+            <div class="ft-c m r" role="gridcell">{it().status === 'uploading' ? formatSpeed(it().speed) : '—'}</div>
+            <div class="ft-c m r" role="gridcell">{formatEta(eta())}</div>
+            <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+          </Show>
           <DestCell dest={dest()} done={it().status === 'done'} />
           <Show when={props.admin}>
             <div class="ft-c m" role="gridcell">—</div>

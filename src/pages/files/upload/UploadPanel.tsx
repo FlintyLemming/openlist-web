@@ -3,6 +3,7 @@ import { t, type DictKey } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { formatSize } from '~/lib/format'
 import { prefs } from '~/state/prefs'
+import { route } from '~/state/router'
 import { isActive, uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
 import { Button, IconButton } from '~/ui/Button'
 import { ProgressBar } from '~/ui/Feedback'
@@ -126,8 +127,15 @@ export function UploadPanel() {
     }),
   )
 
+  const hiddenInTransfer = () => {
+    const r = route()
+    if (r.name !== 'transfer') return false
+    const sub = r.params.sub ?? ''
+    return sub === '' || sub === 'all' || sub === 'upload'
+  }
+
   return (
-    <Show when={items().length > 0}>
+    <Show when={items().length > 0 && !hiddenInTransfer()}>
       <section class="up-panel" classList={{ collapsed: collapsed() }} aria-label={t('upload.panel')}>
         <div class="up-head">
           <span class="up-title">{title()}</span>
