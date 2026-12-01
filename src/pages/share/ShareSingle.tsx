@@ -10,9 +10,10 @@ export interface ShareSingleProps {
   obj: FsGetData
   onDownload: () => void
   onCopyLink: () => void
+  onPreview?: () => void
 }
 
-/** Single-file share card: icon, name, size/modified metadata, download and copy-link buttons. */
+/** Single-file share card: icon, name, size/modified metadata, optional preview, download and copy-link buttons. */
 export function ShareSingle(props: ShareSingleProps) {
   const modified = () => formatDate(props.obj.modified)
   return (
@@ -28,6 +29,9 @@ export function ShareSingle(props: ShareSingleProps) {
           </Show>
         </div>
         <div class="shp-card-acts">
+          <Show when={props.onPreview}>
+            {(fn) => <Button onClick={() => fn()()}>{t('share.preview')}</Button>}
+          </Show>
           <Button variant="primary" icon="download" onClick={props.onDownload}>
             {t('share.download')}
           </Button>

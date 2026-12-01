@@ -10,19 +10,25 @@ import { Segmented } from '~/ui/Segmented'
 export interface ShareToolbarProps {
   selected: readonly Obj[]
   canPackage: boolean
+  canPreview?: boolean
+  onPreview?: () => void
   onDownload: () => void
   onPackage: () => void
   onCopyLinks: () => void
 }
 
-/** Share page toolbar (spec §11.1): download, package download, copy direct links, and list/grid toggle. */
+/** Share page toolbar (spec §11.1): optional preview, download, package download, copy direct links, and view toggle. */
 export function ShareToolbar(props: ShareToolbarProps) {
   const keepFocus = (e: MouseEvent) => e.preventDefault()
   const hasFiles = () => props.selected.some((o) => !o.is_dir)
+  const singleFile = () => props.selected.length === 1 && !props.selected[0]!.is_dir
   const canPackNow = () => props.selected.length > 0 && (props.selected.length > 1 || props.selected.some((o) => o.is_dir))
 
   const openMore = (e: MouseEvent) => {
     const items: MenuItem[] = [
+      ...(props.canPreview && props.onPreview
+        ? [{ id: 'preview', label: t('share.preview'), disabled: !singleFile(), onSelect: props.onPreview }]
+        : []),
       { id: 'download', label: t('share.download'), icon: 'download', disabled: !hasFiles(), onSelect: props.onDownload },
       ...(props.canPackage
         ? [{ id: 'package', label: t('act.packageDownload'), icon: 'download' as const, disabled: !canPackNow(), onSelect: props.onPackage }]
@@ -47,6 +53,11 @@ export function ShareToolbar(props: ShareToolbarProps) {
             </>
           }
         >
+          <Show when={props.canPreview && props.onPreview}>
+            <Button disabled={!singleFile()} onMouseDown={keepFocus} onClick={() => props.onPreview?.()}>
+              {t('share.preview')}
+            </Button>
+          </Show>
           <Button icon="download" disabled={!hasFiles()} onMouseDown={keepFocus} onClick={props.onDownload}>
             {t('share.download')}
           </Button>

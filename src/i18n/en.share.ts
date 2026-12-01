@@ -35,4 +35,5 @@ export const enShare: Record<keyof typeof zhShare, string> = {
   'share.failed': 'Failed to load',
   'share.download': 'Download',
   'share.copy_links': 'Copy direct link',
+  'share.preview': 'Preview',
 }

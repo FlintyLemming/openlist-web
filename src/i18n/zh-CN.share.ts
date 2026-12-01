@@ -33,4 +33,5 @@ export const zhShare = {
   'share.failed': '加载失败',
   'share.download': '下载',
   'share.copy_links': '复制直链',
+  'share.preview': '预览',
 } as const

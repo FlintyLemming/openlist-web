@@ -1,6 +1,5 @@
 import { createEffect, createMemo, createSignal, ErrorBoundary, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch } from 'solid-js'
 import { Portal } from 'solid-js/web'
-import { fsGet } from '~/api/fs'
 import type { FsGetData, Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
@@ -8,21 +7,19 @@ import { basename, dirname, joinPath } from '~/lib/path'
 import { detailsDialog } from '~/pages/files/dialogs/DetailsDialog'
 import { copyLines, linkOf, saveLink } from '~/pages/files/fileOps'
 import type { LeaveGuard } from '~/pages/files/location'
-import { dir, storedPasswordFor } from '~/state/files'
 import { hrefFor } from '~/state/router'
-import { visibleObjs } from '~/state/selection'
 import { setting } from '~/state/session'
 import { narrow } from '~/state/viewport'
 import { Spinner } from '~/ui/Feedback'
 import { Select } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
 import { openMenuFrom } from '~/ui/Menu'
-import { fetchBytes, type ViewCtx } from './context'
 import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
 import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
 import { beyond, stepBeyond, unloaded } from './paging'
 import { Failed, hintFor, InfoLine, ToolButton, Wait } from './parts'
+import { buildViewCtx, fileSource, type ViewerSource } from './source'
 import { trapTab, viewerStops } from './trap'
 
 const ImageView = lazy(() => import('./ImageView').then((m) => ({ default: m.ImageView })))
@@ -42,6 +39,8 @@ export interface ViewerProps {
   initial?: FsGetData
   edit?: boolean
   writable: boolean
+  /** Data source (defaults to `fileSource()` for the file manager). */
+  source?: ViewerSource
   /** Show a neighbour instead (the history entry is replaced); `page`: it is on that page of a paginated folder. */
   onSwitch: (path: string, page?: number) => void
   onClose: (byKey: boolean) => void
@@ -53,9 +52,11 @@ export function Viewer(props: ViewerProps) {
   let root!: HTMLDivElement
   let tools!: HTMLDivElement
   let stage!: HTMLDivElement
-  const name = () => basename(props.path)
+  const defaultSrc = fileSource()
+  const src = () => props.source ?? defaultSrc
   const folder = () => dirname(props.path)
   const [data, setData] = createSignal<FsGetData | null>(null)
+  const name = () => basename(props.path) || data()?.name || ''
   const [error, setError] = createSignal('')
   const [attempt, setAttempt] = createSignal(0)
   createEffect(
@@ -65,7 +66,7 @@ export function Viewer(props: ViewerProps) {
       setData(null)
       const ctrl = new AbortController()
       onCleanup(() => ctrl.abort())
-      void fsGet(p, storedPasswordFor(p), ctrl.signal).then((r) => {
+      void src().get(p, ctrl.signal).then((r) => {
         if (r.code === 200) setData(r.data)
         else if (r.code !== -1) setError(r.message || t('viewer.load_failed'))
       })
@@ -83,17 +84,17 @@ export function Viewer(props: ViewerProps) {
   const frameSrc = () => {
     const d = data()
     const f = pick() === null ? undefined : iframes()[pick()!]
-    return d && f ? frameUrl(f.template, { url: d.raw_url, durl: linkOf(folder(), d), name: d.name }) : null
+    return d && f ? frameUrl(f.template, { url: d.raw_url, durl: src().link(props.path, d), name: d.name }) : null
   }
 
   // Neighbours and the counter follow the list underneath: its sort and filter, files only; in a paged folder they go
   // on past the pages loaded so far (see paging.ts).
-  const files = createMemo(() => visibleObjs().filter((o) => !o.is_dir))
+  const files = createMemo(() => src().listing().filter((o) => !o.is_dir))
   const index = createMemo(() => files().findIndex((o) => o.name === name()))
-  const prev = () => neighbor(visibleObjs(), name(), -1)
-  const next = () => neighbor(visibleObjs(), name(), 1)
-  const extra = () => unloaded(folder())
-  const canStep = (delta: 1 | -1) => !!(delta > 0 ? next() : prev()) || (index() >= 0 && beyond(folder(), delta))
+  const prev = () => neighbor(src().listing(), name(), -1)
+  const next = () => neighbor(src().listing(), name(), 1)
+  const extra = () => (src().paged ? unloaded(folder()) : { before: 0, after: 0 })
+  const canStep = (delta: 1 | -1) => !!(delta > 0 ? next() : prev()) || (src().paged && index() >= 0 && beyond(folder(), delta))
   let alive = true
   onCleanup(() => (alive = false))
 
@@ -118,6 +119,7 @@ export function Viewer(props: ViewerProps) {
   const step = async (delta: 1 | -1) => {
     const near = delta > 0 ? next() : prev()
     if (near) return go(near)
+    if (!src().paged) return
     const [at, dirNow, nameNow] = [props.path, folder(), name()]
     if (stepping || !canStep(delta) || !(await leave())) return
     stepping = true
@@ -159,48 +161,32 @@ export function Viewer(props: ViewerProps) {
   })
 
   // Plain values: a view's late callbacks must never read the path of a viewer that has closed.
-  const ctxFor = (d: FsGetData): ViewCtx => {
+  const ctxFor = (d: FsGetData) => {
     const path = props.path
-    const dirNow = folder()
     const autoplay = playNext === path
     playNext = ''
-    return {
-      path,
-      folder: dirNow,
-      data: d,
-      writable: () => props.writable,
-      edit: !!props.edit,
-      tools,
-      bytes: (signal) => fetchBytes(path, d.sign, signal),
-      link: linkOf(dirNow, d),
-      download: () => saveLink(linkOf(dirNow, d), d.name),
-      copyLink: () => void copyLines([linkOf(dirNow, d)]),
-      setGuard: (fn) => (guard = fn),
-      onKey: (fn) => (viewKey = fn),
-      iframes: iframes(),
-      showIframe: (i) => void choose(String(i)),
-      listing: () => visibleObjs(),
-      switchTo: (o, play) => void go(o, play),
-      autoplay,
-    }
+    return buildViewCtx({
+      source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
+      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), iframes: iframes(),
+      showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
+    })
   }
 
   // The listing's copy is fresher than `data` after a save (size, modified).
-  const info = () => {
-    const l = dir.data()
-    return (l?.path === folder() ? l.allObjs.find((o) => o.name === name()) : undefined) ?? data()
-  }
-  const copy = () => void copyLines([linkOf(folder(), data()!)])
-  const download = () => saveLink(linkOf(folder(), data()!), data()!.name)
+  const info = () => src().listed(props.path) ?? data()
+  const copy = () => void copyLines([src().link(props.path, data()!)])
+  const download = () => saveLink(src().link(props.path, data()!), data()!.name)
   const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
     const d = data()
+    const s = src()
     // The details dialog is its own root and outlives the viewer (Back closes both): it gets plain values.
     const dirNow = folder()
+    const tabHref = frameSrc() ?? (s.href ? s.href(props.path) : hrefFor(appConfig.basePath, props.path))
     openMenuFrom(e, [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
       ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
-      ...(d ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
-      { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(frameSrc() ?? hrefFor(appConfig.basePath, props.path), '_blank', 'noopener') },
+      ...(d && s.details ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
+      { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(tabHref, '_blank', 'noopener') },
     ])
   }
   const selectOpts = () => [

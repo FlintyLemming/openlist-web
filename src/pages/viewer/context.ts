@@ -19,9 +19,9 @@ export interface ViewCtx {
   edit: boolean
   /** Top-bar slot for the view's own controls (see `Tools`). */
   tools: HTMLElement
-  /** The file's bytes (`fetchBytes`). */
+  /** The file's bytes from the active `ViewerSource` (`fetchBytes` in file space, `/sd` in share space). */
   bytes(signal: AbortSignal): Promise<ArrayBuffer>
-  /** The file's signed download link (`/d`), absolute: what external players are given. */
+  /** The file's absolute download link (`/d` in file space, `/sd` in share space): what external players are given. */
   link: string
   download(): void
   copyLink(): void
