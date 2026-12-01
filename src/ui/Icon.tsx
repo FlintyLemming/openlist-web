@@ -7,7 +7,7 @@ export type IconName =
   | 'back' | 'forward' | 'up' | 'refresh' | 'search' | 'chevron-down' | 'chevron-up' | 'chevron-right' | 'upload' | 'plus' | 'download'
   | 'edit' | 'copy' | 'move' | 'delete' | 'share' | 'list' | 'grid' | 'moon' | 'sun' | 'close' | 'more' | 'retry' | 'stop'
   | 'broom' | 'gear' | 'link' | 'info' | 'folder-tree' | 'check' | 'warning' | 'play' | 'pause' | 'zoom-in' | 'zoom-out'
-  | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock' | 'menu' | 'folder'
+  | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock' | 'menu' | 'folder' | 'transfer' | 'archive'
   | 'login' | 'github' | 'microsoft' | 'google' | 'dingtalk'
 
 const ICONS: Record<IconName, string> = {
@@ -62,6 +62,8 @@ const ICONS: Record<IconName, string> = {
   lock: '<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2M8 9.7v1.6"/>',
   menu: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
   folder: '<path d="M2 4.2c0-.5.4-.9.9-.9h3.3l1.4 1.6h5.5c.5 0 .9.4.9.9v6.5c0 .5-.4.9-.9.9H2.9c-.5 0-.9-.4-.9-.9z" stroke-width="1.4"/>',
+  transfer: '<path d="M5 2.5v10M2.5 10l2.5 2.5L7.5 10M11 13.5v-10M8.5 6L11 3.5 13.5 6"/>',
+  archive: '<rect x="2.5" y="3" width="11" height="10" rx="1.3" stroke-width="1.4"/><path d="M2.5 6.2h11M8 6.2v6.8M6.7 8.4h1.3M8 10.4h1.3" stroke-width="1.3"/>',
   // Single sign-on platforms (sso_login_platform), simplified line drawings of their marks.
   login: '<path d="M9.5 2.5h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3M6 5l3 3-3 3M9 8H2.5"/>',
   github:

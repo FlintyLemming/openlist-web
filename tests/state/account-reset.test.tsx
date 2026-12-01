@@ -16,6 +16,7 @@ import { initRouter, navigate, route } from '~/state/router'
 import { search } from '~/state/search'
 import { dispatchSel, sel } from '~/state/selection'
 import { me, resetAccount, setToken, token } from '~/state/session'
+import { tasks } from '~/state/tasks'
 import { uploadQueue } from '~/state/uploads'
 import { FolderTree } from '~/ui/FolderTree'
 
@@ -45,6 +46,8 @@ function backend(o: { list401?: boolean } = {}) {
       path === '/public/init_status' ? ok({ initialized: true }) :
       path === '/auth/logout' ? ok(null) :
       path === '/me' ? ok(auth ? ADMIN : GUEST) :
+      path === '/task/copy/undone'
+        ? ok([{ id: 't1', name: 'copy [/m](/a) to [/m](/b)', creator: 'admin', creator_role: 2, state: 1, status: '', progress: 0, start_time: null, end_time: null, total_bytes: 0, error: '' }]) :
       o.list401 ? { code: 401, message: 'token is invalidated', data: null } : ok(null)
     return new Response(JSON.stringify(body))
   }))
@@ -76,6 +79,8 @@ async function browseAsAdmin() {
   })
   uploadQueue.enqueue([{ file: new File(['x'], 'A-payslip.pdf'), relPath: 'A-payslip.pdf' }], '/home', { overwrite: false, asTask: false })
   expect(uploadQueue.uploads()).toHaveLength(1)
+  await tasks.refreshUndone(['copy'])
+  expect(tasks.running()).toBe(1)
   return { signals }
 }
 
@@ -87,6 +92,8 @@ function expectNothingLeft() {
   expect(sel().selected.size).toBe(0)
   expect(search.query()).toBeNull()
   expect(uploadQueue.uploads()).toHaveLength(0)
+  expect(tasks.undone('copy')).toEqual([])
+  expect(tasks.running()).toBe(0)
 }
 
 beforeEach(() => {

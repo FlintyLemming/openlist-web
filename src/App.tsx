@@ -1,15 +1,17 @@
-import { createEffect, Match, Switch, type JSX } from 'solid-js'
+import { createEffect, Match, onCleanup, onMount, Switch, type JSX } from 'solid-js'
 import { t } from '~/i18n'
 import { FilePage } from '~/pages/files/FilePage'
 import { UploadPanel } from '~/pages/files/upload/UploadPanel'
 import { InitPage } from '~/pages/login/InitPage'
 import { LoginPage } from '~/pages/login/LoginPage'
 import { bootInfo, reboot } from '~/shell/bootstate'
+import { navItems, transferRedirect } from '~/shell/nav'
 import { Relogin } from '~/shell/Relogin'
 import { TopBar } from '~/shell/TopBar'
 import { UserMenu } from '~/shell/UserMenu'
 import { loc, navigate, refOf, route, type RouteName } from '~/state/router'
-import { me, setting } from '~/state/session'
+import { isAdmin, isGuest, me, setting } from '~/state/session'
+import { startTaskBadge, transferBadge } from '~/state/tasks'
 import { Button } from '~/ui/Button'
 import { InfoBar } from '~/ui/Feedback'
 
@@ -22,7 +24,7 @@ function Placeholder(props: { children: JSX.Element }) {
 function Shell(props: { active: 'files' | 'transfer' | 'manage'; children: JSX.Element }) {
   return (
     <div class="app-shell">
-      <TopBar items={[{ id: 'files', label: t('nav.files'), href: '/', icon: 'folder' }]} active={props.active}>
+      <TopBar items={navItems({ guest: isGuest() || !me(), badge: transferBadge() })} active={props.active}>
         <UserMenu />
       </TopBar>
       <main class="app-main">{props.children}</main>
@@ -33,6 +35,8 @@ function Shell(props: { active: 'files' | 'transfer' | 'manage'; children: JSX.E
 export function App() {
   const info = bootInfo
   const needLogin = () => info().meStatus === 'unauthorized' && !me()
+
+  onMount(() => onCleanup(startTaskBadge()))
 
   createEffect(() => {
     document.title = setting('site_title') || 'OpenList'
@@ -46,6 +50,15 @@ export function App() {
     } else if (needLogin() && !OPEN_ROUTES.includes(name)) {
       navigate('/@login', { replace: true, query: { redirect: refOf(loc()) } })
     }
+  })
+
+  createEffect(() => {
+    if (info().meStatus === 'error' || !info().initialized || needLogin()) return
+    const r = route()
+    if (r.name !== 'transfer' || !me()) return
+    const to = transferRedirect(r.params.sub ?? '', { guest: isGuest(), admin: isAdmin() })
+    if (to === '/@login') navigate('/@login', { replace: true, query: { redirect: refOf(loc()) } })
+    else if (to) navigate(to, { replace: true })
   })
 
   return (
