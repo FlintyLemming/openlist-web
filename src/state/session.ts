@@ -104,6 +104,17 @@ export function resetAccount(): void {
 
 export const accountOf = (u: User | null): string => (u ? `${u.id}\n${u.username}\n${u.base_path}` : '')
 
+const knownHooks: ((who: string) => void)[] = []
+
+/**
+ * Registers client state that outlives a reload (folder passwords in sessionStorage): `fn` hears who boot found signed in
+ * (`accountOf`, '' for nobody), so it can drop what another account left. Another tab may have signed someone else in
+ * since (one token per browser), and nothing in this tab reset it on the way.
+ */
+export function onAccountKnown(fn: (who: string) => void): void {
+  knownHooks.push(fn)
+}
+
 /** Who the client state belongs to; '' while nobody is signed in (a guest counts as an account). */
 export const account = (): string => {
   const u = me()
@@ -169,6 +180,7 @@ export async function boot(): Promise<{ initialized: boolean; meStatus: 'ok' | '
     setMe(null)
     meStatus = 'unauthorized'
   } else error ??= m.message
+  if (m.code === 200 || m.code === 401) for (const fn of knownHooks) fn(accountOf(me())) // otherwise who it is is unknown
   if (s.code !== 200 && s.code !== 503) meStatus = 'error'
   return error === undefined ? { initialized, meStatus } : { initialized, meStatus, error }
 }

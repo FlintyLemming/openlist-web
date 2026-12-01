@@ -1,4 +1,4 @@
-import { createSignal } from 'solid-js'
+import { createSignal, untrack } from 'solid-js'
 import { fsList } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { isHidden, parseHideRules } from '~/lib/hide'
@@ -7,7 +7,7 @@ import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { t } from '~/i18n'
 import { toast } from '~/ui/Toast'
 import { warnNotKept } from './kept'
-import { onAccountReset, setting, settingNum } from './session'
+import { accountOf, me, onAccountKnown, onAccountReset, setting, settingNum } from './session'
 
 export type DirState =
   | { kind: 'loading' }
@@ -38,18 +38,37 @@ const [pwdVersion, setPwdVersion] = createSignal(0)
 /** Bumps whenever the password table changes, so views that failed can retry. */
 export { pwdVersion }
 
+/**
+ * The folder passwords given in this tab, with the account they were given to (`accountOf`; the guest is one too). The
+ * table survives a reload, and another tab may have signed someone else in meanwhile: only its owner ever reads it.
+ */
+type PwdTable = { owner: string; map: Record<string, string> }
+
 /** The table when the browser will not keep it in sessionStorage (site data blocked): it lasts until a reload. */
-let memPwds: Record<string, string> | null = null
-const readPwds = (): Record<string, string> => memPwds ?? readJSON<Record<string, string>>(PWD_KEY, {}, 'session')
+let memPwds: PwdTable | null = null
+/** The table, or null when there is none (or an entry without an owner, from before tables had one). */
+function readTable(): PwdTable | null {
+  const v = memPwds ?? readJSON<Partial<PwdTable>>(PWD_KEY, {}, 'session')
+  const m = v.map
+  return typeof v.owner === 'string' && typeof m === 'object' && m !== null && !Array.isArray(m) ? { owner: v.owner, map: m } : null
+}
+/** Who is signed in, for the table; untracked, so that reading a password adds no dependency to an effect. */
+const owner = () => untrack(() => accountOf(me()))
+/** The passwords of the account signed in now: another account's are never handed out, so never sent. */
+function readPwds(): Record<string, string> {
+  const tb = readTable()
+  return tb && tb.owner === owner() ? tb.map : {}
+}
 
 export function setStoredPassword(path: string, pwd: string): void {
-  const m = { ...readPwds() }
+  const m = { ...readPwds() } // another account's table is replaced, not added to
   const p = normalizePath(path)
   if (pwd) m[p] = pwd
   else delete m[p]
-  if (writeJSON(PWD_KEY, m, 'session')) memPwds = null
+  const tb: PwdTable = { owner: owner(), map: m }
+  if (writeJSON(PWD_KEY, tb, 'session')) memPwds = null
   else {
-    memPwds = m
+    memPwds = tb
     if (pwd) warnNotKept()
   }
   setPwdVersion((v) => v + 1)
@@ -264,7 +283,13 @@ onAccountReset(() => {
   clearStoredPasswords()
   dir.reset()
 })
-
+// A reload after another tab signed in someone else (or the guest), and a sign-in taken over from another tab: the
+// table goes unless it is the account's that boot found.
+onAccountKnown((who) => {
+  const tb = readTable()
+  if (!tb) removeKey(PWD_KEY, 'session') // none, or an entry without an owner
+  else if (tb.owner !== who) clearStoredPasswords()
+})
 
 /** Password to send for `path`, from this session's password table. */
 export const storedPasswordFor = (path: string): string => passwordFor(path, readPwds())
