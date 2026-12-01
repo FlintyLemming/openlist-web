@@ -37,6 +37,12 @@ const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m
 const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea, iframe, video[controls], audio[controls], [tabindex]:not([tabindex="-1"])'
 const BUILTIN = '-1'
 
+/** A view whose code would not load or that broke: the error goes to the console, the user gets advice in their language. */
+function hintFor(err: unknown): string {
+  console.error(err)
+  return t('viewer.failed_hint')
+}
+
 export interface ViewerProps {
   path: string
   /** `/fs/get` answer already fetched for `path` (an address opened directly). */
@@ -234,7 +240,7 @@ export function Viewer(props: ViewerProps) {
               const ctx = ctxFor(d)
               return (
                 // A view whose code cannot be loaded (or that breaks) leaves the rest of the viewer working.
-                <ErrorBoundary fallback={(err) => <Failed title={t('viewer.preview_failed')} hint={String(err?.message ?? err)} download={ctx.download} />}>
+                <ErrorBoundary fallback={(err) => <Failed title={t('viewer.preview_failed')} hint={hintFor(err)} download={ctx.download} />}>
                   <Suspense fallback={<div class="vw-wait"><Spinner /></div>}>
                     <Switch fallback={<Unsupported ctx={ctx} />}>
                       <Match when={pick() !== null}>

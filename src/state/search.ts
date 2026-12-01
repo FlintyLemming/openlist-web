@@ -39,7 +39,7 @@ export function createSearchStore(deps: { search: typeof fsSearch; password: (pa
     busy = false
     if (resp.code !== 200) {
       if (next === 1) setStatus({ kind: 'error', message: resp.message })
-      else toast.error(`${t('files.load_failed')}: ${resp.message}`, { label: t('common.retry'), onClick: () => void loadMore() })
+      else toast.error(`${t('search.failed')}: ${resp.message}`, { label: t('common.retry'), onClick: () => void loadMore() })
       return
     }
     const content = resp.data.content ?? []

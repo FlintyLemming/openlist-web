@@ -1,4 +1,5 @@
 import { appConfig } from '~/config'
+import { t } from '~/i18n'
 import { token } from '~/state/session'
 import type { Resp } from './http'
 
@@ -124,5 +125,5 @@ export async function streamUpload(file: File, dstPath: string, o: UploadOpts, h
     },
   })
   const b = typeof r.body === 'object' ? (r.body as Partial<Resp<unknown>> | null) : null
-  if (b?.code !== 200) throw new Error(b?.message || `HTTP ${r.status}`)
+  if (b?.code !== 200) throw new Error(b?.message || t('common.http_error', { status: r.status }))
 }

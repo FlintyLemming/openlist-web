@@ -37,6 +37,12 @@ function Shade(p: ParentProps<{ onClose: (byKey: boolean) => void }>) {
   )
 }
 
+/** Why the viewer's code may not load (a dropped connection, a deploy that replaced it): the error itself goes to the console. */
+function hintFor(err: unknown): string {
+  console.error(err)
+  return t('viewer.failed_hint')
+}
+
 /** The full-window viewer over the file list (spec §9.1), loaded on first use. */
 export function ViewerLayer(props: ViewerProps) {
   return (
@@ -45,7 +51,7 @@ export function ViewerLayer(props: ViewerProps) {
         <Shade onClose={props.onClose}>
           <div class="vw-card" role="alert">
             <div class="vw-card-title">{t('viewer.view_failed')}</div>
-            <div class="vw-card-hint">{String(err?.message ?? err)}</div>
+            <div class="vw-card-hint">{hintFor(err)}</div>
             <div class="vw-card-acts">
               <Button variant="primary" onClick={() => props.onClose(false)}>{t('common.close')}</Button>
             </div>

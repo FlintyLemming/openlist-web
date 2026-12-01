@@ -140,3 +140,13 @@ it('maps fetch rejecting with a custom abort reason to code -1', async () => {
   })
   expect((await get('/x', { signal: ctrl.signal })).code).toBe(-1)
 })
+
+it('words a non-JSON answer in the UI language: never empty, never the proxy text in English (F47, F51)', async () => {
+  fetchMock.mockResolvedValue(new Response('<html>502</html>', { status: 502 })) // HTTP/2: no reason phrase
+  const h2 = await get('/x')
+  expect(h2).toMatchObject({ code: 502, message: '请求失败（HTTP 502）' })
+  fetchMock.mockResolvedValue(new Response('<html>502</html>', { status: 502, statusText: 'Bad Gateway' }))
+  const h1 = await get('/x')
+  expect(h1.message).toBe('请求失败（HTTP 502）')
+  expect(h1.cause).toBe('Bad Gateway')
+})

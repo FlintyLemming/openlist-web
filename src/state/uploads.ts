@@ -41,7 +41,7 @@ function foldersTouched(dir: string, relPath: string): string[] {
 }
 
 const messageOf = (e: unknown): string =>
-  e instanceof NetworkError ? t('upload.network_error') : e instanceof Error && e.message ? e.message : String(e)
+  e instanceof NetworkError ? t('upload.network_error') : e instanceof Error && e.message ? e.message : t('ops.failed')
 
 /**
  * The upload queue (spec §8.9): files wait in order and at most `max` upload at once. `onFinished(dir)` is called for each

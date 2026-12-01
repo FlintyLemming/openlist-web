@@ -33,4 +33,14 @@ describe('ViewerLayer', () => {
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     await waitFor(() => expect(onClose).toHaveBeenLastCalledWith(true))
   })
+
+  it('gives advice in the UI language, not the browser error in English (F47)', async () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    layer()
+    await screen.findByText('无法打开查看器')
+    const hint = document.querySelector('.vw-card-hint')!.textContent
+    expect(hint).toBe('可能是网络中断，或网站刚刚更新：刷新页面后再试')
+    expect(quiet).toHaveBeenCalled() // the error itself is in the console
+    quiet.mockRestore()
+  })
 })

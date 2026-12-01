@@ -1,4 +1,5 @@
 import { webauthnBeginLogin, webauthnFinishLogin } from '~/api/auth'
+import { t } from '~/i18n'
 
 export const passkeySupported = (): boolean =>
   typeof PublicKeyCredential !== 'undefined' && !!PublicKeyCredential.parseRequestOptionsFromJSON
@@ -32,7 +33,8 @@ export async function passkeyLogin(username: string, conditional: boolean, signa
     if (signal.aborted || (e instanceof DOMException && (e.name === 'AbortError' || e.name === 'NotAllowedError'))) {
       return { kind: 'cancelled' }
     }
-    return { kind: 'error', message: e instanceof Error ? e.message : String(e) }
+    console.warn('passkey:', e) // the browser's own wording (English) stays in the console
+    return { kind: 'error', message: t('login.passkey_failed') }
   }
   const fin = await webauthnFinishLogin(username, begin.data.session, JSON.stringify(cred.toJSON()))
   if (fin.code !== 200 || !fin.data?.token) return { kind: 'error', message: fin.message }

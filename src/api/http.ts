@@ -4,7 +4,7 @@ export interface Resp<T> {
   code: number
   message: string
   data: T
-  /** Code 0 (no answer): the browser's own error, whose English text the message replaces. For logs and debugging. */
+  /** What the message replaces, for logs and debugging: the browser's own error (code 0), a proxy's reason phrase. */
   cause?: unknown
 }
 
@@ -91,7 +91,8 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o
     const json = JSON.parse(text)
     resp = { code: json.code, message: json.message, data: json.data }
   } catch {
-    return fail(res.status, res.statusText)
+    // Not the backend's envelope (a proxy's error page; no reason phrase at all over HTTP/2): say it in the UI's language.
+    return { ...fail<T>(res.status, t('common.http_error', { status: res.status })), cause: res.statusText }
   }
 
   if (resp.code === 401 && !o.skipAuthRedirect) {

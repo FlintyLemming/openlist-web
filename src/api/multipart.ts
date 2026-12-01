@@ -1,5 +1,6 @@
 // The resumable multipart protocol (/api/fs/multipart/*), ported from the old frontend
 // (OpenList-Frontend src/pages/home/uploads/multipart.ts): same requests, same retry and resume rules.
+import { t } from '~/i18n'
 import { settingBool, settingNum } from '~/state/session'
 import type { Resp } from './http'
 import { apiUrl, authHeader, createMeter, NetworkError, streamUpload, xhrSend, type UploadHooks, type UploadOpts } from './upload'
@@ -192,10 +193,10 @@ async function sendChunks(io: MpIo, file: File, session: Snapshot, h: UploadHook
           completedEarly = true
           return
         }
-        if (st?.code === 200 && st.data.state.startsWith('failed')) throw new Error(st.data.error || `upload failed (${st.data.state})`)
+        if (st?.code === 200 && st.data.state.startsWith('failed')) throw new Error(st.data.error || t('upload.failed'))
       }
       flowRetries++
-      if (flowRetries > MAX_FLOW_RETRIES) throw new Error(`chunk ${idx} stalled: the storage cannot keep up`)
+      if (flowRetries > MAX_FLOW_RETRIES) throw new Error(t('upload.stalled'))
       await io.sleep(resp ? 800 : Math.min(1200 * flowRetries, 4800))
     }
   }
@@ -263,7 +264,7 @@ async function complete(io: MpIo, uploadId: string): Promise<void> {
       case 'receiving':
         continue
       default:
-        throw new Error(st.data.error || `upload failed (${st.data.state})`)
+        throw new Error(st.data.error || t('upload.failed'))
     }
   }
 }

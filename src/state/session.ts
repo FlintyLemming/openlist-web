@@ -3,6 +3,7 @@ import { appConfig } from '~/config'
 import { configureHttp, resetUnauthorizedCooldown } from '~/api/http'
 import { fetchInitStatus, fetchMe, fetchPublicSettings, logoutApi } from '~/api/auth'
 import type { User } from '~/api/types'
+import { t } from '~/i18n'
 import { warnNotKept } from './kept'
 import { navigate, loc, refOf, route } from './router'
 
@@ -157,7 +158,7 @@ export async function boot(): Promise<{ initialized: boolean; meStatus: 'ok' | '
   let error: string | undefined
   if (s.code === 200 && s.data) setSettings(s.data)
   // 503 means storages are still loading (spec 7.3): proceed with empty settings, not an error.
-  else if (s.code !== 503) error = s.message || 'failed to load settings'
+  else if (s.code !== 503) error = s.message || t('ops.failed')
   // Deliberate: a failed init_status falls back to "initialized" so users are not trapped on the init page.
   const initialized = init.code === 200 ? init.data.initialized !== false : true
   let meStatus: 'ok' | 'unauthorized' | 'error' = 'error'
