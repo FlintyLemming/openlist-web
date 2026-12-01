@@ -62,7 +62,6 @@ export const zh = {
   'login.guest': '以访客身份浏览',
   'login.too_many': '尝试次数过多，请稍后再试',
   'login.otp_required': '请输入两步验证码',
-  'login.network_error': '无法连接服务器',
   'login.passkey_unsupported': '当前浏览器不支持通行密钥',
   'login.passkey_failed': '通行密钥登录失败',
   'init.title': '初始化 OpenList',

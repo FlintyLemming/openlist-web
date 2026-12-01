@@ -58,7 +58,7 @@ export function LoginPage() {
         setError(otp() ? resp.message : t('login.otp_required'))
         queueMicrotask(() => otpEl?.focus())
       } else if (out.kind === 'too-many') setError(t('login.too_many'))
-      else setError(resp.code === 0 ? t('login.network_error') : out.message || t('ops.failed'))
+      else setError(resp.code === 0 ? t('common.network_error') : out.message || t('ops.failed'))
     } finally {
       setBusy(false)
     }

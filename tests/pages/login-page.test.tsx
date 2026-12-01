@@ -180,3 +180,20 @@ describe('SSO button follows sso_login_platform (F08)', () => {
     expect(ssoButton().textContent).toBe(platform ? `使用 ${platform} 登录` : '单点登录')
   })
 })
+
+describe('a sign-in that cannot reach the server (T15 carry-over)', () => {
+  it('says so in the words every other failure uses: 无法连接到服务器', async () => {
+    auth.loginHash.mockResolvedValue({ code: 0, message: '无法连接到服务器' })
+    await signIn()
+    expect((await screen.findByRole('alert')).textContent).toBe('无法连接到服务器')
+    expect(boot.reboot).not.toHaveBeenCalled()
+  })
+
+  it('the dictionaries keep one wording only', async () => {
+    const { zh } = await import('~/i18n/zh-CN')
+    const { en } = await import('~/i18n/en')
+    expect('login.network_error' in zh).toBe(false)
+    expect('login.network_error' in en).toBe(false)
+    expect([zh['common.network_error'], en['common.network_error']]).toEqual(['无法连接到服务器', 'Can’t reach the server'])
+  })
+})

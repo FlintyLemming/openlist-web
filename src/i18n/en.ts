@@ -64,7 +64,6 @@ export const en: Record<keyof typeof zh, string> = {
   'login.guest': 'Browse as guest',
   'login.too_many': 'Too many attempts, please try again later',
   'login.otp_required': 'Enter your two-factor code',
-  'login.network_error': 'Cannot reach the server',
   'login.passkey_unsupported': 'Passkeys are not supported in this browser',
   'login.passkey_failed': 'Passkey sign-in failed',
   'init.title': 'Set up OpenList',
