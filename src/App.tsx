@@ -5,6 +5,7 @@ import { UploadPanel } from '~/pages/files/upload/UploadPanel'
 import { InitPage } from '~/pages/login/InitPage'
 import { LoginPage } from '~/pages/login/LoginPage'
 import { bootInfo, reboot } from '~/shell/bootstate'
+import { Relogin } from '~/shell/Relogin'
 import { TopBar } from '~/shell/TopBar'
 import { UserMenu } from '~/shell/UserMenu'
 import { loc, navigate, route, type RouteName } from '~/state/router'
@@ -81,6 +82,7 @@ export function App() {
       </Switch>
       {/* Outside the routes: uploads keep going, and stay in view, while the user moves around the app. */}
       <UploadPanel />
+      <Relogin />
     </>
   )
 }

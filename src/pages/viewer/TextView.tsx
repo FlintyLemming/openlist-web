@@ -5,6 +5,7 @@ import { decodeBytes, ENCODINGS } from '~/lib/encoding'
 import { formatSize } from '~/lib/format'
 import { failed, refreshDirs } from '~/pages/files/ops'
 import { storedPasswordFor } from '~/state/files'
+import { setUnsavedWork } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { Spinner } from '~/ui/Feedback'
@@ -107,9 +108,12 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
       return ok
     })
   })
+  // A session that ends meanwhile must not take the edits with it (a 401 keeps the page while this is set).
+  createEffect(() => setUnsavedWork(dirty()))
   onCleanup(() => {
     ctx.onKey(null)
     ctx.setGuard(null)
+    setUnsavedWork(false)
   })
   // Reloading or closing the tab with unsaved edits asks first.
   createEffect(() => {

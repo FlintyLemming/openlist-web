@@ -32,6 +32,11 @@ export function configureHttp(o: HttpOptions): void {
   lastUnauthorized = -Infinity
 }
 
+/** A new sign-in: its first 401 must reach onUnauthorized even right after the previous token's. */
+export function resetUnauthorizedCooldown(): void {
+  lastUnauthorized = -Infinity
+}
+
 function fail<T>(code: number, message: string): Resp<T> {
   return { code, message, data: null as T }
 }

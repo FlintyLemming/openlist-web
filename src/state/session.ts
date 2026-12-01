@@ -1,6 +1,6 @@
 import { batch, createSignal } from 'solid-js'
 import { appConfig } from '~/config'
-import { configureHttp } from '~/api/http'
+import { configureHttp, resetUnauthorizedCooldown } from '~/api/http'
 import { fetchInitStatus, fetchMe, fetchPublicSettings, logoutApi } from '~/api/auth'
 import type { User } from '~/api/types'
 import { warnNotKept } from './kept'
@@ -56,8 +56,11 @@ function readToken(): string {
   }
 }
 export const token = (): string => tokenSig()
+/** A token from a sign-in (password, passkey, SSO, init). */
 export function setToken(t: string): void {
   setTokenSig(t)
+  setRelogin(false) // nothing left to wait for
+  resetUnauthorizedCooldown()
   try {
     localStorage.setItem(TOKEN_KEY, t)
   } catch {
@@ -98,17 +101,27 @@ export function resetAccount(): void {
   })
 }
 
+export const accountOf = (u: User | null): string => (u ? `${u.id}\n${u.username}\n${u.base_path}` : '')
+
 /** Who the client state belongs to; '' while nobody is signed in (a guest counts as an account). */
 export const account = (): string => {
   const u = me()
-  if (!u || (u.role !== ROLE_GUEST && !token())) return ''
-  return `${u.id}\n${u.username}\n${u.base_path}`
+  return !u || (u.role !== ROLE_GUEST && !token()) ? '' : accountOf(u)
 }
 
+const [unsavedWork, setUnsavedWork] = createSignal(false)
+const [relogin, setRelogin] = createSignal(false)
+/**
+ * `unsavedWork`: the text editor holds edits that are not saved (it sets this). `relogin`: the token was refused while
+ * it did, so the page stayed and waits for a sign-in in another tab (spec §3.4 yields to unsaved work).
+ */
+export { unsavedWork, setUnsavedWork, relogin }
+
 /** The token was refused: go to the login page (except from the open pages), then drop the account's state. */
-function signedOut(): void {
+export function signedOut(): void {
   clearToken()
   setMe(null)
+  setRelogin(false)
   const name = route().name
   if (name !== 'login' && name !== 'init' && name !== 'share') {
     const l = loc()
@@ -119,7 +132,18 @@ function signedOut(): void {
 }
 
 function onUnauthorized(): void {
-  signedOut()
+  if (!unsavedWork()) return signedOut()
+  // Leaving for the login page would unmount the editor and lose the edits: drop the token but keep the page and `me`
+  // as they are (the editor stays editable), until the user signs in again elsewhere (see shell/Relogin).
+  clearToken()
+  setRelogin(true)
+}
+
+/** A sign-in made in another tab while waiting: this tab carries on with its token (already in storage). */
+export function adoptToken(t: string): void {
+  setTokenSig(t)
+  setRelogin(false)
+  resetUnauthorizedCooldown()
 }
 
 configureHttp({ apiBase: appConfig.apiBase, getToken: token, onUnauthorized })

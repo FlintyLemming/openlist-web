@@ -163,6 +163,22 @@
 
 .toast-action:hover { text-decoration: underline; }
 
+/* The session ended while edits were unsaved (shell/Relogin): top centre, over the viewer, until it is resolved */
+.relogin {
+  position: fixed;
+  top: 8px;
+  left: 16px;
+  right: 16px;
+  z-index: 120;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.relogin .toast { max-width: 560px; }
+.relogin .icon { flex-shrink: 0; }
+.relogin a.toast-action { text-decoration: none; }
+.relogin a.toast-action:hover { text-decoration: underline; }
+
 /* Virtual list */
 .vlist {
   position: relative;

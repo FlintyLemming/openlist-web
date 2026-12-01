@@ -1,0 +1,56 @@
+import { onCleanup, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
+import { appConfig } from '~/config'
+import { t } from '~/i18n'
+import { pageFolder } from '~/pages/files/location'
+import { dir } from '~/state/files'
+import { hrefFor } from '~/state/router'
+import { accountOf, adoptToken, me, relogin, resetAccount, signedOut, unsavedWork } from '~/state/session'
+import { Icon } from '~/ui/Icon'
+import { reboot } from './bootstate'
+
+/**
+ * The session ended (401) while the text editor held unsaved edits, so the page stayed (F32). This says so and offers a
+ * sign-in in a new tab; when that tab signs in, this one takes its token over and the edits can be saved. Once the edits
+ * are saved or given up there is nothing left to keep: the button then goes to the login page here.
+ */
+export function Relogin() {
+  const onStorage = async (e: StorageEvent) => {
+    if (e.key !== 'token' || !e.newValue || !relogin()) return
+    const before = accountOf(me())
+    adoptToken(e.newValue)
+    await reboot()
+    if (accountOf(me()) === before) return
+    // Someone else signed in: nothing of the previous account stays (the text on screen is the user's to save or drop).
+    resetAccount()
+    const f = pageFolder()
+    if (f !== null) void dir.open(f)
+  }
+  window.addEventListener('storage', onStorage)
+  onCleanup(() => window.removeEventListener('storage', onStorage))
+
+  return (
+    <Show when={relogin()}>
+      <Portal>
+        <div class="relogin">
+          <div class="toast error" role="alert">
+            <Icon name="warning" />
+            <span class="toast-msg">{unsavedWork() ? t('session.expired_unsaved') : t('session.expired')}</span>
+            <Show
+              when={unsavedWork()}
+              fallback={
+                <button type="button" class="toast-action" onClick={() => signedOut()}>
+                  {t('session.sign_in_again')}
+                </button>
+              }
+            >
+              <a class="toast-action" href={hrefFor(appConfig.basePath, '/@login')} target="_blank" rel="noopener">
+                {t('session.sign_in_new_tab')}
+              </a>
+            </Show>
+          </div>
+        </div>
+      </Portal>
+    </Show>
+  )
+}
