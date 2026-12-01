@@ -13,6 +13,8 @@ vi.mock('~/state/session', async (orig) => ({
 
 import { FilePage } from '~/pages/files/FilePage'
 import { initRouter } from '~/state/router'
+import { setPref } from '~/state/prefs'
+import { confirmDialog } from '~/ui/Dialog'
 import { closeMenu } from '~/ui/Menu'
 
 const file = (name: string): Obj => ({ name, size: 5, is_dir: false, modified: '', created: '', sign: 'sg', thumb: '', type: 4 })
@@ -68,5 +70,44 @@ describe('a dialog opened from a toolbar menu hands focus to the file list (F2, 
     await screen.findByText('nf')
     await waitFor(() => expect(document.activeElement).toBe(list()))
     await waitFor(() => expect(document.querySelector('.ft-row.sel')?.textContent).toContain('nf'))
+  })
+})
+
+describe('the focus home follows the view (T15 carry-over)', () => {
+  afterEach(() => setPref('view', 'list'))
+
+  it('in the grid view it is the grid', async () => {
+    setPref('view', 'grid')
+    render(() => <FilePage />)
+    await screen.findByText('x.txt')
+    const grid = document.querySelector<HTMLElement>('.fg')!
+    expect(grid).not.toBeNull()
+    fireEvent.keyDown((await newFolderDialog()).querySelector('input')!, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(grid))
+  })
+
+  it('while the viewer is open there is none: a dialog over the viewer never hands focus to the list behind it', async () => {
+    api.fsGet.mockImplementation(async (p: string) => ({
+      code: 200,
+      message: '',
+      data: { ...file(p.slice(p.lastIndexOf('/') + 1)), is_dir: p === '/a', raw_url: 'http://h/p/x', readme: '', header: '', provider: 'Local', related: null },
+    }))
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, arrayBuffer: async () => new TextEncoder().encode('text').buffer })))
+    try {
+      render(() => <FilePage />)
+      fireEvent.dblClick(await screen.findByText('x.txt'))
+      await waitFor(() => expect(document.querySelector('.vw-name')?.textContent).toBe('x.txt'))
+      ;(document.activeElement as HTMLElement | null)?.blur()
+      const answer = confirmDialog({ title: 'T', message: 'm' })
+      fireEvent.keyDown(await screen.findByRole('dialog', { name: 'T' }), { key: 'Escape' })
+      expect(await answer).toBe(false)
+      await new Promise((r) => setTimeout(r, 0)) // the dialog's root goes a task later
+      expect(document.querySelector('.vw')).not.toBeNull()
+      expect(document.activeElement).not.toBe(list())
+      expect(list().contains(document.activeElement)).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

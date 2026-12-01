@@ -88,6 +88,22 @@ describe('openSheet (bottom action sheet)', () => {
     expect(clicked).toHaveBeenCalledTimes(1)
   })
 
+  it('a dismissing touch the browser sends no click for: the next press drops the swallow, so the next tap’s click reaches the page', () => {
+    const behind = document.createElement('button')
+    const clicked = vi.fn()
+    behind.addEventListener('click', clicked)
+    document.body.append(behind)
+    openMenu({ x: 10, y: 20 }, items())
+    fireEvent.pointerDown(behind, { pointerType: 'touch', pointerId: 1 })
+    fireEvent.pointerUp(behind, { pointerType: 'touch', pointerId: 1 })
+    expect(screen.queryByRole('menu')).toBeNull()
+    // No click for that touch (held too long, or the browser decided against one). The next tap:
+    fireEvent.pointerDown(behind, { pointerType: 'touch', pointerId: 2 })
+    fireEvent.pointerUp(behind, { pointerType: 'touch', pointerId: 2 })
+    expect(fireEvent.click(behind)).toBe(true)
+    expect(clicked).toHaveBeenCalledTimes(1)
+  })
+
   it('a touch that turns into a scroll (no click) leaves nothing behind; neither does a key', () => {
     const behind = document.createElement('button')
     const clicked = vi.fn()

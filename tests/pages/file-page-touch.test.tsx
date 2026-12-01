@@ -14,6 +14,7 @@ vi.mock('~/state/session', async (orig) => ({
 import { FilePage } from '~/pages/files/FilePage'
 import { forgetTaps, setTouchSelecting, touchSelecting } from '~/pages/files/touch'
 import { initRouter } from '~/state/router'
+import { setFilterText } from '~/state/search'
 import { dispatchSel } from '~/state/selection'
 import { initViewport } from '~/state/viewport'
 import { closeMenu } from '~/ui/Menu'
@@ -151,5 +152,37 @@ describe('menus and the page underneath on touch', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     expect(location.pathname).toBe('/a')
     expect(selected()).toEqual([])
+  })
+})
+
+describe('⋯ → 全选 with nothing to select keeps multi-select off (T15 carry-over, R2)', () => {
+  afterEach(() => setFilterText(''))
+
+  it('in an empty folder: no mode, no selection bar', async () => {
+    const listed = api.fsList.getMockImplementation()!
+    api.fsList.mockImplementation(async (a: { path: string }) =>
+      a.path === '/a' ? { code: 200, message: '', data: { content: [], total: 0, readme: '', header: '', write: true, provider: 'Local' } } : listed(a),
+    )
+    useNarrow()
+    render(() => <FilePage />)
+    await screen.findByText('这个文件夹是空的')
+    fireEvent.click(toolbarMore())
+    fireEvent.click(within(screen.getByRole('menu')).getByText('全选'))
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(touchSelecting()).toBe(false)
+    expect(document.querySelector('.selbar')).toBeNull()
+  })
+
+  it('in a folder filtered down to nothing: once the filter is cleared, a tap still opens', async () => {
+    await page()
+    setFilterText('zzz')
+    await waitFor(() => expect(screen.queryByText('x.txt')).toBeNull())
+    fireEvent.click(toolbarMore())
+    fireEvent.click(within(screen.getByRole('menu')).getByText('全选'))
+    expect(touchSelecting()).toBe(false)
+    setFilterText('')
+    tap(await screen.findByText('x.txt'))
+    expect(selected()).toEqual([])
+    expect(location.pathname).toBe('/a/x.txt')
   })
 })

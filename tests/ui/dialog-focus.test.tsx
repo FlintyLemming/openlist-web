@@ -80,3 +80,36 @@ describe('focus after a dialog closes (a dialog opened from a menu item)', () =>
     expect(document.activeElement).not.toBe(first)
   })
 })
+
+describe('an opener that is still there but cannot take focus (T15 carry-over)', () => {
+  it('sends focus home: e.g. a button that was disabled while the dialog was open', async () => {
+    const list = home()
+    const opener = document.createElement('button')
+    document.body.append(opener)
+    opener.focus()
+    expect(document.activeElement).toBe(opener)
+    const p = confirmDialog({ title: 'T', message: 'm' })
+    await tick()
+    opener.disabled = true
+    fireEvent.click(screen.getByRole('button', { name: '确定' }))
+    await p
+    await tick()
+    expect(opener.isConnected).toBe(true)
+    expect(document.activeElement).toBe(list)
+  })
+
+  it('or an element that was made unfocusable (its tabindex removed)', async () => {
+    const list = home()
+    const opener = document.createElement('div')
+    opener.tabIndex = 0
+    document.body.append(opener)
+    opener.focus()
+    const p = confirmDialog({ title: 'T', message: 'm' })
+    await tick()
+    opener.removeAttribute('tabindex')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await p
+    await tick()
+    expect(document.activeElement).toBe(list)
+  })
+})
