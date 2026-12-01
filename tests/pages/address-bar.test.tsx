@@ -17,7 +17,7 @@ afterEach(() => {
 const mount = (path: string, o: { menuOpen?: boolean } = {}) => {
   const onMenu = vi.fn()
   const onRefresh = vi.fn()
-  render(() => <AddressBar path={path} onRefresh={onRefresh} onMenu={onMenu} menuOpen={o.menuOpen} />)
+  render(() => <AddressBar path={path} onRefresh={onRefresh} onUp={() => {}} onMenu={onMenu} menuOpen={o.menuOpen} />)
   return { onMenu, onRefresh }
 }
 const tap = () => document.querySelector<HTMLButtonElement>('.path-tap')!

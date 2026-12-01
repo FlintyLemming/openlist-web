@@ -5,6 +5,7 @@ import { basename, dirname, isAncestor } from '~/lib/path'
 import type { Sel, SelAction } from '~/lib/selection'
 import type { DirData } from '~/state/files'
 import { loc, navigate } from '~/state/router'
+import { t } from '~/i18n'
 
 /** What the file page shows for the address: a folder's listing and, over it, the viewer for one of its files. */
 export interface Place {
@@ -13,6 +14,8 @@ export interface Place {
   file: string | null
   /** The `/fs/get` answer for `file`, when resolving the address already fetched it. */
   data?: FsGetData
+  /** The look-up failed (no connection, a server error): the address is not known to be a folder or a file yet. */
+  error?: string
 }
 
 type Kind = 'dir' | 'file'
@@ -28,6 +31,8 @@ export const [pageFolder, setPageFolder] = createSignal<string | null>(null)
 /** `history.state` of a viewer entry pushed on top of its folder's entry: closing can go back to it. */
 const MARK = 'olwViewerOf'
 const isPasswordError = (r: Resp<unknown>) => r.code === 403 && /password/i.test(r.message)
+/** No answer about the path itself: it may be a file, and listing it as a folder would hide that until a reload. */
+const isUnreachable = (r: Resp<unknown>) => r.code === 0 || r.code >= 500
 
 /**
  * Maps the address to a folder and a file (spec §9.1). A path the page already knows (the root, an ancestor, an item
@@ -103,8 +108,11 @@ export function createFileLocation(deps: {
         pending = p
         return void setPlace({ folder: up, file: null })
       }
+      if (isUnreachable(u)) return void setPlace({ folder: null, file: null, error: u.message || t('ops.failed') })
     }
-    settle(p, 'dir') // a protected folder, or a bad path: the listing reports it (and asks for the password)
+    // Retried from the page (`retry`); OpenList also answers a path that does not exist with a 500, reported the same way.
+    if (isUnreachable(r)) return void setPlace({ folder: null, file: null, error: r.message || t('ops.failed') })
+    settle(p, 'dir') // a protected folder: the listing asks for the password
   }
 
   async function arrive(p: string): Promise<void> {
@@ -179,6 +187,11 @@ export function createFileLocation(deps: {
     },
     setGuard(fn: LeaveGuard | null): void {
       guard = fn
+    },
+    /** Asks about the address again (after a failed look-up: 重试, 刷新). */
+    retry(): void {
+      if (untrack(place).error) setPlace({ folder: null, file: null })
+      void arrive(untrack(loc).path)
     },
   }
 }

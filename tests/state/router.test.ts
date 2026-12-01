@@ -80,3 +80,27 @@ describe('a base path that needs percent-encoding (F05)', () => {
     initRouter('/')
   })
 })
+
+describe('navigating to the address already shown (F18)', () => {
+  beforeEach(() => {
+    history.replaceState(null, '', '/a/b')
+    initRouter('/')
+  })
+
+  it('adds no history entry, so Back leaves the folder at once', () => {
+    const n = history.length
+    navigate('/a/b') // the bold last crumb, the highlighted tree node
+    navigate('/a/b/') // the same folder, written differently
+    expect(history.length).toBe(n)
+    expect(loc().path).toBe('/a/b')
+  })
+
+  it('still goes there when the query differs (leaving a search or a page)', () => {
+    history.replaceState(null, '', '/a/b?q=x')
+    initRouter('/')
+    const n = history.length
+    navigate('/a/b')
+    expect(history.length).toBe(n + 1)
+    expect(loc().query.has('q')).toBe(false)
+  })
+})

@@ -15,10 +15,19 @@ const [sel, setSel] = createSignal<Sel>(emptySel)
 export { sel }
 
 let pick: { path: string; name: string } | null = null
+let picked: ((name: string) => void) | null = null
 
 /** When the next listing of `path` arrives, select `name` instead of clearing (the folder we came up from). */
 export function selectOnOpen(path: string, name: string): void {
   pick = { path: normalizePath(path), name }
+}
+
+/** `fn` scrolls an item chosen by `selectOnOpen` into view once it is selected (a renamed or new item); returns the undo. */
+export function onPicked(fn: (name: string) => void): () => void {
+  picked = fn
+  return () => {
+    if (picked === fn) picked = null
+  }
 }
 
 const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
@@ -51,8 +60,10 @@ const derived = createRoot(() => {
       if (!d) return // keep the selection while a refresh is loading
       const want = pick?.path === d.path ? pick.name : null
       pick = null
-      if (want !== null && index().has(want)) setSel(reduceSel(emptySel, { t: 'click', name: want }, order()))
-      else if (d.path !== shown) setSel(emptySel)
+      if (want !== null && index().has(want)) {
+        setSel(reduceSel(emptySel, { t: 'click', name: want }, order()))
+        picked?.(want)
+      } else if (d.path !== shown) setSel(emptySel)
       else setSel((s) => reduceSel(s, { t: 'prune', prev: before }, order()))
       shown = d.path
       before = order()

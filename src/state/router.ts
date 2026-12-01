@@ -76,8 +76,13 @@ export function initRouter(basePath: string): void {
   sync()
 }
 
+/**
+ * Goes to `path` as a new history entry (`replace`: in place of the current one). The address already shown (the
+ * current folder's crumb or tree node, clicked again) adds nothing: a duplicate entry would make Back seem stuck.
+ */
 export function navigate(path: string, o: { replace?: boolean; query?: Record<string, string | undefined> } = {}): void {
   const href = hrefFor(base, path, o.query)
+  if (!o.replace && href === hrefFor(base, loc().path, Object.fromEntries(loc().query))) return
   if (o.replace) history.replaceState(null, '', href)
   else history.pushState(null, '', href)
   sync()

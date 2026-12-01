@@ -96,6 +96,7 @@ export const en: Record<keyof typeof zh, string> = {
   'files.add_storage': 'Add storage',
   'files.load_failed': 'Could not load this folder',
   'files.load_more': 'Load more',
+  'files.open_failed': 'Can’t open this location',
   'files.space': '{free} free of {total}',
   'files.toolbar': 'Toolbar',
   'files.list': 'File list',

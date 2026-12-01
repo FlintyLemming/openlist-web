@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { t } from '~/i18n'
-import { dirname, lastSegments, normalizePath } from '~/lib/path'
+import { lastSegments, normalizePath } from '~/lib/path'
 import { back, navigate } from '~/state/router'
 import { prefs, setPref } from '~/state/prefs'
 import { narrow } from '~/state/viewport'
@@ -15,6 +15,8 @@ export function parseTypedPath(input: string): string {
 type Props = {
   path: string
   onRefresh: () => void
+  /** 上一级: the page's own, which selects the folder left (as Backspace does). */
+  onUp: () => void
   /** Narrow screens: opens the folder tree drawer (`menuOpen` while it is open). */
   onMenu?: () => void
   menuOpen?: boolean
@@ -96,7 +98,7 @@ export function AddressBar(props: Props) {
         {/* Back and forward are the browser's own gestures on a phone. */}
         <IconButton icon="menu" label={t('files.tree_open')} class="nb" aria-haspopup="dialog" aria-expanded={!!props.menuOpen} onClick={() => props.onMenu?.()} />
       </Show>
-      <IconButton icon="up" label={t('files.up')} class="nb" disabled={props.path === '/'} onClick={() => navigate(dirname(props.path))} />
+      <IconButton icon="up" label={t('files.up')} class="nb" disabled={props.path === '/'} onClick={() => props.onUp()} />
       <div class="path" onClick={(e) => e.target === e.currentTarget && startEdit()}>
         <Show when={editing()} fallback={<Show when={narrow()} fallback={<Crumbs />}><TapToEdit /></Show>}>
           <TextInput

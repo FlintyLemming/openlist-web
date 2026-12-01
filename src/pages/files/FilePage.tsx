@@ -4,11 +4,11 @@ import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { basename, dirname, joinPath } from '~/lib/path'
-import { dir, setStoredPassword, storedPasswordFor } from '~/state/files'
+import { dir, setStoredPassword, storedPasswordFor, type DirData } from '~/state/files'
 import { prefs } from '~/state/prefs'
 import { search, setFilterText } from '~/state/search'
 import { hrefFor, loc, navigate } from '~/state/router'
-import { dispatchSel, sel, selectedObjs, selectOnOpen, visibleObjs, visibleOrder } from '~/state/selection'
+import { dispatchSel, onPicked, sel, selectedObjs, selectOnOpen, visibleObjs, visibleOrder } from '~/state/selection'
 import { can, Perm, setting, settingNum } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { openMenu, openSheet } from '~/ui/Menu'
@@ -21,6 +21,7 @@ import { FileGrid } from './FileGrid'
 import { FileTable } from './FileTable'
 import { runAction, type ActionId } from './actions'
 import { createListKeys } from './listKeys'
+import { refreshDirs } from './ops'
 import { buildCtx, contextMenu } from './menus'
 import { PasswordPrompt } from './PasswordPrompt'
 import { afterViewer, createFileLocation, setPageFolder } from './location'
@@ -64,6 +65,7 @@ export function FilePage() {
 
   let view: FileViewApi | undefined
   let main!: HTMLElement
+  onCleanup(onPicked((name) => view?.reveal(name))) // a renamed or new item, once selected
   // A dialog whose opener cannot take focus back (a toolbar menu clicked with the mouse) hands it to the list, not the page.
   onCleanup(setFocusHome(() => (viewerPath() ? null : main?.querySelector<HTMLElement>('.ft, .fg'))))
   // Entering or leaving a folder from the list keeps focus (and keyboard mode) in the remounted list.
@@ -182,6 +184,28 @@ export function FilePage() {
     const d = dir.data()
     return !d ? 0 : d.hasMore || mode() === 'pagination' ? d.total : visibleObjs().length
   }
+  // Pagination: a page past the end (the last page emptied, an old ?page= link) moves to the last page, not "empty".
+  const pastEnd = (d: DirData) => mode() === 'pagination' && d.allObjs.length === 0 && d.total > 0
+  createEffect(
+    on(dir.data, (d) => {
+      if (!d || !pastEnd(d) || d.path !== folder() || viewerPath()) return
+      const last = Math.ceil(d.total / settingNum('default_page_size', 30))
+      if (d.page > last) navigate(d.path, { replace: true, query: { page: last > 1 ? String(last) : undefined } })
+    }),
+  )
+  // 刷新 in the address row: the menu's soft refresh; a fresh look-up while the address is unresolved or failed.
+  const refresh = () => {
+    if (folder() === null) return fl.retry()
+    if (dir.state().kind === 'ready' && dir.data()?.path === folder()) return void refreshDirs([folder()!])
+    void dir.open(path(), { page: page(), refresh: true })
+  }
+  const failCard = (message: string, retry: () => void) => (
+    <div class="fp-center fp-fail">
+      <InfoBar>{message}</InfoBar>
+      <Button variant="primary" onClick={retry}>{t('common.retry')}</Button>
+    </div>
+  )
+
   const pager = () => {
     const d = dir.data()
     if (searching() || mode() !== 'pagination' || !d) return undefined
@@ -192,7 +216,7 @@ export function FilePage() {
   return (
     <div class="fp">
       <Announcement />
-      <AddressBar path={path()} onRefresh={() => void dir.open(path(), { page: page(), refresh: true })} onMenu={() => setDrawer(true)} menuOpen={drawer()}>
+      <AddressBar path={path()} onRefresh={refresh} onUp={up} onMenu={() => setDrawer(true)} menuOpen={drawer()}>
         <SearchBox path={path()} q={q()} />
       </AddressBar>
       <div class="fp-tools">
@@ -202,6 +226,7 @@ export function FilePage() {
         <TreePane current={path()} onSelect={go} drawer={drawer()} onDrawer={setDrawer} />
         <section ref={main} class="fp-main">
           <Switch>
+            <Match when={fl.place().error}>{(m) => failCard(`${t('files.open_failed')}: ${m()}`, fl.retry)}</Match>
             <Match when={dir.state().kind === 'need-password'}>
               <PasswordPrompt onSubmit={dir.submitPassword} />
             </Match>
@@ -209,10 +234,7 @@ export function FilePage() {
               <EmptyState kind="no-storage" />
             </Match>
             <Match when={dir.state().kind === 'error'}>
-              <div class="fp-center fp-fail">
-                <InfoBar>{t('files.load_failed')}: {(dir.state() as { message: string }).message}</InfoBar>
-                <Button variant="primary" onClick={() => void dir.retry()}>{t('common.retry')}</Button>
-              </div>
+              {failCard(`${t('files.load_failed')}: ${(dir.state() as { message: string }).message}`, () => void dir.retry())}
             </Match>
             <Match when={searching()}>
               <SearchResults view={viewProps} />
@@ -220,7 +242,7 @@ export function FilePage() {
             <Match when={dir.state().kind === 'loading'}>
               <div class="fp-center"><Spinner /></div>
             </Match>
-            <Match when={dir.data()?.objs.length === 0 && !dir.data()?.hasMore ? dir.data() : undefined}>
+            <Match when={dir.data()?.objs.length === 0 && !dir.data()?.hasMore && !pastEnd(dir.data()!) ? dir.data() : undefined}>
               {(d) => (
                 <>
                   <HeaderBlock d={d()} />

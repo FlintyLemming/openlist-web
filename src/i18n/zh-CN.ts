@@ -94,6 +94,7 @@ export const zh = {
   'files.add_storage': '添加存储',
   'files.load_failed': '无法加载此文件夹',
   'files.load_more': '加载更多',
+  'files.open_failed': '无法打开此位置',
   'files.space': '可用 {free} / 共 {total}',
   'files.toolbar': '工具栏',
   'files.list': '文件列表',

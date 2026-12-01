@@ -182,8 +182,9 @@ describe('createFileLocation', () => {
     expect(fl.place()).toEqual({ folder: '/', file: null })
   })
 
+  // A 500 (OpenList's answer for a missing path too) or no answer at all is the location's own error: file-location-retry.
   it('lets the listing report other errors', async () => {
-    const { fl } = setup('/nope', { get: async () => ({ code: 500, message: 'object not found', data: null as never }) })
+    const { fl } = setup('/nope', { get: async () => ({ code: 400, message: 'bad request', data: null as never }) })
     await tick()
     expect(fl.place()).toEqual({ folder: '/nope', file: null })
   })
