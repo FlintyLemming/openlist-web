@@ -1,9 +1,12 @@
+import { fetchOk, HttpError } from '~/api/raw'
 import type { FsGetData, Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { proxyUrl } from '~/lib/links'
 import type { LeaveGuard } from '~/pages/files/location'
 import { me, token } from '~/state/session'
 import type { IframePreview } from './kind'
+
+export { HttpError }
 
 /** What the viewer hands each view (one per file; a new file gets a fresh view). */
 export interface ViewCtx {
@@ -36,22 +39,12 @@ export interface ViewCtx {
   autoplay: boolean
 }
 
-/** `/p` answered with an HTTP error (OpenList sends an error page with the status). 403: the storage will not proxy it. */
-export class HttpError extends Error {
-  readonly status: number
-  constructor(status: number) {
-    super(`HTTP ${status}`)
-    this.status = status
-  }
-}
-
 /**
  * A file's bytes through `/p` with its sign and the user's token: same origin, so no CORS trouble with `/d` redirects to
  * another host (controller ruling, as for readmes). Revalidated, so a file saved a moment ago is not read from the cache.
  */
 export async function fetchBytes(path: string, sign: string, signal: AbortSignal): Promise<ArrayBuffer> {
   const url = proxyUrl({ apiBase: appConfig.apiBase, userBasePath: me()?.base_path ?? '/' }, path, sign)
-  const r = await fetch(url, { headers: token() ? { Authorization: token() } : {}, cache: 'no-cache', signal })
-  if (!r.ok) throw new HttpError(r.status)
+  const r = await fetchOk(url, { headers: token() ? { Authorization: token() } : {}, cache: 'no-cache', signal })
   return r.arrayBuffer()
 }

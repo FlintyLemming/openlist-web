@@ -36,6 +36,9 @@ describe('English plurals', () => {
     expect(t('task.delete_msg', { n: 1 })).toBe('Delete 1 task record? Downloaded files are not affected.')
     expect(t('offline.added', { n: 1 })).toBe('Added 1 download')
     expect(t('offline.recognized', { n: 1, kinds: 'HTTP 1' })).toBe('1 link: HTTP 1')
+    expect(t('pkg.summary', { n: 1, size: '1 KB' })).toBe('1 file, 1 KB')
+    expect(t('pkg.one_by_one', { n: 1 })).toBe('Download one by one (1 file)')
+    expect(t('pkg.empty_dirs', { k: 1 })).toBe(' (including 1 empty folder)')
   })
 
   it('the status bar (which bolds the numbers itself) is singular too', async () => {
