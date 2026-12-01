@@ -289,7 +289,7 @@ describe('TransferPage', () => {
   })
 
   it('a sub it does not know shows 全部', async () => {
-    const { container } = render(() => <TransferPage sub="downloaders" />)
+    const { container } = render(() => <TransferPage sub="unknown" />)
     await vi.advanceTimersByTimeAsync(0)
     expect(dataRows(container)).toHaveLength(6)
   })

@@ -158,6 +158,7 @@ describe('feedback', () => {
   it('StatusDot reflects on and off', () => {
     expect(render(() => <StatusDot on />).container.querySelector('.dot.off')).toBeNull()
     expect(render(() => <StatusDot on={false} />).container.querySelector('.dot.off')).not.toBeNull()
+    expect(render(() => <StatusDot on={false} hollow />).container.querySelector('.dot.hollow')).not.toBeNull()
   })
 })
 

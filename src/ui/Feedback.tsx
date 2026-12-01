@@ -50,6 +50,6 @@ export function InfoBar(props: ParentProps<{ onClose?: () => void; role?: 'alert
   )
 }
 
-export function StatusDot(props: { on: boolean }) {
-  return <span class="dot" classList={{ off: !props.on }} aria-hidden="true" />
+export function StatusDot(props: { on: boolean; hollow?: boolean }) {
+  return <span class="dot" classList={{ off: !props.on, hollow: !!props.hollow }} aria-hidden="true" />
 }

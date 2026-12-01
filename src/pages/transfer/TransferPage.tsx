@@ -1,4 +1,6 @@
-import { createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js'
+import { createEffect, createMemo, createSignal, on, onCleanup, Show } from 'solid-js'
+import { settingList } from '~/api/admin'
+import { offlineTools } from '~/api/offline'
 import type { TaskInfo, TaskType } from '~/api/task'
 import { emptySel, reduceSel, type Sel, type SelAction } from '~/lib/selection'
 import { createSpeedTracker } from '~/lib/speed'
@@ -11,6 +13,7 @@ import { pollAllowed, tasks, watchTasks } from '~/state/tasks'
 import { uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
 import { setFocusHome } from '~/ui/focus'
 import { openMenu } from '~/ui/Menu'
+import { Downloaders } from './Downloaders'
 import type { SpeedInfo } from './TaskCells'
 import { TaskTable, type TaskTableApi } from './TaskTable'
 import { TaskToolbar } from './TaskToolbar'
@@ -22,17 +25,34 @@ import { allows, buildTaskMenu, confirmAndClear, confirmAndRunOp, picked, picked
 const ZERO_SPEED: SpeedInfo = { speed: 0, eta: null }
 
 export default function TransferPage(props: { sub: string }) {
+  const isDownloaders = () => props.sub === 'downloaders'
   const cat = createMemo(() => categoryOfSub(props.sub))
   const types = createMemo(() => TYPES_OF[cat()])
   const [filter, setFilter] = createSignal<Filter>('all')
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
   const [sel, setSel] = createSignal<Sel>(emptySel)
+  const [dlReady, setDlReady] = createSignal<ReadonlySet<string>>(new Set())
+  const [dlValues, setDlValues] = createSignal<Record<string, string>>({})
 
   let tableApi: TaskTableApi | undefined
   onCleanup(setFocusHome(() => tableApi?.el ?? null))
   onCleanup(watchTasks(types))
 
   if (pollAllowed()) void tasks.refreshDone(types())
+
+  const loadSideTools = () => {
+    if (!pollAllowed() || !isAdmin() || isDownloaders()) return
+    void Promise.all([settingList(5), offlineTools()]).then(([s, r]) => {
+      if (s.code === 200) {
+        const map: Record<string, string> = {}
+        for (const it of s.data ?? []) map[it.key] = it.value
+        setDlValues(map)
+      }
+      if (r.code === 200) setDlReady(new Set(r.data ?? []))
+    })
+  }
+  loadSideTools()
+  createEffect(on(account, loadSideTools, { defer: true }))
 
   const refresh = () => {
     if (!pollAllowed()) return
@@ -211,37 +231,49 @@ export default function TransferPage(props: { sub: string }) {
 
   return (
     <div class="tr">
-      <TransferSide active={cat()} />
+      <TransferSide active={cat()} onDownloaders={isDownloaders()} ready={dlReady()} values={dlValues()} />
       <section class="tr-main">
-        <TaskToolbar
-          filter={filter()}
-          counts={counts()}
-          canRetry={allows('retry', currentPicked())}
-          canCancel={allows('cancel', currentPicked())}
-          canDelete={allows('delete', currentPicked())}
-          onRetry={() => void confirmAndRunOp('retry', currentPicked())}
-          onCancel={() => void confirmAndRunOp('cancel', currentPicked())}
-          onDelete={() => void confirmAndRunOp('delete', currentPicked())}
-          onClear={(op) => void confirmAndClear(op, cat(), allRows(), isAdmin())}
-          onFilter={onFilter}
-          onRefresh={refresh}
-        />
-        <TaskTable
-          rows={vis()}
-          sel={sel()}
-          expanded={expanded()}
-          admin={isAdmin()}
-          speedOf={speedOf}
-          localOf={localOf}
-          onSelect={onSelect}
-          onToggleGroup={(k) => setGroupOpen(k)}
-          onRowOp={(op, r) => void confirmAndRunOp(op, pickedRow(r))}
-          onCopyLink={(url) => void copyLines([url])}
-          onKeyDown={onKeyDown}
-          onContextMenu={onContextMenu}
-          ref={(api) => (tableApi = api)}
-        />
-        <TransferStatus running={running()} speed={totalSpeed()} error={tasks.error()} />
+        <Show
+          when={!isDownloaders()}
+          fallback={
+            <Downloaders
+              onChanged={({ ready, values }) => {
+                setDlReady(ready)
+                setDlValues(values)
+              }}
+            />
+          }
+        >
+          <TaskToolbar
+            filter={filter()}
+            counts={counts()}
+            canRetry={allows('retry', currentPicked())}
+            canCancel={allows('cancel', currentPicked())}
+            canDelete={allows('delete', currentPicked())}
+            onRetry={() => void confirmAndRunOp('retry', currentPicked())}
+            onCancel={() => void confirmAndRunOp('cancel', currentPicked())}
+            onDelete={() => void confirmAndRunOp('delete', currentPicked())}
+            onClear={(op) => void confirmAndClear(op, cat(), allRows(), isAdmin())}
+            onFilter={onFilter}
+            onRefresh={refresh}
+          />
+          <TaskTable
+            rows={vis()}
+            sel={sel()}
+            expanded={expanded()}
+            admin={isAdmin()}
+            speedOf={speedOf}
+            localOf={localOf}
+            onSelect={onSelect}
+            onToggleGroup={(k) => setGroupOpen(k)}
+            onRowOp={(op, r) => void confirmAndRunOp(op, pickedRow(r))}
+            onCopyLink={(url) => void copyLines([url])}
+            onKeyDown={onKeyDown}
+            onContextMenu={onContextMenu}
+            ref={(api) => (tableApi = api)}
+          />
+          <TransferStatus running={running()} speed={totalSpeed()} error={tasks.error()} />
+        </Show>
       </section>
     </div>
   )

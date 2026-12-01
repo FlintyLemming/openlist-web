@@ -135,3 +135,140 @@
 .dlg-file-in {
   display: none;
 }
+
+/* Sidebar downloaders section */
+.tr-sh-dl {
+  margin-top: 8px;
+}
+.tr-admin-tag {
+  font-size: 10.5px;
+  line-height: 1.4;
+  padding: 0 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--t3);
+}
+.tr-dl-v {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 11.5px;
+  color: var(--t3);
+}
+
+/* Downloader settings page */
+.dl-page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px 24px 28px;
+}
+.dl-head {
+  margin-bottom: 16px;
+}
+.dl-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.dl-page-note {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--t3);
+  line-height: 1.5;
+}
+.dl-center {
+  padding: 40px 0;
+  display: flex;
+  justify-content: center;
+}
+.dl-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.dl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-md);
+  background: var(--canvas);
+}
+.dl-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.dl-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.dl-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--t3);
+}
+.dl-st.ready {
+  color: var(--ok);
+}
+.dl-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dl-lb {
+  font-size: 12px;
+  color: var(--t2);
+}
+.dl-field .input {
+  width: 100%;
+}
+.dl-secret-row,
+.dl-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dl-secret-row .input,
+.dl-folder-row .input {
+  flex: 1;
+  min-width: 0;
+}
+.dl-hint {
+  font-size: 11.5px;
+  color: var(--t3);
+  line-height: 1.45;
+}
+.dl-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--t2);
+  line-height: 1.5;
+}
+.dl-card-foot {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+@media (width < 768px) {
+  .dl-page {
+    padding: 14px;
+  }
+  .dl-grid {
+    grid-template-columns: 1fr;
+  }
+}
