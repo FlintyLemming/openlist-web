@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, onMount, Show } from 'solid-js'
-import { loginHash, loginLdap } from '~/api/auth'
+import { fetchMeAs, loginHash, loginLdap } from '~/api/auth'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { readJSON, removeKey, writeJSON } from '~/lib/storage'
@@ -7,10 +7,11 @@ import { reboot } from '~/shell/bootstate'
 import { hrefFor, loc } from '~/state/router'
 import { isGuest, me, resetAccount, setToken, setting, settingBool } from '~/state/session'
 import { Button } from '~/ui/Button'
+import { confirmDialog } from '~/ui/Dialog'
 import { Checkbox, Switch, TextInput } from '~/ui/Field'
 import { InfoBar } from '~/ui/Feedback'
 import { AuthCard } from './AuthCard'
-import { acceptSsoMessage, goRedirect, hashPassword, interpretLogin } from './flow'
+import { acceptSsoMessage, goRedirect, hashPassword, interpretLogin, ssoButton } from './flow'
 import { conditionalAvailable, passkeyLogin, passkeySupported } from './passkey'
 
 const USERNAME_KEY = 'olw.username'
@@ -87,9 +88,28 @@ export function LoginPage() {
     else window.open(url, 'authPopup', 'width=500,height=600')
   }
 
+  /**
+   * `?token=` is the SSO callback, which comes while nobody is signed in. Someone who is signed in is never switched to
+   * another account by a link (from a README, say) without being asked (F29); a token the backend refuses is ignored.
+   */
+  const takeToken = async (tok: string) => {
+    const cur = me()
+    if (!cur || isGuest()) return finish(tok)
+    const r = await fetchMeAs(tok)
+    const next = r.code === 200 && r.data ? r.data : null
+    if (next?.id === cur.id) return finish(tok)
+    const ok = next && (await confirmDialog({
+      title: t('login.switch_title'),
+      message: t('login.switch_msg', { cur: cur.username, next: next.username }),
+      okText: t('login.switch_ok'),
+    }))
+    if (ok) return finish(tok)
+    goRedirect(loc().query) // stays signed in as before
+  }
+
   onMount(() => {
     const tok = loc().query.get('token')
-    if (tok) return void finish(tok)
+    if (tok) return void takeToken(tok)
     if (me() && !isGuest()) return goRedirect(loc().query)
     window.addEventListener('message', onSsoMessage)
     if (settingBool('webauthn_login_enabled') && passkeySupported()) {
@@ -158,8 +178,8 @@ export function LoginPage() {
           </Button>
         </Show>
         <Show when={settingBool('sso_login_enabled')}>
-          <Button class="auth-wide" icon="user" onClick={sso}>
-            {t('login.sso')}
+          <Button class="auth-wide" icon={ssoButton(setting('sso_login_platform')).icon} onClick={sso}>
+            {t(ssoButton(setting('sso_login_platform')).label)}
           </Button>
         </Show>
         <Show when={isGuest()}>

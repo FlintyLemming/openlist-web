@@ -6,10 +6,12 @@ vi.mock('~/api/auth', async (orig) => ({ ...(await orig<object>()), ...auth }))
 const boot = vi.hoisted(() => ({ reboot: vi.fn() }))
 vi.mock('~/shell/bootstate', async (orig) => ({ ...(await orig<object>()), ...boot }))
 
+import { render as renderRaw } from 'solid-js/web'
 import { LoginPage } from '~/pages/login/LoginPage'
+import { Icon, type IconName } from '~/ui/Icon'
 import { initRouter, loc } from '~/state/router'
 import { setStoredPassword, storedPasswordFor } from '~/state/files'
-import { boot as boot_, isGuest, token } from '~/state/session'
+import { boot as boot_, isGuest, setToken, token } from '~/state/session'
 
 beforeEach(() => {
   localStorage.clear()
@@ -23,6 +25,15 @@ afterEach(() => {
   vi.restoreAllMocks()
   document.querySelectorAll('.toasts').forEach((t) => t.parentElement?.remove())
 })
+
+/** The markup the Icon component draws for `name`. */
+function iconSvg(name: IconName): string {
+  const host = document.createElement('div')
+  const dispose = renderRaw(() => <Icon name={name} />, host)
+  const html = host.querySelector('svg')!.innerHTML
+  dispose()
+  return html
+}
 
 async function signIn() {
   render(() => <LoginPage />)
@@ -74,5 +85,98 @@ describe('LoginPage drops what the previous account left (F01)', () => {
     fireEvent.click(screen.getByText('以访客身份浏览'))
     expect(loc().path).toBe('/a')
     expect(storedPasswordFor('/本地存储/加密')).toBe('')
+  })
+})
+
+describe('/@login?token= while someone is signed in (F29)', () => {
+  const ADMIN = { id: 1, username: 'admin', base_path: '/', role: 2, permission: 0, disabled: false }
+  const ATTACKER = { id: 7, username: 'attacker', base_path: '/', role: 0, permission: 8, disabled: false }
+  async function signedInAs(user: typeof ADMIN | null) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const p = new URL(url).pathname.replace(/^.*\/api/, '')
+      const body = p === '/me' ? (user ? { code: 200, message: '', data: user } : { code: 401, message: 'Guest user is disabled', data: null })
+        : { code: 200, message: 'success', data: p === '/public/init_status' ? { initialized: true } : {} }
+      return new Response(JSON.stringify(body))
+    }))
+    setToken(user ? 'VICTIM' : '')
+    await boot_()
+    history.replaceState(null, '', '/@login?token=EVIL&redirect=%2Fhome')
+    initRouter('/')
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks first, naming both accounts; 取消 keeps the session', async () => {
+    await signedInAs(ADMIN)
+    auth.fetchMeAs.mockResolvedValue({ code: 200, message: '', data: ATTACKER })
+    render(() => <LoginPage />)
+    const dlg = await screen.findByRole('dialog')
+    expect(dlg.textContent).toContain('admin')
+    expect(dlg.textContent).toContain('attacker')
+    expect(auth.fetchMeAs).toHaveBeenCalledWith('EVIL')
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    await waitFor(() => expect(loc().path).toBe('/home'))
+    expect(token()).toBe('VICTIM')
+    expect(boot.reboot).not.toHaveBeenCalled()
+  })
+
+  it('switches only once the user agrees', async () => {
+    await signedInAs(ADMIN)
+    auth.fetchMeAs.mockResolvedValue({ code: 200, message: '', data: ATTACKER })
+    render(() => <LoginPage />)
+    await screen.findByRole('dialog')
+    fireEvent.click(document.querySelector('.dlg-foot .btn.primary')!)
+    await waitFor(() => expect(loc().path).toBe('/home'))
+    expect(token()).toBe('EVIL')
+    expect(boot.reboot).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a token the backend refuses', async () => {
+    await signedInAs(ADMIN)
+    auth.fetchMeAs.mockResolvedValue({ code: 401, message: 'token is invalidated', data: null })
+    render(() => <LoginPage />)
+    await waitFor(() => expect(loc().path).toBe('/home'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(token()).toBe('VICTIM')
+  })
+
+  it('takes it at once when nobody is signed in: the SSO callback', async () => {
+    await signedInAs(null)
+    render(() => <LoginPage />)
+    await waitFor(() => expect(loc().path).toBe('/home'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(token()).toBe('EVIL')
+    expect(auth.fetchMeAs).not.toHaveBeenCalled()
+  })
+})
+
+describe('SSO button follows sso_login_platform (F08)', () => {
+  async function withSettings(platform: string) {
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const p = new URL(url).pathname.replace(/^.*\/api/, '')
+      const data = p === '/public/settings' ? { sso_login_enabled: 'true', sso_login_platform: platform } : p === '/public/init_status' ? { initialized: true } : null
+      return new Response(JSON.stringify(p === '/me' ? { code: 401, message: 'Guest user is disabled', data: null } : { code: 200, message: 'success', data }))
+    }))
+    setToken('')
+    await boot_()
+    render(() => <LoginPage />)
+  }
+  afterEach(() => vi.unstubAllGlobals())
+  const ssoButton = () => document.querySelector('.auth-alt .btn') as HTMLElement
+
+  it.each([
+    ['Github', '使用 GitHub 登录', 'github'],
+    ['Microsoft', '使用 Microsoft 登录', 'microsoft'],
+    ['Google', '使用 Google 登录', 'google'],
+    ['Dingtalk', '使用钉钉登录', 'dingtalk'],
+  ])('%s: its name and icon', async (platform, label, icon) => {
+    await withSettings(platform)
+    expect(ssoButton().textContent).toBe(label)
+    expect(ssoButton().querySelector('svg')!.innerHTML).toBe(iconSvg(icon as IconName))
+  })
+
+  it.each([['Casdoor'], ['OIDC'], ['']])('%s: the generic sign-in icon, as the old frontend', async (platform) => {
+    await withSettings(platform)
+    expect(ssoButton().querySelector('svg')!.innerHTML).toBe(iconSvg('login'))
+    expect(ssoButton().textContent).toBe(platform ? `使用 ${platform} 登录` : '单点登录')
   })
 })

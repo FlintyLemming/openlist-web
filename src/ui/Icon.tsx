@@ -8,6 +8,7 @@ export type IconName =
   | 'edit' | 'copy' | 'move' | 'delete' | 'share' | 'list' | 'grid' | 'moon' | 'sun' | 'close' | 'more' | 'retry' | 'stop'
   | 'broom' | 'gear' | 'link' | 'info' | 'folder-tree' | 'check' | 'warning' | 'play' | 'pause' | 'zoom-in' | 'zoom-out'
   | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock' | 'menu' | 'folder'
+  | 'login' | 'github' | 'microsoft' | 'google' | 'dingtalk'
 
 const ICONS: Record<IconName, string> = {
   back: '<path d="M10 3.5L5.5 8l4.5 4.5" stroke-width="1.6"/>',
@@ -61,6 +62,14 @@ const ICONS: Record<IconName, string> = {
   lock: '<rect x="3" y="7" width="10" height="7" rx="1.2"/><path d="M5.2 7V5a2.8 2.8 0 0 1 5.6 0v2M8 9.7v1.6"/>',
   menu: '<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
   folder: '<path d="M2 4.2c0-.5.4-.9.9-.9h3.3l1.4 1.6h5.5c.5 0 .9.4.9.9v6.5c0 .5-.4.9-.9.9H2.9c-.5 0-.9-.4-.9-.9z" stroke-width="1.4"/>',
+  // Single sign-on platforms (sso_login_platform), simplified line drawings of their marks.
+  login: '<path d="M9.5 2.5h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-3M6 5l3 3-3 3M9 8H2.5"/>',
+  github:
+    '<path d="M6 13.6v-1.9c0-.6.2-1 .5-1.3-1.9-.2-3.7-1-3.7-4 0-.9.3-1.6.8-2.2-.1-.3-.3-1.1.1-2.2 0 0 .7-.2 2.2.8a7.6 7.6 0 0 1 4.2 0' +
+    'c1.5-1 2.2-.8 2.2-.8.4 1.1.2 1.9.1 2.2.5.6.8 1.3.8 2.2 0 3-1.8 3.8-3.7 4 .3.3.5.8.5 1.5v1.7M6 12.2c-2.2.6-2.3-1.2-3.2-1.5" stroke-width="1.3"/>',
+  microsoft: '<path d="M2.5 2.5h5v5h-5zM8.5 2.5h5v5h-5zM2.5 8.5h5v5h-5zM8.5 8.5h5v5h-5z" stroke-width="1.2"/>',
+  google: '<path d="M12.2 4.5A5.5 5.5 0 1 0 13.5 8H8.5"/>',
+  dingtalk: '<path d="M2.5 4.3c3.4 1 6.6 1 10.6-.9-.6 2.3-1.8 3.7-3.4 4.2h2.4L7 12.8l1-3.1C5.4 9.5 3.4 7.4 2.5 4.3z" stroke-width="1.3"/>',
 }
 
 export const iconNames = Object.keys(ICONS) as IconName[]

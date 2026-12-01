@@ -62,7 +62,7 @@ function isRawBody(b: unknown): b is BodyInit {
 export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o: RequestOptions = {}): Promise<Resp<T>> {
   const headers: Record<string, string> = { ...o.headers }
   const token = opts.getToken()
-  if (token) headers.Authorization = token
+  if (token && headers.Authorization === undefined) headers.Authorization = token // a caller may ask as someone else
   let body: BodyInit | undefined
   if (o.body !== undefined) {
     if (isRawBody(o.body)) body = o.body

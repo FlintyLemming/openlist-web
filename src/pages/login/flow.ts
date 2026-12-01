@@ -1,4 +1,6 @@
 import type { Resp } from '~/api/http'
+import type { DictKey } from '~/i18n'
+import type { IconName } from '~/ui/Icon'
 import { navigate, parseLocation } from '~/state/router'
 
 const SALT = '-https://github.com/alist-org/alist'
@@ -19,6 +21,19 @@ export function interpretLogin(r: Resp<{ token: string } | null>): LoginOutcome 
   if (r.code === 402) return { kind: 'need-otp' }
   if (r.code === 429) return { kind: 'too-many' }
   return { kind: 'error', message: r.message }
+}
+
+/** The SSO button for `sso_login_platform` (spec §12.1): the platform's mark and name; the old frontend's sign-in icon otherwise. */
+export function ssoButton(platform: string): { icon: IconName; label: DictKey } {
+  const known: Record<string, { icon: IconName; label: DictKey }> = {
+    Github: { icon: 'github', label: 'login.sso_github' },
+    Microsoft: { icon: 'microsoft', label: 'login.sso_microsoft' },
+    Google: { icon: 'google', label: 'login.sso_google' },
+    Dingtalk: { icon: 'dingtalk', label: 'login.sso_dingtalk' },
+    Casdoor: { icon: 'login', label: 'login.sso_casdoor' },
+    OIDC: { icon: 'login', label: 'login.sso_oidc' },
+  }
+  return known[platform] ?? { icon: 'login', label: 'login.sso' }
 }
 
 /** Token carried by a popup's postMessage, only when it comes from the API origin. */

@@ -13,6 +13,8 @@ export const fetchInitStatus = () => get<{ initialized: boolean }>('/public/init
 export const initSetup = (b: { username: string; password: string; site_title: string }) =>
   post<null>('/public/init/setup', b, { skipAuthRedirect: true })
 export const fetchMe = () => get<User>('/me', { skipAuthRedirect: true })
+/** Who `token` belongs to, without signing in with it. */
+export const fetchMeAs = (token: string) => get<User>('/me', { headers: { Authorization: token }, skipAuthRedirect: true })
 export const loginHash = (b: LoginBody): Promise<Resp<{ token: string }>> =>
   post('/auth/login/hash', b, { skipAuthRedirect: true })
 export const loginLdap = (b: LoginBody): Promise<Resp<{ token: string }>> =>
