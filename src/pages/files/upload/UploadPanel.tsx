@@ -7,6 +7,7 @@ import { isActive, uploadQueue, type UploadItem, type UploadStatus } from '~/sta
 import { Button, IconButton } from '~/ui/Button'
 import { ProgressBar } from '~/ui/Feedback'
 import { FileIcon } from '~/ui/FileIcon'
+import { returnFocus } from '~/ui/focus'
 import { VirtualList } from '~/ui/VirtualList'
 
 const ROW_H = 48
@@ -21,6 +22,25 @@ const STATUS: Record<UploadStatus, DictKey> = {
 }
 
 const rate = (bytesPerSec: number) => `${formatSize(bytesPerSec)}/s`
+
+type Click = MouseEvent & { currentTarget: HTMLElement }
+/**
+ * Runs a panel button's action, which may take the button away (取消 turns into 重试, 移除 and 清除已完成 drop rows or the
+ * whole panel). Focus that was on it goes to the button now in its row, else the panel's own button, else the file list.
+ */
+function keepFocus(e: Click, act: () => void): void {
+  const btn = e.currentTarget
+  const had = document.activeElement === btn
+  const row = btn.closest('.up-row')
+  const panel = btn.closest('.up-panel')
+  act()
+  if (!had || (btn.isConnected && !(btn as HTMLButtonElement).disabled && document.activeElement === btn)) return
+  const next =
+    (row?.isConnected ? row.querySelector<HTMLElement>('button') : null) ??
+    (panel?.isConnected ? panel.querySelector<HTMLElement>('.up-foot .btn:not(:disabled), .up-head button') : null)
+  if (next) next.focus()
+  else returnFocus(null)
+}
 
 function Row(props: { item: UploadItem }) {
   const it = () => props.item
@@ -38,7 +58,7 @@ function Row(props: { item: UploadItem }) {
           {it().name}
         </div>
         <div class="up-line">
-          <Show when={it().status === 'error'} fallback={<ProgressBar value={it().progress} tone={tone()} />}>
+          <Show when={it().status === 'error'} fallback={<ProgressBar value={it().progress} tone={tone()} label={it().name} />}>
             <span class="up-err" title={it().error}>
               {it().error}
             </span>
@@ -53,14 +73,27 @@ function Row(props: { item: UploadItem }) {
           icon="retry"
           variant="ghost"
           label={t('common.retry')}
+          aria-label={t('upload.retry_of', { name: it().name })}
           // with the options as they are now: after "file exists" the user ticks 覆盖同名文件 and retries
-          onClick={() => uploadQueue.retry(it().id, { overwrite: prefs.uploadOverwrite, asTask: prefs.uploadAsTask })}
+          onClick={(e) => keepFocus(e, () => uploadQueue.retry(it().id, { overwrite: prefs.uploadOverwrite, asTask: prefs.uploadAsTask }))}
         />
         {/* 清除已完成 leaves these rows: this is how they go. */}
-        <IconButton icon="close" variant="ghost" label={t('upload.remove')} onClick={() => uploadQueue.remove(it().id)} />
+        <IconButton
+          icon="close"
+          variant="ghost"
+          label={t('upload.remove')}
+          aria-label={t('upload.remove_of', { name: it().name })}
+          onClick={(e) => keepFocus(e, () => uploadQueue.remove(it().id))}
+        />
       </Show>
       <Show when={isActive(it().status)}>
-        <IconButton icon="close" variant="ghost" label={t('common.cancel')} onClick={() => uploadQueue.cancel(it().id)} />
+        <IconButton
+          icon="close"
+          variant="ghost"
+          label={t('common.cancel')}
+          aria-label={t('upload.cancel_of', { name: it().name })}
+          onClick={(e) => keepFocus(e, () => uploadQueue.cancel(it().id))}
+        />
       </Show>
     </div>
   )
@@ -115,7 +148,7 @@ export function UploadPanel() {
             renderRow={(i) => <Show when={items()[i]}>{(item) => <Row item={item()} />}</Show>}
           />
           <div class="up-foot">
-            <Button disabled={count('done') === 0} onClick={() => uploadQueue.clearFinished()}>
+            <Button disabled={count('done') === 0} onClick={(e) => keepFocus(e, () => uploadQueue.clearFinished())}>
               {t('upload.clear')}
             </Button>
           </div>

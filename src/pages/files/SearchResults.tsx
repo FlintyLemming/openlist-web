@@ -16,7 +16,7 @@ export function SearchResults(props: { view: FileViewProps }) {
     <Switch>
       <Match when={search.status().kind === 'error'}>
         <div class="fp-center fp-fail">
-          <InfoBar>{t('search.failed')}: {failed()}</InfoBar>
+          <InfoBar role="alert">{t('search.failed')}: {failed()}</InfoBar>
           <Button variant="primary" onClick={() => void search.retry()}>{t('common.retry')}</Button>
         </div>
       </Match>

@@ -165,7 +165,7 @@ export function LoginPage() {
         </Show>
         <Checkbox checked={remember()} onChange={setRemember} label={t('login.remember')} />
         <Show when={error()}>
-          <InfoBar>{error()}</InfoBar>
+          <InfoBar role="alert">{error()}</InfoBar>
         </Show>
         <Button type="submit" variant="primary" class="auth-submit" disabled={busy() || !username() || !password()}>
           {t('login.submit')}

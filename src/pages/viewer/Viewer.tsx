@@ -212,7 +212,8 @@ export function Viewer(props: ViewerProps) {
     <Portal>
       <div ref={root} class="vw" role="dialog" aria-modal="true" aria-label={t('viewer.title')} tabindex="-1" onKeyDown={onKeyDown}>
         <div class="vw-bar">
-          <div class="vw-title">
+          {/* Read out when ←/→ (or a swipe) shows another file: its name and where it is in the folder. */}
+          <div class="vw-title" aria-live="polite" aria-atomic="true">
             <span class="vw-name" title={name()}>{name()}</span>
             <Show when={index() >= 0}>
               <span class="vw-ix">{extra().before + index() + 1} / {extra().before + files().length + extra().after}</span>

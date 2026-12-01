@@ -47,6 +47,12 @@ function ensureHost() {
   ), host)
 }
 
+/**
+ * Puts the (empty) polite live region on the page ahead of the first notice: a region added together with its first text
+ * is often not read out. Called at start-up.
+ */
+export const prepareToasts = (): void => ensureHost()
+
 function push(kind: Kind, msg: string, action?: Action) {
   ensureHost()
   const id = nextId++

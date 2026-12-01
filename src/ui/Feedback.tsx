@@ -25,19 +25,22 @@ export function Badge(props: { n: number }) {
 }
 
 /** 8px rounded bar; `value` is a percentage (0–100). Width changes are not animated. */
-export function ProgressBar(props: { value: number; tone?: 'blue' | 'teal' | 'green' }) {
+export function ProgressBar(props: { value: number; tone?: 'blue' | 'teal' | 'green'; label?: string }) {
   const pct = () => Math.min(100, Math.max(0, props.value || 0))
   return (
-    <div class="pb" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct())}>
+    <div class="pb" role="progressbar" aria-label={props.label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round(pct())}>
       <i class={props.tone ?? 'blue'} style={{ width: `${pct()}%` }} />
     </div>
   )
 }
 
-/** Light-blue notice strip with an info icon; closable when `onClose` is given. */
-export function InfoBar(props: ParentProps<{ onClose?: () => void }>) {
+/**
+ * Light-blue notice strip with an info icon; closable when `onClose` is given. `role="alert"` for a failure that appears in
+ * answer to something the user did: screen readers read it out at once.
+ */
+export function InfoBar(props: ParentProps<{ onClose?: () => void; role?: 'alert' | 'status' }>) {
   return (
-    <div class="infobar">
+    <div class="infobar" role={props.role}>
       <Icon name="info" />
       <div class="infobar-body">{props.children}</div>
       <Show when={props.onClose}>

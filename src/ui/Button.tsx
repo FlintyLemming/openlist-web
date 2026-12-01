@@ -24,11 +24,11 @@ export function Button(props: ParentProps<NativeButton & { variant?: ButtonVaria
   )
 }
 
-/** Square icon-only button; `label` is its accessible name and native tooltip. */
+/** Square icon-only button; `label` is its native tooltip and its accessible name, unless a fuller `aria-label` is given. */
 export function IconButton(props: NativeButton & { icon: IconName; label: string; variant?: ButtonVariant }) {
-  const [local, rest] = splitProps(props, ['icon', 'label', 'variant', 'class'])
+  const [local, rest] = splitProps(props, ['icon', 'label', 'variant', 'class', 'aria-label'])
   return (
-    <button type="button" title={local.label} {...rest} aria-label={local.label} class={classes(local.variant, local.class, 'btn icon-btn')}>
+    <button type="button" title={local.label} {...rest} aria-label={local['aria-label'] ?? local.label} class={classes(local.variant, local.class, 'btn icon-btn')}>
       <Icon name={local.icon} size={local.variant === 'ghost' ? 16 : 14} />
     </button>
   )

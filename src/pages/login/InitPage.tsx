@@ -1,4 +1,4 @@
-import { createSignal, onMount, Show } from 'solid-js'
+import { createSignal, createUniqueId, onMount, Show } from 'solid-js'
 import { initSetup, loginHash } from '~/api/auth'
 import { t } from '~/i18n'
 import { bootInfo, reboot } from '~/shell/bootstate'
@@ -23,6 +23,7 @@ export function InitPage() {
   })
 
   const mismatch = () => confirm() !== '' && confirm() !== password()
+  const hintId = createUniqueId()
   // The backend hashes the plain password itself and rejects anything under 4 characters.
 const valid = () => !!username() && password().length >= 4 && password() === confirm()
 
@@ -72,13 +73,17 @@ const valid = () => !!username() && password().length >= 4 && password() === con
           onInput={setConfirm}
           placeholder={t('init.confirm')}
           aria-label={t('init.confirm')}
+          aria-invalid={mismatch() ? 'true' : undefined}
+          aria-describedby={mismatch() ? hintId : undefined}
           autocomplete="new-password"
         />
         <Show when={mismatch()}>
-          <div class="auth-hint auth-hint-error">{t('init.mismatch')}</div>
+          <div id={hintId} class="auth-hint auth-hint-error" role="alert">
+            {t('init.mismatch')}
+          </div>
         </Show>
         <Show when={error()}>
-          <InfoBar>{error()}</InfoBar>
+          <InfoBar role="alert">{error()}</InfoBar>
         </Show>
         <Button type="submit" variant="primary" class="auth-submit" disabled={busy() || !valid()}>
           {t('init.submit')}

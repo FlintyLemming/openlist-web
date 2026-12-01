@@ -202,7 +202,7 @@ export function FilePage() {
   }
   const failCard = (message: string, retry: () => void) => (
     <div class="fp-center fp-fail">
-      <InfoBar>{message}</InfoBar>
+      <InfoBar role="alert">{message}</InfoBar>
       <Button variant="primary" onClick={retry}>{t('common.retry')}</Button>
     </div>
   )

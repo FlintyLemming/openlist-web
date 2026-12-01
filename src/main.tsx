@@ -19,6 +19,7 @@ import { initRouter, route } from '~/state/router'
 import { boot } from '~/state/session'
 import { initTheme } from '~/state/theme'
 import { initViewport } from '~/state/viewport'
+import { prepareToasts } from '~/ui/Toast'
 
 // Not top-level await: Rolldown turns off its chunk merging for a graph with TLA, and modules shared with lazy chunks
 // (the viewer) would then split the initial bundle into many small files.
@@ -35,6 +36,7 @@ async function start(): Promise<void> {
   } else {
     setBootInfo(await boot())
     render(() => <App />, root)
+    prepareToasts()
   }
 }
 

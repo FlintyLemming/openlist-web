@@ -26,9 +26,9 @@ describe('upload panel: 清除已完成 (spec §8.9)', () => {
     await waitFor(() => expect(screen.getByText('storage refused it')).toBeTruthy())
     fireEvent.click(clearButton())
     expect(rows()).toEqual(['bad.txt'])
-    expect(screen.getByRole('button', { name: '重试' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: '重试 bad.txt' })).toBeTruthy()
     expect(clearButton().disabled).toBe(true) // nothing completed left to clear
-    fireEvent.click(screen.getByRole('button', { name: '移除' }))
+    fireEvent.click(screen.getByRole('button', { name: '移除 bad.txt' }))
     expect(document.querySelector('.up-panel')).toBeNull()
   })
 })
