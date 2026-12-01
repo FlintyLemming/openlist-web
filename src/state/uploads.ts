@@ -168,23 +168,37 @@ export function createUploadQueue(deps: {
 }
 
 /**
- * Collects folders and hands them to `run` together, at once for the first and then at most once per `gap` ms, so a
- * 200-file folder upload re-lists its folders a few times rather than 200.
+ * Collects folders and hands them to `run` together. After a quiet spell the first folder goes at once (one upload shows
+ * up in the list straight away); while uploads keep finishing, the rest wait until none has finished for `quiet` ms, but
+ * never longer than `ceiling` ms. A long folder upload so re-lists (refresh: true) every 10 s at most, which spares the
+ * rate limits of cloud drives, rather than about once a second.
  */
-export function batchDirs(run: (dirs: string[]) => unknown, gap = 1000): (dir: string) => void {
+export function batchDirs(run: (dirs: string[]) => unknown, quiet = 1500, ceiling = 10_000): (dir: string) => void {
   const pending = new Set<string>()
   let timer: ReturnType<typeof setTimeout> | undefined
-  let last = -Infinity
+  let leading = false // the timer is the at-once run: folders that come before it fires go along
+  let first = 0 // when the oldest waiting folder came in
+  let last = -Infinity // when `run` last ran
+  const flush = () => {
+    timer = undefined
+    leading = false
+    last = Date.now()
+    const dirs = [...pending]
+    pending.clear()
+    void run(dirs)
+  }
   return (dir) => {
+    const now = Date.now()
+    if (!pending.size) first = now
     pending.add(dir)
-    if (timer !== undefined) return
-    timer = setTimeout(() => {
-      timer = undefined
-      last = Date.now()
-      const dirs = [...pending]
-      pending.clear()
-      void run(dirs)
-    }, Math.max(0, last + gap - Date.now()))
+    if (leading) return
+    if (timer === undefined && now - last >= quiet) {
+      leading = true
+      timer = setTimeout(flush, 0)
+      return
+    }
+    clearTimeout(timer)
+    timer = setTimeout(flush, Math.min(quiet, first + ceiling - now))
   }
 }
 

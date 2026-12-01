@@ -155,20 +155,45 @@ describe('upload queue', () => {
 describe('batchDirs', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('re-lists finished folders together, at most once a second', async () => {
+  it('re-lists the first finished folder at once, then the rest together once uploads go quiet for 1.5 s', async () => {
     vi.useFakeTimers()
     const run = vi.fn()
     const add = batchDirs(run)
     add('/a')
+    add('/z') // finished in the same moment: goes along
     await vi.advanceTimersByTimeAsync(0)
-    expect(run.mock.calls).toEqual([[['/a']]])
+    expect(run.mock.calls).toEqual([[['/a', '/z']]])
     add('/a')
     add('/b')
-    add('/a')
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(1000)
+    add('/a') // another one finished: the quiet starts again
+    await vi.advanceTimersByTimeAsync(1400)
     expect(run).toHaveBeenCalledTimes(1)
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(100)
     expect(run.mock.calls[1]).toEqual([['/a', '/b']])
+    // Quiet since: the next upload to finish shows at once again.
+    await vi.advanceTimersByTimeAsync(5000)
+    add('/c')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(run.mock.calls[2]).toEqual([['/c']])
+  })
+
+  it('a long folder upload that never goes quiet re-lists at most every 10 s (spares cloud drives’ rate limits)', async () => {
+    vi.useFakeTimers()
+    const run = vi.fn()
+    const add = batchDirs(run)
+    add('/d')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(run).toHaveBeenCalledTimes(1)
+    for (let ms = 0; ms < 25_000; ms += 400) {
+      add(ms % 800 ? '/d' : '/d/sub')
+      await vi.advanceTimersByTimeAsync(400)
+    }
+    // 25 s of a file finishing every 0.4 s: the first at once, then one 10 s after each batch began.
+    expect(run).toHaveBeenCalledTimes(3)
+    expect(run.mock.calls[1]).toEqual([['/d/sub', '/d']])
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(run).toHaveBeenCalledTimes(4) // the tail once it is quiet
   })
 })
 
