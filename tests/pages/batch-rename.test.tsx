@@ -110,3 +110,87 @@ describe('batch rename never overwrites a file', () => {
     expect(refresh).toHaveBeenCalledWith(['/a'], { gone: [] })
   })
 })
+
+/**
+ * A folder on storage that ignores letter case (Windows, many cloud drives): /fs/rename with overwrite off looks the new
+ * name up first, finds the file itself under IMG_1.jpg and refuses it as taken. `refuse` fails the renames it names.
+ */
+function caseInsensitive(names: string[], refuse: (from: string, to: string) => string | null = () => null) {
+  listed = [...names]
+  api.fsRename.mockImplementation(async (path: string, name: string) => {
+    const from = path.slice(path.lastIndexOf('/') + 1)
+    const why = refuse(from, name)
+    if (why) return { code: 500, message: why, data: null }
+    if (listed.some((n) => n.toLowerCase() === name.toLowerCase())) return { code: 403, message: `file [${name}] exists`, data: null }
+    listed = listed.map((n) => (n === from ? name : n))
+    return { code: 200, message: 'success', data: null }
+  })
+}
+
+async function lowerCaseJpg(names: string[]) {
+  const run = runAction('batchRename', ctx(names))
+  await dialog()
+  type('查找', '.JPG')
+  type('替换为', '.jpg')
+  await waitFor(() => expect((okButton() as HTMLButtonElement).disabled).toBe(false))
+  fireEvent.click(okButton())
+  await run
+}
+
+const TMP = /^IMG_1\.olw-tmp-[0-9a-z]{6}\.JPG$/
+
+describe('a change of letter case only', () => {
+  it('goes through a temporary name, one rename at a time, never over a file', async () => {
+    caseInsensitive(['IMG_1.JPG', 'IMG_2.JPG', 'notes.txt'])
+    await lowerCaseJpg(['IMG_1.JPG', 'IMG_2.JPG'])
+    expect(listed).toEqual(['IMG_1.jpg', 'IMG_2.jpg', 'notes.txt'])
+    const calls = api.fsRename.mock.calls as [string, string][]
+    expect(calls).toHaveLength(4)
+    const tmp = calls[0]![1]
+    expect(calls[0]![0]).toBe('/a/IMG_1.JPG')
+    expect(tmp).toMatch(TMP)
+    expect(calls[1]).toEqual([`/a/${tmp}`, 'IMG_1.jpg'])
+    expect(calls[2]![0]).toBe('/a/IMG_2.JPG')
+    expect(calls[3]).toEqual([`/a/${calls[2]![1]}`, 'IMG_2.jpg'])
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(refresh).toHaveBeenCalledWith(['/a'], { gone: [] })
+  })
+
+  it('a refused second step renames the file back and says why', async () => {
+    caseInsensitive(['IMG_1.JPG'], (_, to) => (to === 'IMG_1.jpg' ? 'storage busy' : null))
+    await lowerCaseJpg(['IMG_1.JPG'])
+    expect(listed).toEqual(['IMG_1.JPG'])
+    const calls = api.fsRename.mock.calls as [string, string][]
+    const tmp = calls[0]![1]
+    expect(calls).toEqual([['/a/IMG_1.JPG', tmp], [`/a/${tmp}`, 'IMG_1.jpg'], [`/a/${tmp}`, 'IMG_1.JPG']])
+    expect(toast.error).toHaveBeenCalledWith('storage busy')
+    expect(refresh).not.toHaveBeenCalled() // nothing changed
+  })
+
+  it('when renaming back fails too, says which name the file was left with', async () => {
+    caseInsensitive(['IMG_1.JPG'], (from, to) => (to === 'IMG_1.jpg' || (to === 'IMG_1.JPG' && from !== to) ? 'storage busy' : null))
+    await lowerCaseJpg(['IMG_1.JPG'])
+    const tmp = (api.fsRename.mock.calls[0] as [string, string])[1]
+    expect(listed).toEqual([tmp])
+    expect(api.fsRename).toHaveBeenCalledTimes(3)
+    expect(toast.error).toHaveBeenCalledWith(`storage busy（它现在名为 ${tmp}）`)
+    expect(refresh).toHaveBeenCalledWith(['/a'], { gone: [] }) // the folder did change
+  })
+
+  it('the temporary name is none of the folder’s names, ignoring case', async () => {
+    // Tags come from Math.random: 0.5 → 'i00000' (taken, in another case), 0.25 → '900000'.
+    caseInsensitive(['IMG_1.JPG', 'img_1.OLW-TMP-I00000.jpg'])
+    const run = runAction('batchRename', ctx(['IMG_1.JPG']))
+    await dialog()
+    type('查找', '.JPG')
+    type('替换为', '.jpg')
+    await waitFor(() => expect((okButton() as HTMLButtonElement).disabled).toBe(false))
+    const tags = [0.5, 0.25]
+    const random = vi.spyOn(Math, 'random').mockImplementation(() => tags.shift() ?? 0.75)
+    fireEvent.click(okButton())
+    await run
+    random.mockRestore()
+    expect((api.fsRename.mock.calls[0] as [string, string])[1]).toBe('IMG_1.olw-tmp-900000.JPG')
+    expect(listed).toEqual(['IMG_1.jpg', 'img_1.OLW-TMP-I00000.jpg'])
+  })
+})

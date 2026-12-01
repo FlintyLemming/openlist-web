@@ -96,6 +96,24 @@ function walk(pairs: readonly RenamePair[], visit: (chain: RenamePair[] | null, 
   }
 }
 
+/** The names differ in letter case only (IMG_1.JPG → IMG_1.jpg): storage that ignores case sees the same file. */
+export const caseOnly = (from: string, to: string): boolean => from !== to && from.toLowerCase() === to.toLowerCase()
+
+const randomTag = () => Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0')
+
+/**
+ * A temporary name for `name`, `IMG_1.olw-tmp-k3j9x2.JPG` (the extension stays), that none of `taken` has, ignoring case.
+ * The server still refuses a name it knows and this list misses: renames never overwrite.
+ */
+export function tempName(name: string, taken: Iterable<string>, tag: () => string = randomTag): string {
+  const lower = new Set(Array.from(taken, (n) => n.toLowerCase()))
+  const { base, ext } = splitExt(name)
+  for (let i = 0; ; i++) {
+    const n = `${base}.olw-tmp-${tag()}${ext}`
+    if (!lower.has(n.toLowerCase()) || i >= 99) return n
+  }
+}
+
 /**
  * The pairs in an order where no rename lands on a name another pair's file still holds (3 → 4, then 2 → 3, then
  * 1 → 2). null when some names swap places, which no order can do.

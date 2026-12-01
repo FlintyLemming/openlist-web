@@ -1,11 +1,12 @@
 import { fsCopy, fsDecompress, fsGet, fsList, fsMkdir, fsMove, fsPutText, fsRemove, fsRemoveEmptyDirs, fsRename } from '~/api/fs'
+import type { Resp } from '~/api/http'
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { copyText } from '~/lib/copytext'
 import { directUrl } from '~/lib/links'
 import { basename, joinPath } from '~/lib/path'
-import { isValidName, orderRenames } from '~/lib/rename'
+import { caseOnly, isValidName, orderRenames, tempName } from '~/lib/rename'
 import { clearClip, setClip } from '~/state/clipboard'
 import { dir, storedPasswordFor } from '~/state/files'
 import { prefs } from '~/state/prefs'
@@ -69,12 +70,30 @@ export async function newFile(c: ActionCtx): Promise<void> {
   c.open?.({ name, size: 0, is_dir: false, modified: '', created: '', sign: '', thumb: '', type: 0 }, { edit: true, dir: c.dir })
 }
 
+/**
+ * Renames `from` in `folder` to `to`; the server refuses a taken name (overwrite stays off on every step). A change of
+ * letter case only goes through a temporary name that none of `taken` has: storage that ignores case finds `to` as the
+ * file itself and refuses it. When the second step is refused the file is renamed back; when that fails too, `stray`
+ * is the name it was left with, and the message says so.
+ */
+async function renameOne(folder: string, from: string, to: string, taken: Iterable<string>): Promise<Resp<null> & { stray?: string }> {
+  if (!caseOnly(from, to)) return fsRename(joinPath(folder, from), to)
+  const tmp = tempName(from, taken)
+  const first = await fsRename(joinPath(folder, from), tmp)
+  if (first.code !== 200) return first
+  const second = await fsRename(joinPath(folder, tmp), to)
+  if (second.code === 200 || (await fsRename(joinPath(folder, tmp), from)).code === 200) return second
+  return { ...second, message: t('ops.rename_left_as', { msg: second.message || t('ops.failed'), name: tmp }), stray: tmp }
+}
+
 export async function rename(c: ActionCtx): Promise<void> {
   const o = c.selection[0]
   if (!o) return
   const name = await askName(c, t('act.rename'), o.name, !o.is_dir)
-  if (name === null || failed(await fsRename(joinPath(c.dir, o.name), name))) return
-  selectOnOpen(c.dir, name)
+  if (name === null) return
+  const r = await renameOne(c.dir, o.name, name, [...existingIn(c), o.name, name])
+  if (!failed(r)) selectOnOpen(c.dir, name)
+  else if (!r.stray) return
   await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
@@ -93,21 +112,27 @@ async function allNames(c: ActionCtx): Promise<string[] | { error: string }> {
  * refusal stops the run and says how far it got.
  */
 export async function batchRename(c: ActionCtx): Promise<void> {
-  const pairs = await batchRenameDialog({ names: namesIn(c), existing: allNames(c) })
+  const listed = allNames(c)
+  const pairs = await batchRenameDialog({ names: namesIn(c), existing: listed })
   if (!pairs) return
   const order = orderRenames(pairs)
   if (!order) return void toast.error(t('ops.rename_cycle')) // the dialog blocks these
+  // Names a temporary one must avoid: the folder's full listing (in: the dialog runs only once it is) and the batch's.
+  const found = await listed
+  const taken = [...(Array.isArray(found) ? found : []), ...pairs.flatMap((p) => [p.from, p.to])]
   let done = 0
+  let stray = false
   for (const p of order) {
-    const r = await fsRename(joinPath(c.dir, p.from), p.to)
+    const r = await renameOne(c.dir, p.from, p.to, taken)
     if (r.code !== 200) {
       const msg = r.message || t('ops.failed')
       toast.error(done ? t('ops.rename_stopped', { n: done, total: order.length, msg }) : msg)
+      stray = !!r.stray
       break
     }
     done++
   }
-  if (done) await refreshDirs([c.dir], { gone: foldersIn(c) })
+  if (done || stray) await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
 export async function copyMove(c: ActionCtx, mode: 'copy' | 'move'): Promise<void> {

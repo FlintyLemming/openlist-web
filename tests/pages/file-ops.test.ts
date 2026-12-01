@@ -231,3 +231,22 @@ describe('search hits (an index search answers without signs)', () => {
     expect(copyText).toHaveBeenCalledWith(expect.stringMatching(/\/d\/a\/x\.txt\?sign=S$/))
   })
 })
+
+describe('rename (F2) of letter case only', () => {
+  it('goes through a temporary name, as storage that ignores case refuses the new name as taken', async () => {
+    dialogs.prompt.mockResolvedValue('A.txt')
+    await runAction('rename', ctx({ target: 'file', selection: [obj('a.txt')] }))
+    const calls = api.fsRename.mock.calls as [string, string][]
+    expect(calls).toHaveLength(2)
+    expect(calls[0]![0]).toBe('/a/a.txt')
+    expect(calls[0]![1]).toMatch(/^a\.olw-tmp-[0-9a-z]{6}\.txt$/)
+    expect(calls[1]).toEqual([`/a/${calls[0]![1]}`, 'A.txt'])
+    expect(refresh).toHaveBeenCalledWith(['/a'], { gone: [] })
+  })
+
+  it('any other new name is one rename', async () => {
+    dialogs.prompt.mockResolvedValue('b.txt')
+    await runAction('rename', ctx({ target: 'file', selection: [obj('a.txt')] }))
+    expect(api.fsRename.mock.calls).toEqual([['/a/a.txt', 'b.txt']])
+  })
+})

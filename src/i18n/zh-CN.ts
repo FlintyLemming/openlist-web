@@ -192,6 +192,7 @@ export const zh = {
   'ops.rename_check_failed': '无法核对文件夹中的名称',
   'ops.rename_cycle': '有名称互换的行，无法一次完成：请先改成其他名称',
   'ops.rename_stopped': '已重命名 {n} / {total} 项，随后停止：{msg}',
+  'ops.rename_left_as': '{msg}（它现在名为 {name}）',
   'details.path': '路径',
   'details.provider': '存储驱动',
   'details.link': '直链',

@@ -194,6 +194,7 @@ export const en: Record<keyof typeof zh, string> = {
   'ops.rename_check_failed': 'Can’t check the names in this folder',
   'ops.rename_cycle': 'Some names swap places, which can’t be done in one go: rename them to other names first',
   'ops.rename_stopped': 'Renamed {n} of {total}, then stopped: {msg}',
+  'ops.rename_left_as': '{msg} (it’s now named {name})',
   'details.path': 'Path',
   'details.provider': 'Storage driver',
   'details.link': 'Direct link',

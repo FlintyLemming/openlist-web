@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isValidName, orderRenames, previewRename, type RenameRule } from '~/lib/rename'
+import { caseOnly, isValidName, orderRenames, previewRename, tempName, type RenameRule } from '~/lib/rename'
 
 const r = (names: string[], rule: RenameRule, existing = names) => previewRename(names, rule, existing).map((p) => p.to)
 
@@ -88,5 +88,22 @@ describe('rename chains and cycles (the backend renames over an existing name wi
 
   it('flags a new name that only the full listing knows (a page not loaded yet)', () => {
     expect(previewRename(['1.txt'], seq(5), ['1.txt', '5.txt'])[0]).toMatchObject({ to: '5.txt', conflict: true })
+  })
+})
+
+describe('a change of letter case only (storage that ignores case sees the same file)', () => {
+  it('caseOnly tells it from any other rename', () => {
+    expect(caseOnly('IMG_1.JPG', 'IMG_1.jpg')).toBe(true)
+    expect(caseOnly('Photos', 'photos')).toBe(true)
+    expect(caseOnly('a.txt', 'a.txt')).toBe(false)
+    expect(caseOnly('a.txt', 'b.txt')).toBe(false)
+  })
+
+  it('tempName keeps the extension and avoids every taken name, ignoring case', () => {
+    const tags = ['aaaaaa', 'bbbbbb']
+    const tag = () => tags.shift()!
+    expect(tempName('IMG_1.JPG', ['IMG_1.JPG', 'img_1.OLW-TMP-AAAAAA.jpg'], tag)).toBe('IMG_1.olw-tmp-bbbbbb.JPG')
+    expect(tempName('Photos', [], () => 'cccccc')).toBe('Photos.olw-tmp-cccccc')
+    expect(tempName('IMG_1.JPG', [])).toMatch(/^IMG_1\.olw-tmp-[0-9a-z]{6}\.JPG$/)
   })
 })
