@@ -8,7 +8,7 @@ import { bootInfo, reboot } from '~/shell/bootstate'
 import { Relogin } from '~/shell/Relogin'
 import { TopBar } from '~/shell/TopBar'
 import { UserMenu } from '~/shell/UserMenu'
-import { loc, navigate, route, type RouteName } from '~/state/router'
+import { loc, navigate, refOf, route, type RouteName } from '~/state/router'
 import { me, setting } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { InfoBar } from '~/ui/Feedback'
@@ -44,9 +44,7 @@ export function App() {
     if (!info().initialized) {
       if (name !== 'init') navigate('/@init', { replace: true })
     } else if (needLogin() && !OPEN_ROUTES.includes(name)) {
-      const l = loc()
-      const search = l.query.toString()
-      navigate('/@login', { replace: true, query: { redirect: l.path + (search ? '?' + search : '') } })
+      navigate('/@login', { replace: true, query: { redirect: refOf(loc()) } })
     }
   })
 

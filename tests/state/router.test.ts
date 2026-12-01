@@ -49,3 +49,34 @@ describe('router navigation', () => {
     expect(loc().path).toBe('/y')
   })
 })
+
+describe('a base path that needs percent-encoding (F05)', () => {
+  const at = (href: string) => new URL(href, 'http://h').pathname // what location.pathname reads after the browser encodes
+  it('strips a non-ASCII base path from the encoded address', () => {
+    expect(parseLocation('/网盘', '/%E7%BD%91%E7%9B%98/%E6%9C%AC%E5%9C%B0%E5%AD%98%E5%82%A8', '').path).toBe('/本地存储')
+    expect(parseLocation('/网盘', '/%E7%BD%91%E7%9B%98', '').path).toBe('/')
+    expect(parseLocation('/网盘', '/%E7%BD%91%E7%9B%98/', '').path).toBe('/')
+    expect(matchRoute(parseLocation('/网盘', '/%E7%BD%91%E7%9B%98/@login', '').path).name).toBe('login')
+    expect(parseLocation('/网盘', '/%E7%BD%91%E7%9B%98x/a', '').path).toBe('/网盘x/a') // only a whole segment is the base
+  })
+  it('strips a base path with a space', () => {
+    expect(parseLocation('/my files', '/my%20files/a', '').path).toBe('/a')
+    expect(parseLocation('/my files', '/my%20files', '').path).toBe('/')
+  })
+  it('builds encoded hrefs that read back as the same path', () => {
+    expect(hrefFor('/网盘', '/本地存储')).toBe('/%E7%BD%91%E7%9B%98/%E6%9C%AC%E5%9C%B0%E5%AD%98%E5%82%A8')
+    expect(hrefFor('/my files', '/')).toBe('/my%20files')
+    for (const [base, p] of [['/网盘', '/本地存储/a b'], ['/my files', '/x?y#z'], ['/my files', '/']] as const) {
+      expect(parseLocation(base, at(hrefFor(base, p)), '').path).toBe(p)
+    }
+  })
+  it('navigates under such a base path', () => {
+    history.replaceState(null, '', '/%E7%BD%91%E7%9B%98/%E5%BD%B1%E8%A7%86')
+    initRouter('/网盘')
+    expect(loc().path).toBe('/影视')
+    navigate('/a b')
+    expect(location.pathname).toBe('/%E7%BD%91%E7%9B%98/a%20b')
+    expect(loc().path).toBe('/a b')
+    initRouter('/')
+  })
+})

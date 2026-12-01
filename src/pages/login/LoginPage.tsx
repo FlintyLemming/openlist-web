@@ -4,7 +4,7 @@ import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { reboot } from '~/shell/bootstate'
-import { loc } from '~/state/router'
+import { hrefFor, loc } from '~/state/router'
 import { isGuest, me, resetAccount, setToken, setting, settingBool } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { Checkbox, Switch, TextInput } from '~/ui/Field'
@@ -165,7 +165,7 @@ export function LoginPage() {
         <Show when={isGuest()}>
           <a
             class="auth-guest"
-            href={appConfig.basePath === '/' ? '/' : appConfig.basePath}
+            href={hrefFor(appConfig.basePath, '/')}
             onClick={(e) => {
               e.preventDefault()
               resetAccount()

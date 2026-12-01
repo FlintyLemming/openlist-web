@@ -1,6 +1,6 @@
 import { Show } from 'solid-js'
 import { locale, setLocale, t, type Locale } from '~/i18n'
-import { loc, navigate } from '~/state/router'
+import { loc, navigate, refOf } from '~/state/router'
 import { signOut } from './bootstate'
 import { isGuest, me } from '~/state/session'
 import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
@@ -70,7 +70,7 @@ export function UserMenu() {
         fallback={
           <Button
             variant="primary"
-            onClick={() => navigate('/@login', { query: { redirect: loc().path } })}
+            onClick={() => navigate('/@login', { query: { redirect: refOf(loc()) } })}
           >
             {t('user.login')}
           </Button>

@@ -1,5 +1,5 @@
 import type { Resp } from '~/api/http'
-import { navigate } from '~/state/router'
+import { navigate, parseLocation } from '~/state/router'
 
 const SALT = '-https://github.com/alist-org/alist'
 
@@ -37,10 +37,10 @@ export function redirectTarget(query: URLSearchParams): string {
   return r
 }
 
+/** Goes to `?redirect=` (see `refOf`): an encoded path, so its first '?' starts the query, never a name. */
 export function goRedirect(query: URLSearchParams): void {
   const target = redirectTarget(query)
   const i = target.indexOf('?')
-  const path = i < 0 ? target : target.slice(0, i)
-  const qs = i < 0 ? {} : Object.fromEntries(new URLSearchParams(target.slice(i + 1)))
-  navigate(path, { replace: true, query: qs })
+  const l = parseLocation('/', i < 0 ? target : target.slice(0, i), i < 0 ? '' : target.slice(i))
+  navigate(l.path, { replace: true, query: Object.fromEntries(l.query) })
 }

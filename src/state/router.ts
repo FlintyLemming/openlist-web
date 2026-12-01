@@ -11,12 +11,15 @@ export interface Route {
   params: Record<string, string>
 }
 
+/** The base path as configured (the backend hands it over decoded: '/网盘', '/my files'), no trailing slash; '' at the root. */
 const prefixOf = (basePath: string) => (basePath === '/' ? '' : basePath.replace(/\/+$/, ''))
 
+/** The address's path below the base path. `pathname` is percent-encoded, so the base's segments are compared decoded. */
 export function parseLocation(basePath: string, pathname: string, search: string): Loc {
-  const prefix = prefixOf(basePath)
-  let p = pathname
-  if (prefix && (p === prefix || p.startsWith(prefix + '/'))) p = p.slice(prefix.length)
+  const base = prefixOf(basePath).split('/').filter(Boolean)
+  const segs = pathname.split('/')
+  const under = base.length > 0 && base.every((b, i) => decodePath(segs[i + 1] ?? '') === b)
+  const p = under ? '/' + segs.slice(base.length + 1).join('/') : pathname
   return { path: normalizePath(decodePath(p)), query: new URLSearchParams(search) }
 }
 
@@ -42,7 +45,7 @@ export function matchRoute(path: string): Route {
 }
 
 export function hrefFor(basePath: string, path: string, query?: Record<string, string | undefined>): string {
-  const prefix = prefixOf(basePath)
+  const prefix = encodePath(prefixOf(basePath))
   const p = normalizePath(path)
   let href = prefix + (p === '/' ? (prefix ? '' : '/') : encodePath(p).replace(/%40/g, '@'))
   const qs = new URLSearchParams()
@@ -78,6 +81,15 @@ export function navigate(path: string, o: { replace?: boolean; query?: Record<st
   if (o.replace) history.replaceState(null, '', href)
   else history.pushState(null, '', href)
   sync()
+}
+
+/**
+ * The address as a `?redirect=` value: the path below the base, encoded (a '?' in a name stays part of the name), then
+ * the query. `goRedirect` reads it back.
+ */
+export function refOf(l: Loc): string {
+  const s = l.query.toString()
+  return hrefFor('/', l.path) + (s ? '?' + s : '')
 }
 
 export function back(): void {

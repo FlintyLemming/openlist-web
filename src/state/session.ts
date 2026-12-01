@@ -4,7 +4,7 @@ import { configureHttp, resetUnauthorizedCooldown } from '~/api/http'
 import { fetchInitStatus, fetchMe, fetchPublicSettings, logoutApi } from '~/api/auth'
 import type { User } from '~/api/types'
 import { warnNotKept } from './kept'
-import { navigate, loc, route } from './router'
+import { navigate, loc, refOf, route } from './router'
 
 export enum Perm {
   SeeHides = 0,
@@ -123,11 +123,7 @@ export function signedOut(): void {
   setMe(null)
   setRelogin(false)
   const name = route().name
-  if (name !== 'login' && name !== 'init' && name !== 'share') {
-    const l = loc()
-    const search = l.query.toString()
-    navigate('/@login', { query: { redirect: l.path + (search ? '?' + search : '') } })
-  }
+  if (name !== 'login' && name !== 'init' && name !== 'share') navigate('/@login', { query: { redirect: refOf(loc()) } })
   resetAccount() // after leaving the page, so nothing on it re-fetches for nobody
 }
 
