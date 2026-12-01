@@ -141,6 +141,7 @@ export default function SharePage(props: { sid: string; path: string }) {
     const folder = folderPath()
     closedByKey = byKey
     if ((history.state as Record<string, unknown> | null)?.[VIEWER_MARK] === folder) history.back()
+    else if (normalizePath(props.path) === folder) { setViewerPath(null); closedByKey = false }
     else navigate(sharePath(props.sid, folder), { replace: true })
   }
 
@@ -248,7 +249,7 @@ export default function SharePage(props: { sid: string; path: string }) {
           </Match>
           <Match when={store.state().kind === 'folder'}>
             <div class="fp">
-              <AddressBar path={folderPath()} rootLabel={title()} noTree go={(p) => goSub(p)} onUp={up} onRefresh={() => void store.retry()} />
+              <AddressBar path={folderPath()} rootLabel={title()} noTree go={(p) => goSub(p)} onUp={up} onRefresh={() => void store.open(props.sid, folderPath(), { knownDir: true })} />
               <ShareToolbar
                 selected={selectedObjs()}
                 canPackage={settingBool('package_download')}

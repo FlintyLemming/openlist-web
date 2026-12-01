@@ -162,6 +162,33 @@ describe('SharePage viewer (share_preview)', () => {
     expect(screen.getByText('a.txt').closest('[role="row"]')!.getAttribute('aria-selected')).toBe('true')
   })
 
+  it('refreshing after closing a deep-linked file viewer refreshes the folder and keeps the viewer closed', async () => {
+    mocks.fsGet.mockImplementation(async (p: string) =>
+      p === '/@s/VBmIstNM' ? ok(G(F('文档', true))) : ok(G(F('a.txt'))),
+    )
+    mocks.fsList.mockResolvedValue(listResp([F('a.txt'), F('b.txt')]))
+    mount('/@s/VBmIstNM/a.txt')
+
+    await screen.findByDisplayValue('hello share')
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(loc().path).toBe('/@s/VBmIstNM')
+
+    mocks.fsGet.mockClear()
+    mocks.fsList.mockClear()
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+    await waitFor(() =>
+      expect(mocks.fsList).toHaveBeenCalledWith(
+        expect.objectContaining({ path: '/@s/VBmIstNM' }),
+        expect.any(AbortSignal),
+        { anonymous: true },
+      ),
+    )
+    await Promise.resolve()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(mocks.fsGet).not.toHaveBeenCalled()
+  })
+
   it('the single-file card offers 预览 when previews are on', async () => {
     mocks.fsGet.mockResolvedValue(ok(G(F('a.txt'))))
     mount('/@s/StYXMbZS')
