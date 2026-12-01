@@ -189,4 +189,36 @@ describe('Downloaders settings page', () => {
     fireEvent.click(within(cardOf(container, 'aria2')).getByRole('button', { name: '保存并测试' }))
     await waitFor(() => expect(side.querySelector('.tr-dl-item')!.textContent).toContain('已就绪'))
   })
+
+  it('keeps unsaved user input after a 400 validation error and across saving another card', async () => {
+    const { container } = render(() => <Downloaders />)
+    await waitFor(() => expect(container.querySelectorAll('.dl-card')).toHaveLength(12))
+
+    const c115 = cardOf(container, '115 Cloud')
+    const qbit = cardOf(container, 'qBittorrent')
+    const dirInput = within(c115).getByLabelText('临时目录') as HTMLInputElement
+    const qbitUrl = within(qbit).getByLabelText('地址') as HTMLInputElement
+
+    fireEvent.input(dirInput, { target: { value: '/本地存储/文档' } })
+    fireEvent.input(qbitUrl, { target: { value: 'http://edited:8080/' } })
+    expect(dirInput.value).toBe('/本地存储/文档')
+    expect(qbitUrl.value).toBe('http://edited:8080/')
+
+    mocks.settingList.mockClear()
+    mocks.setTool.mockResolvedValueOnce({ code: 400, message: 'unsupported storage driver', data: null })
+    fireEvent.click(within(c115).getByRole('button', { name: '保存并测试' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('未保存：unsupported storage driver'))
+    await waitFor(() => expect(mocks.settingList).toHaveBeenCalledWith(5))
+
+    expect(dirInput.value).toBe('/本地存储/文档')
+    expect(qbitUrl.value).toBe('http://edited:8080/')
+
+    mocks.settingList.mockClear()
+    mocks.setTool.mockResolvedValueOnce(ok('aria2 version: 1.37.0'))
+    fireEvent.click(within(cardOf(container, 'aria2')).getByRole('button', { name: '保存并测试' }))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('aria2 version: 1.37.0'))
+    await waitFor(() => expect(mocks.settingList).toHaveBeenCalledWith(5))
+
+    expect(qbitUrl.value).toBe('http://edited:8080/')
+  })
 })

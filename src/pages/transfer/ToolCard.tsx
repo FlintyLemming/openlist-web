@@ -34,11 +34,15 @@ export function ToolCard(props: ToolCardProps) {
   const [showSecret, setShowSecret] = createSignal(false)
   const [saving, setSaving] = createSignal(false)
 
+  const synced = new Map<string, { base: string; raw: string }>()
   createEffect(() => {
     const vals = props.values
     const b = base()
     for (const f of props.def.fields) {
       const raw = vals[f.setting] ?? ''
+      const prev = synced.get(f.key)
+      if (prev && prev.base === b && prev.raw === raw) continue
+      synced.set(f.key, { base: b, raw })
       if (f.kind === 'folder' && raw) {
         const rel = belowBase(raw, b)
         setForm(f.key, rel ?? raw)
