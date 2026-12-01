@@ -3,7 +3,7 @@ import type { Obj } from '~/api/types'
 
 const api = vi.hoisted(() => ({
   fsMkdir: vi.fn(), fsMove: vi.fn(), fsCopy: vi.fn(), fsRemove: vi.fn(), fsRename: vi.fn(),
-  fsBatchRename: vi.fn(), fsDecompress: vi.fn(), fsPutText: vi.fn(), fsRemoveEmptyDirs: vi.fn(),
+  fsDecompress: vi.fn(), fsPutText: vi.fn(), fsRemoveEmptyDirs: vi.fn(),
 }))
 vi.mock('~/api/fs', () => ({ ...api, fsList: vi.fn(), fsGet: vi.fn(), fsDirs: vi.fn() }))
 const refresh = vi.hoisted(() => vi.fn())

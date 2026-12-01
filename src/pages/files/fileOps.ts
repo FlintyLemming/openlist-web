@@ -1,15 +1,15 @@
-import { fsBatchRename, fsCopy, fsDecompress, fsMkdir, fsMove, fsPutText, fsRemove, fsRemoveEmptyDirs, fsRename } from '~/api/fs'
+import { fsCopy, fsDecompress, fsList, fsMkdir, fsMove, fsPutText, fsRemove, fsRemoveEmptyDirs, fsRename } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { copyText } from '~/lib/copytext'
 import { directUrl } from '~/lib/links'
 import { joinPath } from '~/lib/path'
-import { isValidName } from '~/lib/rename'
+import { isValidName, orderRenames } from '~/lib/rename'
 import { clearClip, setClip } from '~/state/clipboard'
 import { dir, storedPasswordFor } from '~/state/files'
 import { prefs } from '~/state/prefs'
-import { me } from '~/state/session'
+import { me, Perm } from '~/state/session'
 import { selectOnOpen } from '~/state/selection'
 import { uploadQueue } from '~/state/uploads'
 import { confirmDialog, promptDialog } from '~/ui/Dialog'
@@ -78,10 +78,36 @@ export async function rename(c: ActionCtx): Promise<void> {
   await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
+/**
+ * Every name in the folder, straight from the storage: all pages (pagination and load-more show only some) and past the
+ * server's cache. Refreshing needs write access to the folder; without it the server's listing is used as it is.
+ */
+async function allNames(c: ActionCtx): Promise<string[] | { error: string }> {
+  const r = await fsList({ path: c.dir, password: storedPasswordFor(c.dir), page: 1, perPage: 0, refresh: c.write || c.can(Perm.Write) })
+  return r.code === 200 ? (r.data.content ?? []).map((o) => o.name) : { error: r.message || t('ops.failed') }
+}
+
+/**
+ * The backend's batch rename silently replaces a file that already has a new name, so each pair is renamed on its own
+ * (the server refuses a taken name), in an order where no pair lands on a name another one still holds. The first
+ * refusal stops the run and says how far it got.
+ */
 export async function batchRename(c: ActionCtx): Promise<void> {
-  const pairs = await batchRenameDialog({ names: namesIn(c), existing: existingIn(c) })
-  if (!pairs || failed(await fsBatchRename(c.dir, pairs))) return
-  await refreshDirs([c.dir], { gone: foldersIn(c) })
+  const pairs = await batchRenameDialog({ names: namesIn(c), existing: allNames(c) })
+  if (!pairs) return
+  const order = orderRenames(pairs)
+  if (!order) return void toast.error(t('ops.rename_cycle')) // the dialog blocks these
+  let done = 0
+  for (const p of order) {
+    const r = await fsRename(joinPath(c.dir, p.from), p.to)
+    if (r.code !== 200) {
+      const msg = r.message || t('ops.failed')
+      toast.error(done ? t('ops.rename_stopped', { n: done, total: order.length, msg }) : msg)
+      break
+    }
+    done++
+  }
+  if (done) await refreshDirs([c.dir], { gone: foldersIn(c) })
 }
 
 export async function copyMove(c: ActionCtx, mode: 'copy' | 'move'): Promise<void> {

@@ -7,7 +7,8 @@ vi.mock('~/api/http', () => ({
   post: (path: string, body: unknown, o?: object) => request('POST', path, { ...o, body }),
 }))
 
-import { fsCopy, fsDecompress, fsList, fsMove, fsPutText, fsSearch } from '~/api/fs'
+import * as fsApi from '~/api/fs'
+import { fsCopy, fsDecompress, fsList, fsMove, fsPutText, fsRename, fsSearch } from '~/api/fs'
 
 beforeEach(() => {
   request.mockReset()
@@ -27,6 +28,12 @@ describe('fs api', () => {
     expect(request).toHaveBeenCalledWith('POST', '/fs/move', {
       body: { src_dir: '/a', dst_dir: '/b', names: ['x'], overwrite: false, skip_existing: true, merge: false },
     })
+  })
+
+  it('fsRename never overwrites (the batch endpoint, which does, is gone)', async () => {
+    await fsRename('/a/1.txt', '2.txt')
+    expect(request).toHaveBeenCalledWith('POST', '/fs/rename', { body: { path: '/a/1.txt', name: '2.txt', overwrite: false } })
+    expect('fsBatchRename' in fsApi).toBe(false)
   })
 
   it('fsList sends defaults and the signal', async () => {

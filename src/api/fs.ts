@@ -18,10 +18,11 @@ export const fsDirs = (path: string, password = '', signal?: AbortSignal): Promi
 
 export const fsMkdir = (path: string): Promise<Resp<null>> => post('/fs/mkdir', { path })
 
-export const fsRename = (path: string, name: string): Promise<Resp<null>> => post('/fs/rename', { path, name })
-
-export const fsBatchRename = (srcDir: string, pairs: { src_name: string; new_name: string }[]): Promise<Resp<null>> =>
-  post('/fs/batch_rename', { src_dir: srcDir, rename_objects: pairs })
+/**
+ * Refused (403 "file [x] exists") when the new name is taken (the server checks, not the client). /fs/batch_rename has no such check:
+ * it silently replaces the file that had the name, so the app never uses it.
+ */
+export const fsRename = (path: string, name: string): Promise<Resp<null>> => post('/fs/rename', { path, name, overwrite: false })
 
 export const fsCopy = (o: { srcDir: string; dstDir: string; names: string[]; conflict: 'skip' | 'overwrite' | 'merge' }): Promise<Resp<unknown>> =>
   post('/fs/copy', {

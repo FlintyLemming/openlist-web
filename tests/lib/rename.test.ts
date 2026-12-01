@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isValidName, previewRename, type RenameRule } from '~/lib/rename'
+import { isValidName, orderRenames, previewRename, type RenameRule } from '~/lib/rename'
 
 const r = (names: string[], rule: RenameRule, existing = names) => previewRename(names, rule, existing).map((p) => p.to)
 
@@ -51,5 +51,42 @@ describe('isValidName', () => {
   it('rejects empty names, slashes and dot names', () => {
     for (const n of ['', ' ', '.', '..', 'a/b', 'a\\b']) expect(isValidName(n)).toBe(false)
     for (const n of ['a', 'a b.txt', '.hidden', '特殊#?%']) expect(isValidName(n)).toBe(true)
+  })
+})
+
+describe('rename chains and cycles (the backend renames over an existing name without asking)', () => {
+  const seq = (start: number): RenameRule => ({ kind: 'sequence', template: '{n}{ext}', start, step: 1 })
+
+  it('accepts a shift chain (1,2,3 → 2,3,4) and runs it from the end', () => {
+    const p = previewRename(['1.txt', '2.txt', '3.txt'], seq(2), ['1.txt', '2.txt', '3.txt'])
+    expect(p.map((x) => [x.to, x.conflict])).toEqual([['2.txt', false], ['3.txt', false], ['4.txt', false]])
+    const pairs = p.map((x) => ({ from: x.from, to: x.to }))
+    expect(orderRenames(pairs)).toEqual([
+      { from: '3.txt', to: '4.txt' },
+      { from: '2.txt', to: '3.txt' },
+      { from: '1.txt', to: '2.txt' },
+    ])
+  })
+
+  it('flags names that swap places (a cycle), and nothing else', () => {
+    // Descending sort: 2.txt is first, so it becomes 1.txt while 1.txt becomes 2.txt.
+    const swap = previewRename(['2.txt', '1.txt', 'x.txt'], seq(1), ['1.txt', '2.txt', 'x.txt'])
+    expect(swap.map((x) => [x.to, x.conflict, x.cycle])).toEqual([['1.txt', true, true], ['2.txt', true, true], ['3.txt', false, false]])
+    const ring = previewRename(['a', 'b', 'c'], { kind: 'replace', find: '^(a|b|c)$', replace: '$1', regex: true, caseSensitive: true }, ['a', 'b', 'c'])
+    expect(ring.every((x) => x.unchanged && !x.conflict)).toBe(true)
+    expect(orderRenames([{ from: 'a', to: 'b' }, { from: 'b', to: 'c' }, { from: 'c', to: 'a' }])).toBeNull()
+  })
+
+  it('orders independent pairs and long chains without recursion', () => {
+    expect(orderRenames([{ from: 'x', to: 'y' }, { from: 'p', to: 'x' }])).toEqual([{ from: 'x', to: 'y' }, { from: 'p', to: 'x' }])
+    const n = 20000
+    const long = Array.from({ length: n }, (_, i) => ({ from: `f${i}`, to: `f${i + 1}` }))
+    const out = orderRenames(long)!
+    expect(out[0]).toEqual({ from: `f${n - 1}`, to: `f${n}` })
+    expect(out[n - 1]).toEqual({ from: 'f0', to: 'f1' })
+  })
+
+  it('flags a new name that only the full listing knows (a page not loaded yet)', () => {
+    expect(previewRename(['1.txt'], seq(5), ['1.txt', '5.txt'])[0]).toMatchObject({ to: '5.txt', conflict: true })
   })
 })

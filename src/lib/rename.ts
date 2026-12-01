@@ -8,7 +8,11 @@ export interface RenamePreview {
   to: string
   conflict: boolean
   unchanged: boolean
+  /** Part of a ring of names that swap places (a → b, b → a): no order can run it without overwriting a file. */
+  cycle: boolean
 }
+
+export type RenamePair = { from: string; to: string }
 
 /** A usable file name: not blank, not `.` / `..`, no path separators. */
 export function isValidName(name: string): boolean {
@@ -46,8 +50,9 @@ function applyRule(name: string, i: number, rule: RenameRule): string {
 }
 
 /**
- * New names for `names` in order. A row conflicts when its new name is invalid, repeats another new name
- * or belongs to an `existing` entry outside the batch; rows that keep their name never conflict.
+ * New names for `names` in order. A row conflicts when its new name is invalid, repeats another new name, belongs to an
+ * `existing` entry outside the batch, or takes part in a ring of swaps; rows that keep their name never conflict. A new
+ * name that another row gives up (1 → 2 while 2 → 3) is fine: `orderRenames` runs that row first.
  */
 export function previewRename(names: readonly string[], rule: RenameRule, existing: readonly string[]): RenamePreview[] {
   const to = names.map((n, i) => applyRule(n, i, rule))
@@ -55,9 +60,52 @@ export function previewRename(names: readonly string[], rule: RenameRule, existi
   for (const n of to) count.set(n, (count.get(n) ?? 0) + 1)
   const batch = new Set(names)
   const outside = new Set(existing.filter((e) => !batch.has(e)))
+  const ring = new Set<string>()
+  walk(
+    names.flatMap((from, i) => (to[i] === from ? [] : [{ from, to: to[i]! }])),
+    (_, r) => r.forEach((p) => ring.add(p.from)),
+  )
   return names.map((from, i) => {
     const next = to[i]!
     const unchanged = next === from
-    return { from, to: next, unchanged, conflict: !unchanged && (!isValidName(next) || count.get(next)! > 1 || outside.has(next)) }
+    const cycle = !unchanged && ring.has(from)
+    return { from, to: next, unchanged, cycle, conflict: !unchanged && (cycle || !isValidName(next) || count.get(next)! > 1 || outside.has(next)) }
   })
+}
+
+/**
+ * Follows each pair to the pair that frees its new name (a → b waits for b → c). Old names are unique and so are new
+ * ones, so the pairs form chains and rings: `visit` gets each chain in the order it must run (from its end), or a ring.
+ */
+function walk(pairs: readonly RenamePair[], visit: (chain: RenamePair[] | null, ring: RenamePair[]) => void): void {
+  const bySrc = new Map(pairs.map((p) => [p.from, p]))
+  const seen = new Set<string>()
+  for (const start of pairs) {
+    if (seen.has(start.from)) continue
+    const chain: RenamePair[] = []
+    const here = new Set<string>()
+    let p: RenamePair | undefined = start
+    while (p && !seen.has(p.from) && !here.has(p.from)) {
+      here.add(p.from)
+      chain.push(p)
+      p = bySrc.get(p.to)
+    }
+    for (const q of chain) seen.add(q.from)
+    if (p && here.has(p.from)) visit(null, chain.slice(chain.indexOf(p)))
+    else visit(chain.reverse(), [])
+  }
+}
+
+/**
+ * The pairs in an order where no rename lands on a name another pair's file still holds (3 → 4, then 2 → 3, then
+ * 1 → 2). null when some names swap places, which no order can do.
+ */
+export function orderRenames(pairs: readonly RenamePair[]): RenamePair[] | null {
+  const out: RenamePair[] = []
+  let ring = false
+  walk(pairs, (chain) => {
+    if (chain) out.push(...chain)
+    else ring = true
+  })
+  return ring ? null : out
 }

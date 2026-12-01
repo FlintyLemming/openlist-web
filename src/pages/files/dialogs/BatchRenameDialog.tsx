@@ -1,10 +1,9 @@
 import { createMemo, createSignal, For, Show } from 'solid-js'
 import { t } from '~/i18n'
-import { previewRename, type RenameRule } from '~/lib/rename'
+import { previewRename, type RenamePair, type RenameRule } from '~/lib/rename'
 import { Dialog, openModal } from '~/ui/Dialog'
 import { Checkbox, Radio, TextInput } from '~/ui/Field'
 
-export type RenamePair = { src_name: string; new_name: string }
 type Mode = RenameRule['kind']
 
 const MODES: [Mode, 'ops.mode_replace' | 'ops.mode_affix' | 'ops.mode_seq'][] = [
@@ -15,9 +14,15 @@ const MODES: [Mode, 'ops.mode_replace' | 'ops.mode_affix' | 'ops.mode_seq'][] = 
 
 const toInt = (v: string, fallback: number) => (Number.isFinite(Number(v)) && v.trim() !== '' ? Math.trunc(Number(v)) : fallback)
 
-/** Spec §8.8: three modes, names computed here, a preview table, and no way to run while any row clashes. */
-export function batchRenameDialog(o: { names: string[]; existing: string[] }): Promise<RenamePair[] | null> {
+/**
+ * Spec §8.8: three modes, names computed here, a preview table, and no way to run while any row clashes. `existing` is
+ * every name in the folder (or why it could not be read); nothing can run before it has arrived.
+ */
+export function batchRenameDialog(o: { names: string[]; existing: Promise<string[] | { error: string }> }): Promise<RenamePair[] | null> {
   return openModal<RenamePair[] | null>((done) => {
+    const [taken, setTaken] = createSignal<string[] | null>(null)
+    const [checkError, setCheckError] = createSignal('')
+    void o.existing.then((v) => (Array.isArray(v) ? setTaken(v) : setCheckError(v.error)))
     const [mode, setMode] = createSignal<Mode>('replace')
     const [find, setFind] = createSignal('')
     const [repl, setRepl] = createSignal('')
@@ -35,12 +40,21 @@ export function batchRenameDialog(o: { names: string[]; existing: string[] }): P
         : mode() === 'affix'
           ? { kind: 'affix', prefix: prefix(), suffix: suffix() }
           : { kind: 'sequence', template: tpl(), start: toInt(start(), 1), step: toInt(step(), 1) }
-    const rows = createMemo(() => previewRename(o.names, rule(), o.existing))
+    const rows = createMemo(() => previewRename(o.names, rule(), taken() ?? []))
     const changed = () => rows().filter((r) => !r.unchanged)
     const clash = () => rows().some((r) => r.conflict)
-    const hint = () => (clash() ? t('ops.conflict_hint') : changed().length === 0 ? t('ops.no_change') : '')
-    const ok = () => !clash() && changed().length > 0
-    const submit = () => ok() && done(changed().map((r) => ({ src_name: r.from, new_name: r.to })))
+    const hint = () =>
+      checkError()
+        ? `${t('ops.rename_check_failed')}: ${checkError()}`
+        : taken() === null
+          ? t('ops.rename_checking')
+          : clash()
+            ? t(rows().some((r) => r.cycle) ? 'ops.rename_cycle' : 'ops.conflict_hint')
+            : changed().length === 0
+              ? t('ops.no_change')
+              : ''
+    const ok = () => taken() !== null && !clash() && changed().length > 0
+    const submit = () => ok() && done(changed().map((r) => ({ from: r.from, to: r.to })))
 
     const field = (label: string, value: () => string, set: (v: string) => void, first = false) => (
       <label class="dlg-label">
