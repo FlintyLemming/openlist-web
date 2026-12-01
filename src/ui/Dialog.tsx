@@ -25,6 +25,12 @@ function DialogBody(props: DialogProps) {
   let box!: HTMLDivElement
 
   onMount(() => {
+    // Back / Forward (a phone's back gesture above all) dismisses it, as it does menus: what it asks about belongs to
+    // the page being left. Added once the dialog is up, so the Back that opened it (the unsaved-edits question asked
+    // while leaving the viewer) is not seen: listeners added during a dispatch miss that event.
+    const dismiss = () => props.onClose()
+    window.addEventListener('popstate', dismiss)
+    onCleanup(() => window.removeEventListener('popstate', dismiss))
     if (box.contains(document.activeElement)) return
     const target =
       box.querySelector<HTMLElement>('.dlg-body input, .dlg-body textarea, .dlg-body select') ??

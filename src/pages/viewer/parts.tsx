@@ -1,6 +1,9 @@
 import { Show, type JSX, type ParentProps } from 'solid-js'
 import { Portal } from 'solid-js/web'
-import { t } from '~/i18n'
+import type { Obj } from '~/api/types'
+import { t, type DictKey } from '~/i18n'
+import { typeLabel } from '~/lib/filetype'
+import { formatDate, formatSize } from '~/lib/format'
 import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
 import { Icon, type IconName } from '~/ui/Icon'
@@ -62,5 +65,28 @@ export function Wait(p: { error: string; retry: () => void }) {
         <Button variant="primary" onClick={() => p.retry()}>{t('common.retry')}</Button>
       </Notice>
     </Show>
+  )
+}
+
+/** A view whose code would not load or that broke: the error goes to the console, the user gets advice in their language. */
+export function hintFor(err: unknown): string {
+  console.error(err)
+  return t('viewer.failed_hint')
+}
+
+/** The line of details under the stage (spec §9.1): size, type, modified. */
+export function InfoLine(p: { o: Obj | null | undefined }) {
+  return (
+    <div class="vw-info">
+      <Show when={p.o}>
+        {(o) => (
+          <>
+            <b>{formatSize(o().size)}</b>
+            <span>{typeLabel(o(), (k) => t(k as DictKey))}</span>
+            <span>{formatDate(o().modified)}</span>
+          </>
+        )}
+      </Show>
+    </div>
   )
 }

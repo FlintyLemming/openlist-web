@@ -3,9 +3,7 @@ import { Portal } from 'solid-js/web'
 import { fsGet } from '~/api/fs'
 import type { FsGetData, Obj } from '~/api/types'
 import { appConfig } from '~/config'
-import { t, type DictKey } from '~/i18n'
-import { typeLabel } from '~/lib/filetype'
-import { formatDate, formatSize } from '~/lib/format'
+import { t } from '~/i18n'
 import { basename, dirname, joinPath } from '~/lib/path'
 import { detailsDialog } from '~/pages/files/dialogs/DetailsDialog'
 import { copyLines, linkOf, saveLink } from '~/pages/files/fileOps'
@@ -23,7 +21,9 @@ import { fetchBytes, type ViewCtx } from './context'
 import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
 import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
-import { Failed, ToolButton, Wait } from './parts'
+import { beyond, stepBeyond, unloaded } from './paging'
+import { Failed, hintFor, InfoLine, ToolButton, Wait } from './parts'
+import { trapTab, viewerStops } from './trap'
 
 const ImageView = lazy(() => import('./ImageView').then((m) => ({ default: m.ImageView })))
 const TextView = lazy(() => import('./TextView').then((m) => ({ default: m.TextView })))
@@ -34,14 +34,7 @@ const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
 
-const FOCUSABLE = 'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea, iframe, video[controls], audio[controls], [tabindex]:not([tabindex="-1"])'
 const BUILTIN = '-1'
-
-/** A view whose code would not load or that broke: the error goes to the console, the user gets advice in their language. */
-function hintFor(err: unknown): string {
-  console.error(err)
-  return t('viewer.failed_hint')
-}
 
 export interface ViewerProps {
   path: string
@@ -49,8 +42,8 @@ export interface ViewerProps {
   initial?: FsGetData
   edit?: boolean
   writable: boolean
-  /** Show a neighbour instead (the history entry is replaced). */
-  onSwitch: (path: string) => void
+  /** Show a neighbour instead (the history entry is replaced); `page`: it is on that page of a paginated folder. */
+  onSwitch: (path: string, page?: number) => void
   onClose: (byKey: boolean) => void
   ref?: (api: { canLeave: LeaveGuard }) => void
 }
@@ -93,11 +86,16 @@ export function Viewer(props: ViewerProps) {
     return d && f ? frameUrl(f.template, { url: d.raw_url, durl: linkOf(folder(), d), name: d.name }) : null
   }
 
-  // Neighbours and the counter follow the list underneath: its sort and filter, files only.
+  // Neighbours and the counter follow the list underneath: its sort and filter, files only; in a paged folder they go
+  // on past the pages loaded so far (see paging.ts).
   const files = createMemo(() => visibleObjs().filter((o) => !o.is_dir))
   const index = createMemo(() => files().findIndex((o) => o.name === name()))
   const prev = () => neighbor(visibleObjs(), name(), -1)
   const next = () => neighbor(visibleObjs(), name(), 1)
+  const extra = () => unloaded(folder())
+  const canStep = (delta: 1 | -1) => !!(delta > 0 ? next() : prev()) || (index() >= 0 && beyond(folder(), delta))
+  let alive = true
+  onCleanup(() => (alive = false))
 
   let guard: LeaveGuard | null = null
   let viewKey: ((e: KeyboardEvent, typing: boolean) => boolean) | null = null
@@ -108,10 +106,24 @@ export function Viewer(props: ViewerProps) {
   }
   // The file a media view asked for with `switchTo(o, true)`: it starts playing when it opens, once.
   let playNext = ''
+  // Work out the target before asking: once the viewer has closed (Back while a question is open) its path is gone.
   const go = async (o: Obj | null, play = false) => {
-    if (!o || !(await leave())) return
-    playNext = play ? joinPath(folder(), o.name) : ''
-    props.onSwitch(joinPath(folder(), o.name))
+    const to = o && joinPath(folder(), o.name)
+    if (!to || !(await leave())) return
+    playNext = play ? to : ''
+    props.onSwitch(to)
+  }
+  let stepping = false
+  /** ←/→, a side arrow, a swipe: the neighbour, or the first file past the loaded pages (asked about leaving first). */
+  const step = async (delta: 1 | -1) => {
+    const near = delta > 0 ? next() : prev()
+    if (near) return go(near)
+    const [at, dirNow, nameNow] = [props.path, folder(), name()]
+    if (stepping || !canStep(delta) || !(await leave())) return
+    stepping = true
+    const still = () => alive && props.path === at
+    const r = await stepBeyond(dirNow, nameNow, delta, still).finally(() => (stepping = false))
+    if (r && still()) props.onSwitch(joinPath(dirNow, r.o.name), r.page)
   }
   const close = async (byKey: boolean) => {
     if (await leave()) props.onClose(byKey)
@@ -122,34 +134,16 @@ export function Viewer(props: ViewerProps) {
   }
   props.ref?.({ canLeave })
 
-  const stops = () => [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.classList.contains('vw-sentinel') && el.getClientRects().length > 0)
-  // Keep Tab inside the viewer, as a dialog does: the list underneath is out of reach.
-  const trapTab = (e: KeyboardEvent) => {
-    const items = stops()
-    const first = items[0]
-    const last = items[items.length - 1]
-    if (!first || !last) return e.preventDefault()
-    if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      // A player or a frame takes Tab through its own controls while it stays the active element: leave it to the
-      // browser, and the sentinel at the end of the dialog brings the focus back to the first control.
-      if (last instanceof HTMLMediaElement || last instanceof HTMLIFrameElement) return
-      e.preventDefault()
-      first.focus()
-    }
-  }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.isComposing) return
     const typing = inField(e.target)
     if (viewKey?.(e, typing)) return void e.preventDefault()
-    if (e.key === 'Tab') return trapTab(e)
+    if (e.key === 'Tab') return trapTab(e, root)
     const k = viewerKey(e, typing, inMedia(e.target))
-    const to = k === 'prev' ? prev() : k === 'next' ? next() : null
+    const delta = k === 'prev' ? -1 : k === 'next' ? 1 : 0
     if (k === 'close') void close(true)
     else if (k === 'leave') root.focus({ preventScroll: true }) // out of the field; the next Esc closes
-    else if (to) void go(to)
+    else if (delta && canStep(delta)) void step(delta)
     else return // at either end the arrows keep their usual meaning
     e.preventDefault()
   }
@@ -161,23 +155,26 @@ export function Viewer(props: ViewerProps) {
     mo.observe(root, { childList: true, subtree: true })
     onCleanup(() => mo.disconnect())
     // Phones (spec §15): a swipe to the left shows the next file, to the right the previous one.
-    onCleanup(attachSwipe(stage, (d) => void go(d === 'left' ? next() : prev())))
+    onCleanup(attachSwipe(stage, (d) => void step(d === 'left' ? 1 : -1)))
   })
 
+  // Plain values: a view's late callbacks must never read the path of a viewer that has closed.
   const ctxFor = (d: FsGetData): ViewCtx => {
-    const autoplay = playNext === props.path
+    const path = props.path
+    const dirNow = folder()
+    const autoplay = playNext === path
     playNext = ''
     return {
-      path: props.path,
-      folder: folder(),
+      path,
+      folder: dirNow,
       data: d,
       writable: () => props.writable,
       edit: !!props.edit,
       tools,
-      bytes: (signal) => fetchBytes(props.path, d.sign, signal),
-      link: linkOf(folder(), d),
-      download: () => saveLink(linkOf(folder(), d), d.name),
-      copyLink: () => void copyLines([linkOf(folder(), d)]),
+      bytes: (signal) => fetchBytes(path, d.sign, signal),
+      link: linkOf(dirNow, d),
+      download: () => saveLink(linkOf(dirNow, d), d.name),
+      copyLink: () => void copyLines([linkOf(dirNow, d)]),
       setGuard: (fn) => (guard = fn),
       onKey: (fn) => (viewKey = fn),
       iframes: iframes(),
@@ -197,10 +194,12 @@ export function Viewer(props: ViewerProps) {
   const download = () => saveLink(linkOf(folder(), data()!), data()!.name)
   const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
     const d = data()
+    // The details dialog is its own root and outlives the viewer (Back closes both): it gets plain values.
+    const dirNow = folder()
     openMenu(e.currentTarget.getBoundingClientRect(), [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
       ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
-      ...(d ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: folder(), name: d.name, linkOf: (sign) => linkOf(folder(), { name: d.name, sign }) }) }] : []),
+      ...(d ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
       { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(frameSrc() ?? hrefFor(appConfig.basePath, props.path), '_blank', 'noopener') },
     ])
   }
@@ -216,7 +215,7 @@ export function Viewer(props: ViewerProps) {
           <div class="vw-title">
             <span class="vw-name" title={name()}>{name()}</span>
             <Show when={index() >= 0}>
-              <span class="vw-ix">{index() + 1} / {files().length}</span>
+              <span class="vw-ix">{extra().before + index() + 1} / {extra().before + files().length + extra().after}</span>
             </Show>
           </div>
           <div class="vw-acts">
@@ -270,29 +269,19 @@ export function Viewer(props: ViewerProps) {
               )
             }}
           </Show>
-          <Show when={prev()}>
-            <button type="button" class="vw-nav prev" title={t('viewer.prev')} aria-label={t('viewer.prev')} onClick={() => void go(prev())}>
+          <Show when={canStep(-1)}>
+            <button type="button" class="vw-nav prev" title={t('viewer.prev')} aria-label={t('viewer.prev')} onClick={() => void step(-1)}>
               <Icon name="back" size={20} />
             </button>
           </Show>
-          <Show when={next()}>
-            <button type="button" class="vw-nav next" title={t('viewer.next')} aria-label={t('viewer.next')} onClick={() => void go(next())}>
+          <Show when={canStep(1)}>
+            <button type="button" class="vw-nav next" title={t('viewer.next')} aria-label={t('viewer.next')} onClick={() => void step(1)}>
               <Icon name="forward" size={20} />
             </button>
           </Show>
         </div>
-        <span class="vw-sentinel" tabindex="0" aria-hidden="true" onFocus={() => (stops()[0] ?? root).focus({ preventScroll: true })} />
-        <div class="vw-info">
-          <Show when={info()}>
-            {(o) => (
-              <>
-                <b>{formatSize(o().size)}</b>
-                <span>{typeLabel(o(), (k) => t(k as DictKey))}</span>
-                <span>{formatDate(o().modified)}</span>
-              </>
-            )}
-          </Show>
-        </div>
+        <span class="vw-sentinel" tabindex="0" aria-hidden="true" onFocus={() => (viewerStops(root)[0] ?? root).focus({ preventScroll: true })} />
+        <InfoLine o={info()} />
       </div>
     </Portal>
   )

@@ -275,9 +275,9 @@ export function FilePage() {
             initial={fl.place().data}
             edit={editing() === f()}
             writable={can(Perm.Write) || !!dir.data()?.write}
-            onSwitch={(p) => {
+            onSwitch={(p, pg) => {
               setEditing(null)
-              fl.switchFile(p)
+              fl.switchFile(p, pg)
             }}
             onClose={(byKey) => {
               closedByKey = byKey

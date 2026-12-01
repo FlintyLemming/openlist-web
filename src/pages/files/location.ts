@@ -169,11 +169,14 @@ export function createFileLocation(deps: {
       navigate(path, { query: keep() })
       if (o.fromFolder) history.replaceState({ [MARK]: dirname(path) }, '')
     },
-    /** Shows a neighbour in place of the current file (←/→), keeping the way back to the folder. */
-    switchFile(path: string): void {
+    /**
+     * Shows a neighbour in place of the current file (←/→), keeping the way back to the folder. `page`: the neighbour is
+     * on that page of a paginated folder; the entry below is another page's then, so closing replaces the address.
+     */
+    switchFile(path: string, page?: number): void {
       hint = { path, kind: 'file' }
-      const st: unknown = history.state
-      navigate(path, { replace: true, query: keep() })
+      const st: unknown = page === undefined ? history.state : null
+      navigate(path, { replace: true, query: page === undefined ? keep() : { page: page > 1 ? String(page) : undefined } })
       history.replaceState(st, '')
     },
     /** Back to the folder: a history step when the folder's entry is right below, otherwise the address is replaced. */
