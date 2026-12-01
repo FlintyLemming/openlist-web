@@ -1,10 +1,10 @@
-import { fsCopy, fsDecompress, fsList, fsMkdir, fsMove, fsPutText, fsRemove, fsRemoveEmptyDirs, fsRename } from '~/api/fs'
+import { fsCopy, fsDecompress, fsGet, fsList, fsMkdir, fsMove, fsPutText, fsRemove, fsRemoveEmptyDirs, fsRename } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { copyText } from '~/lib/copytext'
 import { directUrl } from '~/lib/links'
-import { joinPath } from '~/lib/path'
+import { basename, joinPath } from '~/lib/path'
 import { isValidName, orderRenames } from '~/lib/rename'
 import { clearClip, setClip } from '~/state/clipboard'
 import { dir, storedPasswordFor } from '~/state/files'
@@ -21,7 +21,7 @@ import { decompressDialog } from './dialogs/DecompressDialog'
 import { deleteDialog } from './dialogs/DeleteDialog'
 import { detailsDialog } from './dialogs/DetailsDialog'
 import { pasteDialog } from './dialogs/PasteDialog'
-import { failed, noteTasks, refreshDirs } from './ops'
+import { afterTasks, failed, noteTasks, refreshDirs } from './ops'
 import { pickFiles } from './upload/pick'
 
 const namesIn = (c: ActionCtx) => c.selection.map((o) => o.name)
@@ -164,8 +164,10 @@ export async function decompress(c: ActionCtx): Promise<void> {
   if (!pick) return
   const r = await fsDecompress({ srcDir: c.dir, dstDir: pick.dst, names: [o.name], archivePass: pick.pass, putIntoNewDir: pick.newDir, overwrite: pick.overwrite })
   if (failed(r)) return
-  noteTasks(r)
-  await refreshDirs([pick.dst])
+  const tasks = noteTasks(r)
+  // The archive is unpacked in the background (OpenList always answers with a task): the target is listed once it is done.
+  if (tasks.length) void afterTasks('decompress', tasks).then((same) => (same ? refreshDirs([pick.dst]) : undefined))
+  else await refreshDirs([pick.dst])
 }
 
 export async function details(c: ActionCtx): Promise<void> {
@@ -173,9 +175,24 @@ export async function details(c: ActionCtx): Promise<void> {
   if (o) await detailsDialog({ dir: c.dir, name: o.name, linkOf: (sign) => linkOf(c.dir, o, sign) })
 }
 
+/**
+ * The selected files with the sign their links need. Search hits come without one: it is asked from /fs/get (with the
+ * folder's password), as the viewer and 详细信息 do. null (after saying why) when a look-up fails: an unsigned link
+ * would only answer 401 where the site signs links.
+ */
+async function signedFiles(c: ActionCtx): Promise<Obj[] | null> {
+  const files = c.selection.filter((o) => !o.is_dir)
+  if (!c.readOnly) return files
+  const rs = await Promise.all(files.map((o) => fsGet(joinPath(c.dir, o.name), storedPasswordFor(joinPath(c.dir, o.name)))))
+  const bad = rs.find((r) => r.code !== 200)
+  if (bad && failed(bad)) return null
+  return files.map((o, i) => ({ ...o, sign: rs[i]!.data.sign }))
+}
+
 /** One link per file, one line each; folders have none. */
 export async function copyLinks(c: ActionCtx): Promise<void> {
-  await copyLines(c.selection.filter((o) => !o.is_dir).map((o) => linkOf(c.dir, o)))
+  const files = await signedFiles(c)
+  if (files) await copyLines(files.map((o) => linkOf(c.dir, o)))
 }
 
 export async function copyPaths(c: ActionCtx): Promise<void> {
@@ -187,8 +204,8 @@ export async function copyLines(lines: string[]): Promise<void> {
   else toast.error(t('ops.copy_failed'))
 }
 
-export function download(c: ActionCtx): void {
-  for (const o of c.selection) if (!o.is_dir) saveLink(linkOf(c.dir, o), o.name)
+export async function download(c: ActionCtx): Promise<void> {
+  for (const o of (await signedFiles(c)) ?? []) saveLink(linkOf(c.dir, o), basename(o.name))
 }
 
 /** Lets the browser download `href` as `name`. */

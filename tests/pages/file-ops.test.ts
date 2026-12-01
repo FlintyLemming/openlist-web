@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Obj } from '~/api/types'
 
 const api = vi.hoisted(() => ({
@@ -6,15 +6,25 @@ const api = vi.hoisted(() => ({
   fsDecompress: vi.fn(), fsPutText: vi.fn(), fsRemoveEmptyDirs: vi.fn(),
 }))
 vi.mock('~/api/fs', () => ({ ...api, fsList: vi.fn(), fsGet: vi.fn(), fsDirs: vi.fn() }))
+const task = vi.hoisted(() => ({ taskInfo: vi.fn() }))
+vi.mock('~/api/task', () => task)
+const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }))
+vi.mock('~/ui/Toast', async (orig) => ({ ...(await orig<object>()), toast }))
 const refresh = vi.hoisted(() => vi.fn())
 vi.mock('~/pages/files/ops', async (orig) => ({ ...(await orig<object>()), refreshDirs: refresh }))
-const dialogs = vi.hoisted(() => ({ paste: vi.fn(), del: vi.fn(), prompt: vi.fn(), copyMove: vi.fn() }))
+const dialogs = vi.hoisted(() => ({ paste: vi.fn(), del: vi.fn(), prompt: vi.fn(), copyMove: vi.fn(), decompress: vi.fn() }))
+vi.mock('~/pages/files/dialogs/DecompressDialog', () => ({ decompressDialog: dialogs.decompress }))
 vi.mock('~/pages/files/dialogs/PasteDialog', () => ({ pasteDialog: dialogs.paste }))
 vi.mock('~/pages/files/dialogs/DeleteDialog', () => ({ deleteDialog: dialogs.del }))
 vi.mock('~/pages/files/dialogs/CopyMoveDialog', () => ({ copyMoveDialog: dialogs.copyMove }))
 vi.mock('~/ui/Dialog', async (orig) => ({ ...(await orig<object>()), promptDialog: dialogs.prompt }))
 
+vi.mock('~/lib/copytext', () => ({ copyText: vi.fn(async () => true) }))
+
+import { fsGet } from '~/api/fs'
+import { copyText } from '~/lib/copytext'
 import { runAction, type ActionCtx } from '~/pages/files/actions'
+import { clearStoredPasswords, setStoredPassword } from '~/state/files'
 import { clearClip, clip, setClip } from '~/state/clipboard'
 
 const obj = (name: string, is_dir = false): Obj => ({ name, size: 1, is_dir, modified: '', created: '', sign: '', thumb: '', type: 0 })
@@ -131,5 +141,93 @@ describe('other operations', () => {
     api.fsRename.mockResolvedValue({ code: 403, message: 'no', data: null })
     await runAction('rename', ctx({ target: 'file', selection: [obj('a')] }))
     expect(refresh).not.toHaveBeenCalled()
+  })
+})
+
+describe('decompress (OpenList runs it as a background task)', () => {
+  // The answer of v4.2.10 has `task`, where copy and move answer with `tasks`.
+  const started = { code: 200, message: 'success', data: { task: [{ id: 't1', name: 'decompress [/a](/x.zip)', state: 0 }] } }
+  const zip = () => ctx({ target: 'file', selection: [obj('x.zip')] })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    dialogs.decompress.mockResolvedValue({ dst: '/b', pass: '', newDir: true, overwrite: false })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('says a task was created, and refreshes the target once the task has finished (not before)', async () => {
+    api.fsDecompress.mockResolvedValue(started)
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 1 } })
+    task.taskInfo.mockResolvedValue({ code: 200, message: '', data: { state: 2 } })
+    await runAction('decompress', zip())
+    expect(toast.info).toHaveBeenCalledWith('已创建后台任务', expect.objectContaining({ label: '查看' }))
+    expect(refresh).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(600)
+    expect(task.taskInfo).toHaveBeenLastCalledWith('decompress', 't1')
+    expect(refresh).not.toHaveBeenCalled() // still running
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(refresh).toHaveBeenCalledWith(['/b'])
+  })
+
+  it('refreshes right away when no task was started, and when the task cannot be looked up', async () => {
+    await runAction('decompress', zip())
+    expect(refresh).toHaveBeenCalledWith(['/b'])
+    refresh.mockClear()
+    api.fsDecompress.mockResolvedValue(started)
+    task.taskInfo.mockResolvedValue({ code: 404, message: 'task not found', data: null })
+    await runAction('decompress', zip())
+    await vi.advanceTimersByTimeAsync(600)
+    expect(refresh).toHaveBeenCalledWith(['/b'])
+  })
+
+  it('still notes the tasks of a copy', async () => {
+    dialogs.copyMove.mockResolvedValue({ dst: '/b', conflict: 'skip' })
+    api.fsCopy.mockResolvedValue({ code: 200, message: '', data: { message: 'Successfully created 1 copy task(s)', tasks: [{ id: 'c1' }] } })
+    await runAction('copyTo', ctx({ target: 'file', selection: [obj('a')] }))
+    expect(toast.info).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('search hits (an index search answers without signs)', () => {
+  const hit = obj('文档/config.json') // a hit's name is its path below the searched folder
+  const search = (c: Partial<ActionCtx>) => ctx({ target: 'file', selection: [hit], readOnly: true, ...c })
+  beforeEach(() => {
+    vi.mocked(fsGet).mockResolvedValue({ code: 200, message: '', data: { ...hit, name: 'config.json', sign: 'SIG=:0', raw_url: '', readme: '', header: '', provider: 'Local', related: null } })
+    setStoredPassword('/a/文档', 'pw')
+  })
+  afterEach(() => clearStoredPasswords())
+
+  it('copies a link signed by /fs/get, asked with the folder password', async () => {
+    await runAction('copyLink', search({}))
+    expect(fsGet).toHaveBeenCalledWith('/a/文档/config.json', 'pw')
+    expect(copyText).toHaveBeenCalledWith(expect.stringMatching(/\/d\/a\/%E6%96%87%E6%A1%A3\/config\.json\?sign=SIG=:0$/))
+  })
+
+  it('downloads through a signed link', async () => {
+    const hrefs: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      hrefs.push(this.href)
+    })
+    await runAction('download', search({}))
+    expect(hrefs).toEqual([expect.stringMatching(/config\.json\?sign=SIG=:0$/)])
+  })
+
+  it('never hands out an unsigned link when the look-up fails', async () => {
+    vi.mocked(fsGet).mockResolvedValue({ code: 403, message: 'password is incorrect', data: null as never })
+    await runAction('copyLink', search({}))
+    expect(copyText).not.toHaveBeenCalled()
+    expect(toast.error).toHaveBeenCalledWith('password is incorrect')
+  })
+
+  it('opens a hit in a new tab at its address in the app (the viewer signs it there)', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    await runAction('openNewTab', search({}))
+    expect(open).toHaveBeenCalledWith('/a/%E6%96%87%E6%A1%A3/config.json', '_blank', 'noopener')
+    expect(fsGet).not.toHaveBeenCalled()
+  })
+
+  it('leaves listed files alone: their listing already signed them', async () => {
+    await runAction('copyLink', ctx({ target: 'file', selection: [{ ...obj('x.txt'), sign: 'S' }] }))
+    expect(fsGet).not.toHaveBeenCalled()
+    expect(copyText).toHaveBeenCalledWith(expect.stringMatching(/\/d\/a\/x\.txt\?sign=S$/))
   })
 })

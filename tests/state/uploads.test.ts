@@ -123,15 +123,32 @@ describe('upload queue', () => {
     expect(q.uploads()[0]).toMatchObject({ status: 'backending', speed: 0 })
   })
 
-  it('clears finished items and keeps running ones', async () => {
-    const { q, done, fail } = setup()
-    q.enqueue(['a', 'b', 'c'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+  it('清除已完成 clears completed uploads only: failed and canceled ones keep their retry', async () => {
+    const { q, done, fail, uploadFn } = setup()
+    q.enqueue(['a', 'b', 'c', 'd'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
     done(0)
     fail(1, 'boom')
     await flush()
-    expect(statuses(q)).toEqual(['done', 'error', 'uploading'])
+    q.cancel(q.uploads()[3]!.id)
+    expect(statuses(q)).toEqual(['done', 'error', 'uploading', 'canceled'])
     q.clearFinished()
-    expect(q.uploads().map((u) => u.name)).toEqual(['c'])
+    expect(q.uploads().map((u) => `${u.name}:${u.status}`)).toEqual(['b:error', 'c:uploading', 'd:canceled'])
+    q.retry(q.uploads()[0]!.id)
+    expect(uploadFn).toHaveBeenCalledTimes(5) // a, b, c, d, then b again
+    expect(statuses(q)).toEqual(['uploading', 'uploading', 'canceled'])
+  })
+
+  it('removes one failed or canceled row with its file; running rows stay', async () => {
+    const { q, fail } = setup()
+    q.enqueue(['a', 'b'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+    fail(0, 'boom')
+    await flush()
+    const [a, b] = q.uploads()
+    q.remove(b!.id) // still uploading
+    q.remove(a!.id)
+    expect(q.uploads().map((u) => u.name)).toEqual(['b'])
+    q.retry(a!.id) // gone with its file
+    expect(q.uploads().map((u) => u.name)).toEqual(['b'])
   })
 })
 

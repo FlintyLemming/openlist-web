@@ -208,6 +208,7 @@ export const zh = {
   'upload.st_error': '失败',
   'upload.st_canceled': '已取消',
   'upload.clear': '清除已完成',
+  'upload.remove': '移除',
   'upload.collapse': '收起',
   'upload.expand': '展开',
   'upload.overwrite': '覆盖同名文件',

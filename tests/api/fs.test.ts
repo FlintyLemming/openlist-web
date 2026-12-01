@@ -8,6 +8,7 @@ vi.mock('~/api/http', () => ({
 }))
 
 import * as fsApi from '~/api/fs'
+import { taskInfo } from '~/api/task'
 import { fsCopy, fsDecompress, fsList, fsMove, fsPutText, fsRename, fsSearch } from '~/api/fs'
 
 beforeEach(() => {
@@ -34,6 +35,11 @@ describe('fs api', () => {
     await fsRename('/a/1.txt', '2.txt')
     expect(request).toHaveBeenCalledWith('POST', '/fs/rename', { body: { path: '/a/1.txt', name: '2.txt', overwrite: false } })
     expect('fsBatchRename' in fsApi).toBe(false)
+  })
+
+  it('taskInfo asks for one task by id', async () => {
+    await taskInfo('decompress', 'a b')
+    expect(request).toHaveBeenCalledWith('POST', '/task/decompress/info', { query: { tid: 'a b' } })
   })
 
   it('fsList sends defaults and the signal', async () => {

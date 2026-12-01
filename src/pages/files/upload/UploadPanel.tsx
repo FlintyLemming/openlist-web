@@ -56,6 +56,8 @@ function Row(props: { item: UploadItem }) {
           // with the options as they are now: after "file exists" the user ticks 覆盖同名文件 and retries
           onClick={() => uploadQueue.retry(it().id, { overwrite: prefs.uploadOverwrite, asTask: prefs.uploadAsTask })}
         />
+        {/* 清除已完成 leaves these rows: this is how they go. */}
+        <IconButton icon="close" variant="ghost" label={t('upload.remove')} onClick={() => uploadQueue.remove(it().id)} />
       </Show>
       <Show when={isActive(it().status)}>
         <IconButton icon="close" variant="ghost" label={t('common.cancel')} onClick={() => uploadQueue.cancel(it().id)} />
@@ -113,7 +115,7 @@ export function UploadPanel() {
             renderRow={(i) => <Show when={items()[i]}>{(item) => <Row item={item()} />}</Show>}
           />
           <div class="up-foot">
-            <Button disabled={items().every((i) => isActive(i.status))} onClick={() => uploadQueue.clearFinished()}>
+            <Button disabled={count('done') === 0} onClick={() => uploadQueue.clearFinished()}>
               {t('upload.clear')}
             </Button>
           </div>

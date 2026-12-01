@@ -142,10 +142,18 @@ export function createUploadQueue(deps: {
     pump()
   }
 
-  /** Drops everything that is no longer running: done, failed and canceled. */
+  /** 清除已完成 (spec §8.9): drops the completed uploads. Failed and canceled ones stay, with their retry. */
   function clearFinished(): void {
-    for (const i of state.items) if (!isActive(i.status)) jobs.delete(i.id)
-    setState('items', (l) => l.filter((i) => isActive(i.status)))
+    for (const i of state.items) if (i.status === 'done') jobs.delete(i.id)
+    setState('items', (l) => l.filter((i) => i.status !== 'done'))
+  }
+
+  /** Drops one upload that is over (failed, canceled or done) with its file; a running one must be canceled first. */
+  function remove(id: string): void {
+    const it = find(id)
+    if (!it || isActive(it.status)) return
+    jobs.delete(id)
+    setState('items', (l) => l.filter((i) => i.id !== id))
   }
 
   /** Stops every upload and forgets all items with their files (the account that queued them signed out). */
@@ -156,7 +164,7 @@ export function createUploadQueue(deps: {
     for (const j of running) j.ctrl?.abort()
   }
 
-  return { uploads, activeCount, enqueue, cancel, retry, clearFinished, reset }
+  return { uploads, activeCount, enqueue, cancel, retry, clearFinished, remove, reset }
 }
 
 /**
