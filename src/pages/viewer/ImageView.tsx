@@ -68,7 +68,7 @@ export function ImageView(props: { ctx: ViewCtx }) {
     setRot((r) => (r + 90) % 360)
     fitted()
   }
-  const fromCentre = (e: MouseEvent): Pt => {
+  const fromCentre = (e: { clientX: number; clientY: number }): Pt => {
     const r = box.getBoundingClientRect()
     return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }
   }
@@ -80,27 +80,55 @@ export function ImageView(props: { ctx: ViewCtx }) {
     // Trackpad pinches arrive as small ctrl+wheel steps; mouse wheels as ±100 or so.
     zoomTo(scale() * Math.exp((-e.deltaY * unit) / (e.ctrlKey ? 100 : 400)), fromCentre(e))
   }
+  // A mouse or one finger drags an image with room to move; two fingers on a touch screen pinch (the box has
+  // touch-action: none, so the browser's own pinch never zooms the page instead). Only the pointer that started a drag
+  // moves or ends it.
+  const touches = new Map<number, Pt>()
+  let drag: { id: number; from: Pt; p: Pt } | null = null
+  let pinch: { d: number; mid: Pt } | null = null
+  const spread = () => {
+    const [a, b] = [...touches.values()] as [Pt, Pt]
+    return { d: Math.hypot(b.x - a.x, b.y - a.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
+  }
+  const startDrag = (id: number, at: Pt) => {
+    drag = draggable() ? { id, from: at, p: pan() } : null
+    setDragging(!!drag)
+  }
   const onPointerDown = (e: PointerEvent & { currentTarget: HTMLDivElement }) => {
-    if (e.button !== 0 || !draggable() || dragging()) return // one finger drags; a second one does not start another drag
+    if (e.button !== 0) return
+    const at = { x: e.clientX, y: e.clientY }
+    if (e.pointerType === 'touch') touches.set(e.pointerId, at)
+    const second = touches.size === 2 && !!nat()
+    if (!second && (drag || pinch || !draggable())) return
     e.preventDefault()
-    const el = e.currentTarget
-    const start = { x: e.clientX, y: e.clientY, p: pan() }
-    el.setPointerCapture?.(e.pointerId)
-    setDragging(true)
-    // Only the finger that started the drag moves or ends it.
-    const move = (m: PointerEvent) => {
-      if (m.pointerId === e.pointerId) setPan(clamp({ x: start.p.x + m.clientX - start.x, y: start.p.y + m.clientY - start.y }, scale()))
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    if (!second) return startDrag(e.pointerId, at)
+    drag = null // a second finger: no more dragging, the two pinch
+    setDragging(false)
+    pinch = spread()
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pinch && touches.size === 2) {
+      const now = spread()
+      // Zoom by how far the fingers spread around the point between them, which follows them as they move.
+      if (pinch.d > 0 && now.d > 0) zoomTo((scale() * now.d) / pinch.d, fromCentre({ clientX: now.mid.x, clientY: now.mid.y }))
+      setPan(clamp({ x: pan().x + now.mid.x - pinch.mid.x, y: pan().y + now.mid.y - pinch.mid.y }, scale()))
+      pinch = now
+    } else if (drag && e.pointerId === drag.id) {
+      setPan(clamp({ x: drag.p.x + e.clientX - drag.from.x, y: drag.p.y + e.clientY - drag.from.y }, scale()))
     }
-    const end = (u: PointerEvent) => {
-      if (u.pointerId !== e.pointerId) return
-      el.removeEventListener('pointermove', move)
-      el.removeEventListener('pointerup', end)
-      el.removeEventListener('pointercancel', end)
+  }
+  const onPointerEnd = (e: PointerEvent) => {
+    touches.delete(e.pointerId)
+    if (pinch) {
+      pinch = touches.size === 2 ? spread() : null
+      const rest = touches.size === 1 ? [...touches][0] : undefined
+      if (!pinch && rest) startDrag(rest[0], rest[1]) // the finger left pans on
+    } else if (drag?.id === e.pointerId) {
+      drag = null
       setDragging(false)
     }
-    el.addEventListener('pointermove', move)
-    el.addEventListener('pointerup', end)
-    el.addEventListener('pointercancel', end)
   }
 
   onMount(() => {
@@ -136,6 +164,9 @@ export function ImageView(props: { ctx: ViewCtx }) {
         class="vw-img"
         classList={{ grab: draggable(), grabbing: dragging() }}
         onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
         onDblClick={(e) => (zoom() === null ? zoomTo(1, fromCentre(e)) : fitted())}
       >
         <Show when={!broken()} fallback={<Failed title={t('viewer.image_failed')} download={ctx.download} />}>

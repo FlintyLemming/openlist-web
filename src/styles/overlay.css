@@ -197,13 +197,15 @@
 .md h1 { font-size: 1.5em; }
 .md h2 { font-size: 1.25em; }
 .md h3 { font-size: 1.1em; }
-.md p, .md ul, .md ol, .md pre, .md blockquote, .md table { margin: 0 0 0.8em; }
+.md p, .md ul, .md ol, .md pre, .md blockquote, .md .md-wide { margin: 0 0 0.8em; }
 .md a { color: var(--blue); }
 .md code { padding: 1px 4px; background: var(--panel); border-radius: 3px; font-family: var(--mono); font-size: 0.92em; }
 .md pre { padding: 10px 12px; overflow: auto; background: var(--panel); border-radius: 4px; }
 .md pre code { padding: 0; background: none; }
 .md blockquote { padding-left: 12px; border-left: 3px solid var(--line); color: var(--t2); }
 .md img { max-width: 100%; }
+/* A table scrolls in its own box (Markdown.tsx wraps each one), so the document itself stays as wide as the page. */
+.md .md-wide { overflow-x: auto; }
 .md table { border-collapse: collapse; }
 .md th, .md td { padding: 4px 10px; border: 1px solid var(--line2); }
 .md th { background: var(--head); }

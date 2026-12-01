@@ -5,7 +5,7 @@ import type { Obj } from '~/api/types'
 import { emptySel, reduceSel, type SelAction } from '~/lib/selection'
 import { FileGrid } from '~/pages/files/FileGrid'
 import { FileTable } from '~/pages/files/FileTable'
-import { setTouchSelecting, touchSelecting } from '~/pages/files/touch'
+import { forgetTaps, setTouchSelecting, touchSelecting } from '~/pages/files/touch'
 import type { FileViewProps } from '~/pages/files/view'
 
 const mk = (name: string): Obj => ({ name, size: 2048, is_dir: false, modified: '', created: '', sign: '', thumb: '', type: 0 })
@@ -47,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   setTouchSelecting(false)
+  forgetTaps() // each test starts without a double tap in progress
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -169,6 +170,31 @@ describe('touch on the file list (spec §8.4, §15)', () => {
     tap(item('a'))
     fireEvent.dblClick(item('a'))
     expect(onOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it("a double tap's second tap opens nothing, whatever is under it now; a tap after the double-tap interval opens", () => {
+    const { item, onOpen, picked } = mount()
+    tap(item('a')) // opens: a folder's listing may already be where the finger comes down again
+    vi.advanceTimersByTime(200)
+    tap(item('b'))
+    fireEvent.dblClick(item('b'))
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'a' }))
+    expect(picked()).toEqual([])
+    vi.advanceTimersByTime(400)
+    tap(item('b'))
+    expect(onOpen).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'b' }))
+  })
+
+  it('the guard outlives the list (a folder opened by the first tap remounts it), and a mouse is never held back', () => {
+    const first = mount()
+    tap(first.item('a'))
+    first.unmount()
+    const next = mount()
+    tap(next.item('a'))
+    expect(next.onOpen).not.toHaveBeenCalled()
+    fireEvent.pointerDown(next.item('b'), { pointerType: 'mouse', pointerId: 9 })
+    fireEvent.dblClick(next.item('b'))
+    expect(next.onOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'b' }))
   })
 
   it('a mouse keeps the desktop rules, also right after a touch long press', () => {

@@ -10,7 +10,7 @@
 .drawer-scrim {
   position: fixed;
   inset: 0;
-  z-index: 95; /* over the viewer (80) and the upload panel (90), under dialogs (100), menus (110) and toasts (120) */
+  z-index: 95; /* over the viewer (91 on phones) and the upload panel (90), under dialogs (100), menus (110) and toasts (120) */
   background: var(--mask);
 }
 .drawer {
@@ -169,6 +169,11 @@
     bottom: 8px;
     width: auto;
     max-width: none;
+  }
+  /* The viewer fills the screen here: it covers the full-width upload panel, which would hide its line of details and a
+     video's controls, instead of sitting under it. Dialogs (100) still come on top. */
+  .vw {
+    z-index: 91;
   }
 
   /* Viewer: everything edge to edge; the buttons lose their words; × always stays on screen. */

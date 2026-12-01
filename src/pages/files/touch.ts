@@ -75,3 +75,26 @@ export function createTouchPress(onLong: (name: string) => void) {
     },
   }
 }
+
+/** A double tap's two taps come at most this far apart (ms). */
+export const DOUBLE_TAP_MS = 350
+/** When the last touch tap that opened something (a folder, a file) came, as an event `timeStamp`. */
+let openedAt = Number.NEGATIVE_INFINITY
+
+/**
+ * A touch tap opens (spec §8.4), but double-tapping is a desktop habit: its second tap lands on whatever the first one
+ * put under the finger (a cached folder's first row, say) and would open that too. A touch tap within the double-tap
+ * interval of a tap that opened something is that second tap and does nothing. Module level: the list remounts when a
+ * folder opens. `t` is the click's `timeStamp`.
+ */
+export function secondTap(t: number): boolean {
+  return t >= openedAt && t - openedAt < DOUBLE_TAP_MS
+}
+/** The touch tap at `t` opened something. */
+export function tapOpened(t: number): void {
+  openedAt = t
+}
+/** Forgets the last opening tap (tests start afresh). */
+export function forgetTaps(): void {
+  openedAt = Number.NEGATIVE_INFINITY
+}

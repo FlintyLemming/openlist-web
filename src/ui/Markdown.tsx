@@ -37,6 +37,20 @@ function harden(el: Element): void {
   else el.removeAttribute('class')
 }
 
+/**
+ * Each table goes in a box of its own that scrolls sideways (`.md-wide`), so a wide one scrolls by itself, not the whole
+ * document: on a phone a swipe beside it still switches files, and the table keeps its table semantics (no
+ * `display: block` on it). The class is the app's: `harden` has already stripped the document's own classes.
+ */
+function wrapTables(root: Element): void {
+  for (const table of root.querySelectorAll('table')) {
+    const box = root.ownerDocument.createElement('div')
+    box.className = 'md-wide'
+    table.replaceWith(box)
+    box.append(table)
+  }
+}
+
 // marked and DOMPurify are loaded on first use so they stay out of the initial bundle.
 function loadLibs(): Promise<Libs> {
   if (libs) return libs
@@ -48,7 +62,11 @@ function loadLibs(): Promise<Libs> {
     })
     return {
       parse: (src) => md.parse(src, { async: false }) as string,
-      sanitize: (html) => DOMPurify.sanitize(html, PURIFY),
+      sanitize: (html) => {
+        const body = DOMPurify.sanitize(html, { ...PURIFY, RETURN_DOM: true })
+        wrapTables(body)
+        return body.innerHTML
+      },
     }
   }))
   // Do not cache a failure: a later mount may retry after a transient chunk error.

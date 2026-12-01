@@ -12,7 +12,7 @@ vi.mock('~/state/session', async (orig) => ({
 }))
 
 import { FilePage } from '~/pages/files/FilePage'
-import { setTouchSelecting, touchSelecting } from '~/pages/files/touch'
+import { forgetTaps, setTouchSelecting, touchSelecting } from '~/pages/files/touch'
 import { initRouter } from '~/state/router'
 import { dispatchSel } from '~/state/selection'
 import { initViewport } from '~/state/viewport'
@@ -38,6 +38,7 @@ afterEach(() => {
   cleanup()
   closeMenu()
   setTouchSelecting(false)
+  forgetTaps()
   initViewport(undefined)
   vi.restoreAllMocks()
 })
@@ -126,6 +127,19 @@ describe('menus and the page underneath on touch', () => {
     await screen.findByText('1.txt')
     expect(location.pathname).toBe('/')
     expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it("a double tap on a folder opens the folder only: its second tap leaves alone the row that has come up under it", async () => {
+    await page()
+    history.back()
+    await screen.findByText('1.txt')
+    expect(location.pathname).toBe('/')
+    tap(row('a')) // /a is cached: its rows are there at once
+    expect(location.pathname).toBe('/a')
+    tap(row('x.txt'))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(location.pathname).toBe('/a')
+    expect(document.querySelector('.vw')).toBeNull()
   })
 
   it('the tap that dismisses the 新增 dropdown does not also open the row under it', async () => {

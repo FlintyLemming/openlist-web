@@ -2,7 +2,7 @@ import { createEffect, createMemo, createSignal, type JSX } from 'solid-js'
 import type { Obj } from '~/api/types'
 import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
 import type { KeyView } from './keyboard'
-import { createTouchPress, setTouchSelecting, touchSelecting } from './touch'
+import { createTouchPress, secondTap, setTouchSelecting, tapOpened, touchSelecting } from './touch'
 
 /** What FileTable and FileGrid take: the listing in display order plus selection plumbing. */
 export interface FileViewProps {
@@ -146,8 +146,10 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
       e.preventDefault() // the name is a real link; a left click selects instead of navigating
       if (press.takeClick()) return
       if (!touched(e)) return props.dispatch(pointerAction(e, o().name))
-      if (touchSelecting() || (e.target as Element).closest(CHECK_ZONE)) toggle(o().name)
-      else props.onOpen(o())
+      if (secondTap(e.timeStamp)) return // a double tap: its first tap opened something, this one lands on what came up
+      if (touchSelecting() || (e.target as Element).closest(CHECK_ZONE)) return toggle(o().name)
+      tapOpened(e.timeStamp)
+      props.onOpen(o())
     },
     onDblClick(e: MouseEvent) {
       if (!touched(e)) props.onOpen(o()) // a double tap: the first tap has already opened it

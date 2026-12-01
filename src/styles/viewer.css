@@ -2,7 +2,7 @@
 .vw {
   position: fixed;
   inset: 0;
-  z-index: 80; /* under dialogs, menus and toasts; the upload panel stays visible on top */
+  z-index: 80; /* under dialogs, menus and toasts; the upload panel stays visible on top (not on phones: mobile.css) */
   display: flex;
   flex-direction: column;
   background: rgba(15, 20, 26, 0.92);

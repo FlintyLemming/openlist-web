@@ -197,7 +197,7 @@ describe('Viewer swipe guards', () => {
     await waitFor(() => expect(onSwitch).toHaveBeenCalledWith('/a/c.bin'))
   })
 
-  it('a second finger on a pannable image neither starts a second drag nor moves the image', async () => {
+  it('a second finger pinches instead of starting a second drag; the finger left drags on, and no other pointer moves the image', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
     await show(['a.jpg', 'b.jpg'], 'a.jpg')
@@ -219,12 +219,14 @@ describe('Viewer swipe guards', () => {
     }
     const finger = (id: number, clientX: number) => ({ pointerId: id, pointerType: 'touch', button: 0, clientX, clientY: 150 })
     fireEvent.pointerDown(pane, finger(1, 200))
-    fireEvent.pointerDown(pane, finger(2, 300))
-    fireEvent.pointerMove(pane, finger(2, 250))
-    expect(at()).toEqual([0, 0])
     fireEvent.pointerMove(pane, finger(1, 230))
     expect(at()).toEqual([30, 0])
-    fireEvent.pointerUp(pane, finger(2, 250)) // the second finger lifts: the first still drags
+    fireEvent.pointerMove(pane, { pointerId: 7, pointerType: 'mouse', clientX: 400, clientY: 150 }) // another pointer passing by
+    expect(at()).toEqual([30, 0])
+    fireEvent.pointerDown(pane, finger(2, 330)) // a second finger: a pinch, not a drag (F24)
+    expect(pane.classList.contains('grabbing')).toBe(false)
+    fireEvent.pointerUp(pane, finger(2, 330)) // lifted without moving: nothing zoomed, the first finger drags on
+    expect(at()).toEqual([30, 0])
     expect(pane.classList.contains('grabbing')).toBe(true)
     fireEvent.pointerMove(pane, finger(1, 240))
     expect(at()).toEqual([40, 0])

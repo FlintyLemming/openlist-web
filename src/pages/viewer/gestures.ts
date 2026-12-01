@@ -13,11 +13,22 @@ function scrollsAcross(target: Element, stage: Element): boolean {
 }
 
 /**
- * Touches that belong to something else and never switch files: text fields, an image zoomed in far enough to pan, the
- * audio player, a video's control bar, anything that scrolls sideways. (Frames never pass their touches up at all.)
+ * A field that keeps its touches: anything editable. A read-only text is a document like any other, unless part of it
+ * is selected (the selection's handles are being dragged; a browser may not report it in `document.getSelection()`).
+ */
+function keepsTouch(target: Element): boolean {
+  const area = target.closest('textarea')
+  if (area?.readOnly) return area.selectionStart !== area.selectionEnd
+  return inField(target)
+}
+
+/**
+ * Touches that belong to something else and never switch files: text being edited, an image zoomed in far enough to
+ * pan, the audio player, a video's control bar, anything that scrolls sideways (only the touches that start inside it:
+ * a wide table in a document is its own scroller). Frames never pass their touches up at all.
  */
 export function noSwipe(target: Element, at: { clientY: number }, stage: Element): boolean {
-  if (inField(target) || target.closest('.vw-img.grab, audio')) return true
+  if (keepsTouch(target) || target.closest('.vw-img.grab, audio')) return true
   const video = target.closest('video')
   if (video && at.clientY > video.getBoundingClientRect().bottom - MEDIA_BAR_PX) return true
   return scrollsAcross(target, stage)
