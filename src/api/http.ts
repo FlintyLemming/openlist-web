@@ -14,12 +14,13 @@ interface HttpOptions {
   onUnauthorized: () => void
 }
 
-interface RequestOptions {
+export interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined>
   body?: unknown
   headers?: Record<string, string>
   signal?: AbortSignal
   skipAuthRedirect?: boolean
+  anonymous?: boolean
 }
 
 const UNAUTHORIZED_COOLDOWN_MS = 1000
@@ -61,8 +62,10 @@ function isRawBody(b: unknown): b is BodyInit {
 
 export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o: RequestOptions = {}): Promise<Resp<T>> {
   const headers: Record<string, string> = { ...o.headers }
-  const token = opts.getToken()
-  if (token && headers.Authorization === undefined) headers.Authorization = token // a caller may ask as someone else
+  if (!o.anonymous) {
+    const token = opts.getToken()
+    if (token && headers.Authorization === undefined) headers.Authorization = token // a caller may ask as someone else
+  }
   let body: BodyInit | undefined
   if (o.body !== undefined) {
     if (isRawBody(o.body)) body = o.body
@@ -102,7 +105,7 @@ export async function request<T>(method: 'GET' | 'POST' | 'PUT', path: string, o
     return { ...fail<T>(res.status, t('common.http_error', { status: res.status })), cause: res.statusText }
   }
 
-  if (resp.code === 401 && !o.skipAuthRedirect) {
+  if (resp.code === 401 && !o.skipAuthRedirect && !o.anonymous) {
     const now = Date.now()
     if (now - lastUnauthorized >= UNAUTHORIZED_COOLDOWN_MS) {
       lastUnauthorized = now

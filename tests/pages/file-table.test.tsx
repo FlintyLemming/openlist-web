@@ -130,4 +130,23 @@ describe('FileTable showing search hits (T11 backlog)', () => {
     fireEvent.click(screen.getByRole('button', { name: /名称/ }))
     expect(prefs.sort.key).toBe('name')
   })
+
+  it('a page-local sort is used and set instead of the global one', () => {
+    setPref('sort', { key: 'name', dir: 'desc' })
+    const set = vi.fn()
+    render(() => (
+      <FileTable
+        objs={[mk('a.txt')]}
+        sel={emptySel}
+        dispatch={vi.fn()}
+        onOpen={vi.fn()}
+        hrefOf={() => '#'}
+        sort={{ state: { key: null, dir: 'asc' }, set }}
+      />
+    ))
+    expect(screen.getByRole('columnheader', { name: /名称/ }).getAttribute('aria-sort')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /大小/ }))
+    expect(set).toHaveBeenCalledWith({ key: 'size', dir: 'asc' })
+    expect({ ...prefs.sort }).toEqual({ key: 'name', dir: 'desc' })
+  })
 })

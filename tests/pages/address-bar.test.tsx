@@ -67,4 +67,23 @@ describe('AddressBar on a phone (spec §15)', () => {
     expect(tap()).toBeNull()
     expect(screen.queryByRole('button', { name: '打开文件夹树' })).toBeNull()
   })
+
+  it('goes through go() and labels the root', () => {
+    const go = vi.fn()
+    render(() => <AddressBar path="/sub/inner" onRefresh={() => {}} onUp={() => {}} rootLabel="我的分享" go={go} noTree />)
+    expect(screen.queryByRole('button', { name: '显示或隐藏文件夹树' })).toBeNull()
+    const rootBtn = screen.getByRole('button', { name: '我的分享' })
+    fireEvent.click(rootBtn)
+    expect(go).toHaveBeenLastCalledWith('/')
+    fireEvent.click(screen.getByRole('button', { name: 'sub' }))
+    expect(go).toHaveBeenLastCalledWith('/sub')
+    expect(location.pathname).toBe('/a/b/c')
+
+    fireEvent.click(document.querySelector('.path')!)
+    const input = screen.getByRole('textbox', { name: '路径' }) as HTMLInputElement
+    fireEvent.input(input, { target: { value: '/other' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(go).toHaveBeenLastCalledWith('/other')
+    expect(location.pathname).toBe('/a/b/c')
+  })
 })

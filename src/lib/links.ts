@@ -1,4 +1,4 @@
-import { encodePath, joinPath } from './path'
+import { encodePath, joinPath, normalizePath } from './path'
 
 export interface LinkCtx {
   apiBase: string
@@ -13,6 +13,12 @@ function fileUrl(prefix: string, ctx: LinkCtx, path: string, sign?: string): str
 
 export const directUrl = (ctx: LinkCtx, path: string, sign?: string) => fileUrl('/d', ctx, path, sign)
 export const proxyUrl = (ctx: LinkCtx, path: string, sign?: string) => fileUrl('/p', ctx, path, sign)
+
+export function shareUrl(apiBase: string, sid: string, path: string, pwd: string): string {
+  const base = apiBase.replace(/\/+$/, '')
+  const url = `${base}/sd/${encodeURIComponent(sid)}${encodePath(normalizePath(path))}`
+  return pwd ? `${url}?pwd=${encodeURIComponent(pwd)}` : url
+}
 
 function applyOps(ops: string, value: string): string {
   let u = value

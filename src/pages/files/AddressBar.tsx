@@ -20,6 +20,12 @@ type Props = {
   /** Narrow screens: opens the folder tree drawer (`menuOpen` while it is open). */
   onMenu?: () => void
   menuOpen?: boolean
+  /** Custom label for the root breadcrumb (share pages). */
+  rootLabel?: string
+  /** Custom navigation handler for breadcrumbs and typed paths (share pages). */
+  go?: (path: string) => void
+  /** Hides the folder-tree toggle and narrow drawer button (share pages). */
+  noTree?: boolean
   children?: JSX.Element
 }
 
@@ -34,6 +40,9 @@ export function AddressBar(props: Props) {
   const pathOf = (i: number) => '/' + segs().slice(0, i + 1).join('/')
   const tail = createMemo(() => lastSegments(props.path, 2))
 
+  const nav = (p: string) => (props.go ? props.go(p) : navigate(p))
+  const rootName = () => props.rootLabel || t('files.root')
+
   const startEdit = () => {
     setText(props.path)
     setEditing(true)
@@ -41,19 +50,19 @@ export function AddressBar(props: Props) {
   const commit = () => {
     setEditing(false)
     const p = parseTypedPath(text())
-    if (p !== props.path) navigate(p)
+    if (p !== props.path) nav(p)
   }
 
   const Crumbs = () => (
     <>
-      <button type="button" class="seg" classList={{ last: segs().length === 0 }} onClick={() => navigate('/')}>
-        {t('files.root')}
+      <button type="button" class="seg" classList={{ last: segs().length === 0 }} onClick={() => nav('/')}>
+        {rootName()}
       </button>
       <For each={segs()}>
         {(s, i) => (
           <>
             <span class="c">›</span>
-            <button type="button" class="seg" classList={{ last: i() === segs().length - 1 }} onClick={() => navigate(pathOf(i()))}>
+            <button type="button" class="seg" classList={{ last: i() === segs().length - 1 }} onClick={() => nav(pathOf(i()))}>
               {s}
             </button>
           </>
@@ -75,7 +84,7 @@ export function AddressBar(props: Props) {
               <span class="c">›</span>
             </Show>
             <span class="pt" classList={{ last: i() === tail().names.length - 1 }}>
-              {n || t('files.root')}
+              {n || rootName()}
             </span>
           </>
         )}
@@ -89,14 +98,18 @@ export function AddressBar(props: Props) {
         when={narrow()}
         fallback={
           <>
-            <IconButton icon="folder-tree" label={t('files.tree_toggle')} class="nb" aria-pressed={!prefs.treeCollapsed} onClick={() => setPref('treeCollapsed', !prefs.treeCollapsed)} />
+            <Show when={!props.noTree}>
+              <IconButton icon="folder-tree" label={t('files.tree_toggle')} class="nb" aria-pressed={!prefs.treeCollapsed} onClick={() => setPref('treeCollapsed', !prefs.treeCollapsed)} />
+            </Show>
             <IconButton icon="back" label={t('files.back')} class="nb" onClick={back} />
             <IconButton icon="forward" label={t('files.forward')} class="nb" onClick={() => history.forward()} />
           </>
         }
       >
         {/* Back and forward are the browser's own gestures on a phone. */}
-        <IconButton icon="menu" label={t('files.tree_open')} class="nb" aria-haspopup="dialog" aria-expanded={!!props.menuOpen} onClick={() => props.onMenu?.()} />
+        <Show when={!props.noTree}>
+          <IconButton icon="menu" label={t('files.tree_open')} class="nb" aria-haspopup="dialog" aria-expanded={!!props.menuOpen} onClick={() => props.onMenu?.()} />
+        </Show>
       </Show>
       <IconButton icon="up" label={t('files.up')} class="nb" disabled={props.path === '/'} onClick={() => props.onUp()} />
       <div class="path" onClick={(e) => e.target === e.currentTarget && startEdit()}>

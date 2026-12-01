@@ -18,6 +18,7 @@ import { InfoBar } from '~/ui/Feedback'
 
 const OPEN_ROUTES: RouteName[] = ['login', 'init', 'share']
 const TransferPage = lazyPage<{ sub: string }>(() => import('~/pages/transfer/TransferPage'))
+const SharePage = lazyPage<{ sid: string; path: string }>(() => import('~/pages/share/SharePage'))
 
 function Placeholder(props: { children: JSX.Element }) {
   return <div class="app-placeholder">{props.children}</div>
@@ -99,6 +100,9 @@ export function App() {
           <Shell active="transfer">
             <TransferPage sub={route().params.sub ?? ''} />
           </Shell>
+        </Match>
+        <Match when={route().name === 'share'}>
+          <SharePage sid={route().params.sid ?? ''} path={route().params.path ?? '/'} />
         </Match>
         <Match when={true}>
           <Shell active={route().name === 'manage' ? 'manage' : 'files'}>

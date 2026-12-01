@@ -4,7 +4,7 @@ import { t, type DictKey } from '~/i18n'
 import { fileKind, typeLabel } from '~/lib/filetype'
 import { formatDate, formatSize } from '~/lib/format'
 import { basename } from '~/lib/path'
-import { nextSort, type SortKey } from '~/lib/sort'
+import { nextSort, type SortKey, type SortState } from '~/lib/sort'
 import { COL_MAX, COL_MIN, prefs, setPref, type Prefs } from '~/state/prefs'
 import { narrow } from '~/state/viewport'
 import { FileIcon } from '~/ui/FileIcon'
@@ -89,8 +89,10 @@ export function FileTable(props: FileViewProps) {
   }
 
   // Search hits stay in the server's order (selection.ts): their headers are plain labels, no arrow, no sorting.
+  const sortState = () => (props.sort ? props.sort.state : prefs.sort)
+  const setSort = (s: SortState) => (props.sort ? props.sort.set(s) : setPref('sort', s))
   const Head = (p: { by: SortKey; right?: boolean; col?: Col }) => {
-    const dir = () => (!props.where && prefs.sort.key === p.by ? prefs.sort.dir : null)
+    const dir = () => (!props.where && sortState().key === p.by ? sortState().dir : null)
     return (
       <div
         class="ft-h"
@@ -103,7 +105,7 @@ export function FileTable(props: FileViewProps) {
             type="button"
             class="ft-hb"
             onMouseDown={(e) => e.preventDefault()} // sorting keeps focus on the list
-            onClick={() => setPref('sort', nextSort(prefs.sort, p.by))}
+            onClick={() => setSort(nextSort(sortState(), p.by))}
           >
             {t(LABEL[p.by])}
             <Show when={dir()}>

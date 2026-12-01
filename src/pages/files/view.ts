@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, type JSX } from 'solid-js'
 import type { Obj } from '~/api/types'
 import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
+import type { SortState } from '~/lib/sort'
 import type { KeyView } from './keyboard'
 import { createTouchPress, secondTap, setTouchSelecting, tapOpened, touchSelecting } from './touch'
 
@@ -25,6 +26,8 @@ export interface FileViewProps {
   after?: JSX.Element
   /** Search results: adds a 位置 column (the folder of each hit; `go` opens it) and shows names without their folder. */
   where?: { of: (o: Obj) => string; go: (folder: string) => void }
+  /** Page-local sort (share pages): used and updated instead of the global `prefs.sort`. */
+  sort?: { state: SortState; set(s: SortState): void }
   ref?: (api: FileViewApi) => void
 }
 

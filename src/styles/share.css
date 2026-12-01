@@ -104,3 +104,90 @@
     max-width: none;
   }
 }
+
+/* Share browsing page (.shp-*). */
+.shp-home {
+  margin-right: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.shp-sep {
+  color: var(--t3);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+.shp-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.shp-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+/* Explicit fixed toolbar height: .bar2 in ops.css uses height: 100%, so its container must never flex-grow. */
+.shp-tools {
+  height: var(--h-tool);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line2);
+}
+.shp-single {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--panel);
+}
+.shp-card {
+  width: min(400px, 100%);
+  padding: 28px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: var(--canvas);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+  text-align: center;
+}
+.shp-card-name {
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--t1);
+  word-break: break-word;
+}
+.shp-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--t3);
+  font-size: 12.5px;
+}
+.shp-card-acts {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+@media (width < 768px) {
+  .shp-sep {
+    display: none;
+  }
+  .shp-single {
+    padding: 16px;
+  }
+  .shp-card {
+    padding: 22px 16px;
+  }
+}

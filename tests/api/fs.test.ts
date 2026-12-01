@@ -9,7 +9,7 @@ vi.mock('~/api/http', () => ({
 
 import * as fsApi from '~/api/fs'
 import { taskInfo } from '~/api/task'
-import { fsCopy, fsDecompress, fsList, fsMove, fsPutText, fsRename, fsSearch } from '~/api/fs'
+import { fsCopy, fsDecompress, fsGet, fsList, fsMove, fsPutText, fsRename, fsSearch } from '~/api/fs'
 
 beforeEach(() => {
   request.mockReset()
@@ -102,6 +102,29 @@ describe('fs api', () => {
         Password: '',
       },
       body: 'hi',
+    })
+  })
+
+  it('fsList and fsGet pass anonymous through (including the 403 refresh retry)', async () => {
+    await fsList({ path: '/@s/x' }, undefined, { anonymous: true })
+    expect(request).toHaveBeenLastCalledWith('POST', '/fs/list', {
+      body: { path: '/@s/x', password: '', page: 1, per_page: 0, refresh: false },
+      anonymous: true,
+    })
+
+    request
+      .mockResolvedValueOnce({ code: 403, message: 'Refresh without permission', data: null })
+      .mockResolvedValueOnce({ code: 200, message: 'success', data: { content: [], total: 0, readme: '', header: '', write: false, provider: '' } })
+    await fsList({ path: '/@s/x', refresh: true }, undefined, { anonymous: true })
+    expect(request).toHaveBeenLastCalledWith('POST', '/fs/list', {
+      body: { path: '/@s/x', password: '', page: 1, per_page: 0, refresh: false },
+      anonymous: true,
+    })
+
+    await fsGet('/@s/x', 'c', undefined, { anonymous: true })
+    expect(request).toHaveBeenLastCalledWith('POST', '/fs/get', {
+      body: { path: '/@s/x', password: 'c' },
+      anonymous: true,
     })
   })
 })

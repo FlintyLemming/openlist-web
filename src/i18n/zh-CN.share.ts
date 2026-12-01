@@ -24,4 +24,13 @@ export const zhShare = {
   'share.text_link': '链接：{link}',
   'share.text_code': '提取码：{pwd}',
   'share.more_files': '…等共 {n} 项',
+  'share.page_title': '分享的文件',
+  'share.code_title': '这个分享需要提取码',
+  'share.code_label': '提取码',
+  'share.code_wrong': '提取码不正确',
+  'share.open': '打开',
+  'share.gone': '分享不存在或已失效',
+  'share.failed': '加载失败',
+  'share.download': '下载',
+  'share.copy_links': '复制直链',
 } as const

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { directUrl, fillUrlTemplate, proxyUrl } from '~/lib/links'
+import { directUrl, fillUrlTemplate, proxyUrl, shareUrl } from '~/lib/links'
 
 describe('links', () => {
   it('directUrl', () => {
@@ -19,5 +19,12 @@ describe('links', () => {
   })
   it('fillUrlTemplate does not interpret $ in values', () => {
     expect(fillUrlTemplate('x/$name', { url: '', durl: '', name: "a$&b" })).toBe('x/a$&b')
+  })
+  it('shareUrl encodes the share id, path segments and access code', () => {
+    expect(shareUrl('http://h', 'VBmIstNM', '/config.json', 'abc12')).toBe('http://h/sd/VBmIstNM/config.json?pwd=abc12')
+    expect(shareUrl('http://h/list', 'S', '/a b/#.txt', '')).toBe('http://h/list/sd/S/a%20b/%23.txt')
+    expect(shareUrl('http://h', '中文', '/x', 'p&q')).toBe('http://h/sd/%E4%B8%AD%E6%96%87/x?pwd=p%26q')
+    expect(shareUrl('http://h', 'S', '/', '')).toBe('http://h/sd/S/')
+    expect(shareUrl('http://h', 'S', '/', 'a&b c')).toBe('http://h/sd/S/?pwd=a%26b%20c')
   })
 })

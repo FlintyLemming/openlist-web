@@ -1,23 +1,24 @@
 import { request, type Resp } from './http'
 import type { FsGetData, FsListData, Obj } from './types'
 
-const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
-  request<T>('POST', path, signal ? { body, signal } : { body })
+const post = <T>(path: string, body: unknown, signal?: AbortSignal, o?: { anonymous?: boolean }) =>
+  request<T>('POST', path, { body, ...(signal ? { signal } : {}), ...(o?.anonymous ? { anonymous: true } : {}) })
 
 export async function fsList(
   p: { path: string; password?: string; page?: number; perPage?: number; refresh?: boolean },
   signal?: AbortSignal,
+  o?: { anonymous?: boolean },
 ): Promise<Resp<FsListData>> {
   const body = { path: p.path, password: p.password ?? '', page: p.page ?? 1, per_page: p.perPage ?? 0, refresh: p.refresh ?? false }
-  const r = await post<FsListData>('/fs/list', body, signal)
+  const r = await post<FsListData>('/fs/list', body, signal, o)
   if (p.refresh && r.code === 403 && /refresh without permission/i.test(r.message)) {
-    return post<FsListData>('/fs/list', { ...body, refresh: false }, signal)
+    return post<FsListData>('/fs/list', { ...body, refresh: false }, signal, o)
   }
   return r
 }
 
-export const fsGet = (path: string, password = '', signal?: AbortSignal): Promise<Resp<FsGetData>> =>
-  post('/fs/get', { path, password }, signal)
+export const fsGet = (path: string, password = '', signal?: AbortSignal, o?: { anonymous?: boolean }): Promise<Resp<FsGetData>> =>
+  post('/fs/get', { path, password }, signal, o)
 
 export const fsDirs = (path: string, password = '', signal?: AbortSignal): Promise<Resp<{ name: string; modified: string }[] | null>> =>
   post('/fs/dirs', { path, password }, signal)

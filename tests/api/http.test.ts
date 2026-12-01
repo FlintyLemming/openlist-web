@@ -162,3 +162,12 @@ it('treats JSON that is not an envelope as a failure', async () => {
   fetchMock.mockResolvedValue(new Response('[1]', { status: 200 }))
   expect((await get('/x')).code).toBe(502)
 })
+
+it('sends no token and never signs out on an anonymous request (share pages)', async () => {
+  token = 'stale'
+  fetchMock.mockResolvedValue(json({ code: 401, message: 'token is invalidated', data: null }, 200))
+  const r = await post('/fs/list', { path: '/@s/x' }, { anonymous: true })
+  expect((fetchMock.mock.calls[0]![1] as RequestInit).headers).not.toHaveProperty('Authorization')
+  expect(onUnauthorized).not.toHaveBeenCalled()
+  expect(r.code).toBe(401)
+})

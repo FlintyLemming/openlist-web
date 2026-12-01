@@ -26,4 +26,13 @@ export const enShare: Record<keyof typeof zhShare, string> = {
   'share.text_link': 'Link: {link}',
   'share.text_code': 'Code: {pwd}',
   'share.more_files': '… {n} {n|item|items} in all',
+  'share.page_title': 'Shared files',
+  'share.code_title': 'This share needs a code',
+  'share.code_label': 'Code',
+  'share.code_wrong': 'Incorrect code',
+  'share.open': 'Open',
+  'share.gone': 'This share does not exist or has expired',
+  'share.failed': 'Failed to load',
+  'share.download': 'Download',
+  'share.copy_links': 'Copy direct link',
 }
