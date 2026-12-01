@@ -2,6 +2,7 @@ import { createEffect, createSignal, Match, on, onCleanup, Switch } from 'solid-
 import { t } from '~/i18n'
 import { Spinner } from '~/ui/Feedback'
 import { HttpError, type ViewCtx } from './context'
+import { webPage } from './kind'
 import { Failed } from './parts'
 
 /** How long the storage's own link gets to show something in the frame. */
@@ -47,13 +48,16 @@ export function PdfView(props: { ctx: ViewCtx }) {
       )
     }),
   )
+  // The storage's link is framed only if it is a web page (as for custom previews): no link at all, or any other kind,
+  // goes straight to the download.
+  const storageLink = ctx.data.raw_url && webPage(ctx.data.raw_url) ? ctx.data.raw_url : ''
   createEffect(() => {
     if (!direct()) return
-    if (!ctx.data.raw_url) return void setStuck(true)
+    if (!storageLink) return void setStuck(true)
     const timer = setTimeout(() => !loaded() && setStuck(true), PDF_WAIT_MS)
     onCleanup(() => clearTimeout(timer))
   })
-  const src = () => blob() ?? (direct() ? ctx.data.raw_url : null)
+  const src = () => blob() ?? (direct() ? storageLink || null : null)
 
   return (
     <Switch fallback={<div class="vw-wait"><Spinner /></div>}>

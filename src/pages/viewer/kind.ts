@@ -78,11 +78,20 @@ export function neighbor(objs: readonly Obj[], current: string, delta: 1 | -1): 
  */
 export function frameUrl(template: string, v: { url: string; durl: string; name: string }): string | null {
   const src = fillUrlTemplate(template, { url: v.url, durl: v.durl, name: encodeURIComponent(v.name) })
+  return webPage(src) ? src : null
+}
+
+/**
+ * True when a frame may show `src`: an http(s) page, absolute or relative to this site. Anything else (javascript:,
+ * data:, with the control characters and tabs a browser strips first) would run in, or as, the app's own page. The URL
+ * parser decides, the way the browser will read it.
+ */
+export function webPage(src: string): boolean {
   try {
     const u = new URL(src, location.href)
-    return u.protocol === 'http:' || u.protocol === 'https:' ? src : null
+    return u.protocol === 'http:' || u.protocol === 'https:'
   } catch {
-    return null
+    return false
   }
 }
 

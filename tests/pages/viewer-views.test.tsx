@@ -239,6 +239,22 @@ describe('PdfView', () => {
     expect(ctx.download).toHaveBeenCalled()
   })
 
+  it('frames only a web page from the storage: any other kind of link offers the download at once (F30)', async () => {
+    vi.useFakeTimers()
+    for (const raw of ['javascript:parent.alert(document.domain)', '\u0001javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<b>x</b>']) {
+      const { ctx } = ctxOf({ path: '/a/b.pdf', data: { ...data('b.pdf'), raw_url: raw }, read: async () => Promise.reject(new HttpError(403)) })
+      const { unmount } = render(() => <PdfView ctx={ctx} />)
+      await vi.advanceTimersByTimeAsync(10)
+      expect(document.querySelector('iframe')).toBeNull()
+      expect(screen.getByText('该存储不支持在线预览 PDF')).toBeTruthy()
+      unmount()
+    }
+    const { ctx } = ctxOf({ path: '/a/b.pdf', data: { ...data('b.pdf'), raw_url: '/d/a/b.pdf?sign=sg' }, read: async () => Promise.reject(new HttpError(403)) })
+    render(() => <PdfView ctx={ctx} />)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(document.querySelector('iframe')?.getAttribute('src')).toBe('/d/a/b.pdf?sign=sg') // same site, relative: framed
+  })
+
   it('keeps the storage link once it has loaded', async () => {
     vi.useFakeTimers()
     const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })

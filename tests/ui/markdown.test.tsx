@@ -65,6 +65,39 @@ describe('Markdown', () => {
     ])
   })
 
+  it('drops what could start media, take focus or keys, speak for the app or clash with its ids (F31)', async () => {
+    const { Markdown } = await import('~/ui/Markdown')
+    const src = [
+      '<audio src="https://example.com/a.mp3" autoplay loop></audio>',
+      '<video src="https://example.com/v.mp4" autoplay muted controls></video>',
+      '<p tabindex="1" accesskey="s" autofocus>focus</p>',
+      '<a href="https://ok.example/" tabindex="1">ok</a>',
+      '<div role="alertdialog" aria-modal="true" aria-label="Session expired" aria-live="assertive">spoof</div>',
+      '<p id="cl-5-0">clash</p>',
+      '<p contenteditable="true">edit</p>',
+      'Bye',
+    ].join('\n\n')
+    const { container } = render(() => <Markdown source={src} />)
+    await waitFor(() => expect(container.textContent).toContain('Bye'))
+    const attrs = [...container.querySelectorAll('.md *')].flatMap((el) => el.getAttributeNames())
+    for (const a of ['autoplay', 'tabindex', 'accesskey', 'autofocus', 'role', 'id', 'contenteditable']) expect(attrs).not.toContain(a)
+    expect(attrs.filter((n) => n.startsWith('aria-'))).toEqual([])
+    // What the document is still allowed to show stays: the players (a video with its controls) and the link.
+    expect(container.querySelector('audio')?.getAttribute('src')).toBe('https://example.com/a.mp3')
+    expect(container.querySelector('video')?.hasAttribute('controls')).toBe(true)
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('https://ok.example/')
+  })
+
+  it('puts each table, Markdown or HTML, in a box of its own that scrolls sideways; a document cannot claim that box (F21)', async () => {
+    const { Markdown } = await import('~/ui/Markdown')
+    const src = '| a |\n|---|\n| 1 |\n\n<table><tr><td>x</td></tr></table>\n\n<div class="md-wide">fake</div>'
+    const { container } = render(() => <Markdown source={src} />)
+    await waitFor(() => expect(container.querySelectorAll('table').length).toBe(2))
+    const boxes = [...container.querySelectorAll('.md-wide')]
+    expect(boxes.map((b) => b.children.length === 1 && b.firstElementChild!.localName)).toEqual(['table', 'table'])
+    expect([...container.querySelectorAll('table')].every((t) => t.parentElement!.classList.contains('md-wide'))).toBe(true)
+  })
+
   it('keeps what readmes use: headings, lists with task states, tables, code languages, images and links', async () => {
     const { Markdown } = await import('~/ui/Markdown')
     const src = '# Title\n\n- one\n- [x] done\n- [ ] todo\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```js\nlet a = 1\n```\n\n![logo](https://example.com/l.png)\n\n[site](https://example.com)'

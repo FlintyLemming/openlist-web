@@ -8,10 +8,13 @@ let libs: Promise<Libs> | undefined
  * Whoever can upload a .md writes its HTML. Nothing in it may restyle the app (`<style>`, `style=""`, the app's own
  * classes) or pass for part of it (a form with a password field over the page), and no link may navigate the app's own
  * tab (see `harden`); image maps go entirely. `.md` also contains paint, so fixed-position boxes stay inside it.
+ * Nor may it start sound or video by itself, take focus or keys (tabindex, autofocus, accesskey, contenteditable), speak
+ * for the app to screen readers (role, aria-*), or reuse the app's element ids (marked writes none of its own).
  */
 const PURIFY = {
   FORBID_TAGS: ['style', 'form', 'input', 'button', 'select', 'textarea', 'map', 'area'],
-  FORBID_ATTR: ['style'],
+  FORBID_ATTR: ['style', 'autoplay', 'tabindex', 'autofocus', 'accesskey', 'contenteditable', 'role', 'id'],
+  ALLOW_ARIA_ATTR: false,
 }
 const XHTML = 'http://www.w3.org/1999/xhtml'
 const XLINK = 'http://www.w3.org/1999/xlink'
