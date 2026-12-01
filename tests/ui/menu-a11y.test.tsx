@@ -113,7 +113,7 @@ describe('the highlighted item (F39)', () => {
   })
 
   it('the tree splitter shows a solid blue line when focused from the keyboard', () => {
-    const rule = statements(readSheet('shell.css')).find(([sel]) => sel === '.fp-split:focus-visible')
+    const rule = statements(readSheet('filepage.css')).find(([sel]) => sel === '.fp-split:focus-visible')
     expect(rule?.[1]).toMatch(/var\(--blue\)/)
   })
 })

@@ -1,0 +1,234 @@
+/* File page layout: address row, folder tree and its splitter, empty states, status bar, folder picker. */
+.fp {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bar1 {
+  height: var(--h-addr);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  flex-shrink: 0;
+}
+.bar1 .nb {
+  width: var(--h-ctl);
+  height: var(--h-ctl);
+  padding: 0;
+  justify-content: center;
+  color: var(--t2);
+}
+.bar1 .nb:disabled {
+  color: var(--off);
+}
+.path {
+  flex: 1;
+  min-width: 0;
+  height: var(--h-ctl);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--ctl);
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: text;
+}
+.path .c {
+  color: var(--t3);
+}
+.path .seg {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--t1);
+  font: inherit;
+  cursor: pointer;
+}
+.path .seg:hover {
+  background: var(--hover);
+}
+.path .seg.last {
+  font-weight: 600;
+}
+.path .path-input {
+  flex: 1;
+  height: 100%;
+  border: 0;
+  padding: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.fp-tools {
+  height: var(--h-tool);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line2);
+}
+.fp-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.side {
+  background: var(--panel);
+  border-right: 1px solid var(--line2);
+  padding: 8px 6px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.fp-split {
+  width: 5px;
+  margin-left: -3px;
+  margin-right: -2px;
+  flex-shrink: 0;
+  cursor: col-resize;
+  z-index: 1;
+  outline: none;
+  touch-action: none; /* a finger drags it rather than scrolling the page */
+}
+.fp-split:hover {
+  background: var(--focus-glow);
+}
+/* From the keyboard: a solid 2px line down the middle (the glow alone was 1.2:1). */
+.fp-split:focus-visible {
+  background: linear-gradient(var(--blue), var(--blue)) center / 2px 100% no-repeat, var(--focus-glow);
+}
+.ti {
+  height: var(--h-row);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  overflow: hidden;
+  color: var(--t1);
+  cursor: pointer;
+}
+.ti:hover {
+  background: var(--hover);
+}
+.ti:focus-visible {
+  outline-offset: -2px; /* inside the row: the tree's scroll box would cut an outer ring */
+}
+.ti.on {
+  background: var(--sel);
+  color: var(--sel-text);
+  font-weight: 500;
+}
+.ti .ar {
+  width: 12px;
+  display: grid;
+  place-items: center;
+  color: var(--t3);
+  flex-shrink: 0;
+}
+.ti .tn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+.fp-center {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.empty {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--t2);
+}
+.empty-art {
+  color: var(--off);
+}
+.empty-title {
+  font-size: 14px;
+  color: var(--t1);
+}
+.empty-hint {
+  font-size: 12.5px;
+  color: var(--t3);
+}
+.empty-error {
+  font-size: 12px;
+  color: var(--danger);
+}
+.empty-acts {
+  display: flex;
+  gap: 8px;
+}
+.stat {
+  height: var(--h-row);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--line2);
+  background: var(--head);
+  font-size: 12px;
+  color: var(--t2);
+}
+.stat-sp {
+  flex: 1;
+}
+.meter {
+  width: 96px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+}
+.picker-tree {
+  height: 320px;
+  overflow: auto;
+  margin: -6px -8px;
+}
+.picker-path {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--t3);
+}
+.tree-fail {
+  color: var(--t3);
+  cursor: default;
+}
+.tree-fail:hover {
+  background: transparent;
+}
+.tree-fail .seg {
+  margin-left: auto;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font: inherit;
+  cursor: pointer;
+}
