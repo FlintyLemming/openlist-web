@@ -27,7 +27,7 @@ const MAIN: Tool[] = [
   { id: 'delete', label: 'act.delete', icon: 'delete' },
 ]
 const MORE: ActionId[] = ['decompress', 'batchRename', 'copyLink', 'removeEmptyDirs', 'details']
-const FOLDER_LEVEL = new Set<ActionId>(['mkdir', 'newFile', 'upload', 'uploadFolder', 'paste', 'removeEmptyDirs', 'refresh', 'selectAll'])
+const FOLDER_LEVEL = new Set<ActionId>(['mkdir', 'newFile', 'upload', 'uploadFolder', 'offlineDownload', 'paste', 'removeEmptyDirs', 'refresh', 'selectAll'])
 /** Also in the phone's ⋯ sheet, which has no blank-area menu and no address-row 刷新 to fall back on. */
 const SHEET_FOLDER: ActionId[] = ['selectAll', 'paste', 'refresh']
 const GAP = 6
@@ -44,10 +44,12 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
   const visible = (id: ActionId) => actionById(id).perm(ctxFor(id))
   const live = (id: ActionId) => actionById(id).when(ctxFor(id))
   const run = (id: ActionId) => void runAction(id, ctxFor(id))
+  const isLive = (id: ActionId) => (id === 'download' ? live('download') || live('packageDownload') : live(id))
+  const runTool = (id: ActionId) => run(id === 'download' ? (live('download') ? 'download' : 'packageDownload') : id)
   const keepFocus = (e: MouseEvent) => e.preventDefault() // the list keeps focus (and the selection keys) while the mouse works the bar
 
   const showUpload = () => visible('upload')
-  const showNew = () => visible('mkdir') || visible('newFile')
+  const showNew = () => visible('mkdir') || visible('newFile') || visible('offlineDownload')
   const main = () => MAIN.filter((m) => visible(m.id))
 
   // Overflow: buttons that do not fit move into 更多 from the right.
@@ -100,8 +102,8 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
     const a = actionById(id)
     const tool = MAIN.find((m) => m.id === id)
     return {
-      id, label: tool ? t(tool.label) : t(a.label), icon: a.icon, disabled: !live(id), danger: id === 'delete',
-      onSelect: () => run(id),
+      id, label: tool ? t(tool.label) : t(a.label), icon: a.icon, disabled: !isLive(id), danger: id === 'delete',
+      onSelect: () => runTool(id),
     }
   }
   const moreMenu = (e: MouseEvent) => openMenuFrom(e, [...overflow(), ...MORE.filter(visible)].map(item))
@@ -146,9 +148,9 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           icon="plus"
           caret
           aria-haspopup="menu"
-          disabled={!live('mkdir') && !live('newFile')}
+          disabled={!live('mkdir') && !live('newFile') && !live('offlineDownload')}
           onMouseDown={keepFocus}
-          onClick={(e) => openMenuFrom(e, menuItems(['mkdir', 'newFile'], buildCtx(props.open, 'blank'), false))}
+          onClick={(e) => openMenuFrom(e, menuItems(['mkdir', 'newFile', 'offlineDownload'], buildCtx(props.open, 'blank'), true))}
         >
           {t('tool.new')}
         </Button>
@@ -167,7 +169,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
       >
         <For each={shownMain()}>
           {(m) => (
-            <Button data-tid={m.id} icon={m.icon} disabled={!live(m.id)} onMouseDown={keepFocus} onClick={() => run(m.id)}>
+            <Button data-tid={m.id} icon={m.icon} disabled={!isLive(m.id)} onMouseDown={keepFocus} onClick={() => runTool(m.id)}>
               {t(m.label)}
             </Button>
           )}

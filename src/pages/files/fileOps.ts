@@ -10,7 +10,7 @@ import { caseOnly, isValidName, orderRenames, tempName } from '~/lib/rename'
 import { clearClip, setClip } from '~/state/clipboard'
 import { dir, storedPasswordFor } from '~/state/files'
 import { prefs } from '~/state/prefs'
-import { me, Perm } from '~/state/session'
+import { account, me, Perm } from '~/state/session'
 import { selectOnOpen } from '~/state/selection'
 import { uploadQueue } from '~/state/uploads'
 import { confirmDialog, promptDialog } from '~/ui/Dialog'
@@ -22,7 +22,7 @@ import { decompressDialog } from './dialogs/DecompressDialog'
 import { deleteDialog } from './dialogs/DeleteDialog'
 import { detailsDialog } from './dialogs/DetailsDialog'
 import { pasteDialog } from './dialogs/PasteDialog'
-import { afterTasks, failed, noteTasks, refreshDirs } from './ops'
+import { afterTasks, afterTasksUnder, failed, noteTasks, refreshDirs } from './ops'
 import { pickFiles } from './upload/pick'
 
 const namesIn = (c: ActionCtx) => c.selection.map((o) => o.name)
@@ -142,9 +142,14 @@ export async function copyMove(c: ActionCtx, mode: 'copy' | 'move'): Promise<voi
   const o = { srcDir: c.dir, dstDir: pick.dst, names: namesIn(c) }
   const r = mode === 'copy' ? await fsCopy({ ...o, conflict: pick.conflict }) : await fsMove({ ...o, conflict: pick.conflict === 'merge' ? 'skip' : pick.conflict })
   if (failed(r)) return
-  noteTasks(r)
+  const ids = noteTasks(r, '/@transfer/copy')
+  const gone = [...(mode === 'move' ? foldersIn(c) : []), ...foldersIn(c, pick.dst)]
   // Folders that left, and same-named folders at the target that may have been replaced or merged into.
-  await refreshDirs([c.dir, pick.dst], { gone: [...(mode === 'move' ? foldersIn(c) : []), ...foldersIn(c, pick.dst)] })
+  await refreshDirs([c.dir, pick.dst], { gone })
+  if (ids.length) {
+    const after = mode === 'move' ? [c.dir, pick.dst] : [pick.dst]
+    void afterTasks(mode, ids).then((same) => same && afterTasksUnder(mode, pick.dst)).then((same) => (same ? refreshDirs(after, { gone }) : undefined))
+  }
 }
 
 export function toClip(c: ActionCtx, mode: 'copy' | 'cut'): void {
@@ -161,10 +166,16 @@ export async function paste(c: ActionCtx): Promise<void> {
   const o = { srcDir: clip.dir, dstDir: c.dir, names: clip.names, conflict }
   const r = clip.mode === 'copy' ? await fsCopy(o) : await fsMove(o)
   if (failed(r)) return
-  noteTasks(r)
+  const ids = noteTasks(r, '/@transfer/copy')
   if (clip.mode === 'cut') clearClip()
   const under = (d: string) => clip.names.map((n) => joinPath(d, n))
-  await refreshDirs([clip.dir, c.dir], { gone: [...(clip.mode === 'cut' ? under(clip.dir) : []), ...under(c.dir)] })
+  const gone = [...(clip.mode === 'cut' ? under(clip.dir) : []), ...under(c.dir)]
+  await refreshDirs([clip.dir, c.dir], { gone })
+  if (ids.length) {
+    const type = clip.mode === 'cut' ? 'move' : 'copy'
+    const after = type === 'move' ? [clip.dir, c.dir] : [c.dir]
+    void afterTasks(type, ids).then((same) => same && afterTasksUnder(type, c.dir)).then((same) => (same ? refreshDirs(after, { gone }) : undefined))
+  }
 }
 
 export async function remove(c: ActionCtx): Promise<void> {
@@ -189,10 +200,18 @@ export async function decompress(c: ActionCtx): Promise<void> {
   if (!pick) return
   const r = await fsDecompress({ srcDir: c.dir, dstDir: pick.dst, names: [o.name], archivePass: pick.pass, putIntoNewDir: pick.newDir, overwrite: pick.overwrite })
   if (failed(r)) return
-  const tasks = noteTasks(r)
-  // The archive is unpacked in the background (OpenList always answers with a task): the target is listed once it is done.
-  if (tasks.length) void afterTasks('decompress', tasks).then((same) => (same ? refreshDirs([pick.dst]) : undefined))
-  else await refreshDirs([pick.dst])
+  const tasks = noteTasks(r, '/@transfer/decompress')
+  // The archive is unpacked in the background (OpenList always answers with a task): refresh once it finishes and
+  // again once the decompress_upload tasks it spawned into `pick.dst` have all landed.
+  if (tasks.length) {
+    const who = account()
+    void afterTasks('decompress', tasks).then(async (same) => {
+      if (!same || account() !== who) return
+      await refreshDirs([pick.dst])
+      if (account() !== who) return
+      if (await afterTasksUnder('decompress_upload', pick.dst)) await refreshDirs([pick.dst], { deepTree: true })
+    })
+  } else await refreshDirs([pick.dst])
 }
 
 export async function details(c: ActionCtx): Promise<void> {

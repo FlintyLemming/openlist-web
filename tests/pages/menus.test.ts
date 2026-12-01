@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), can: () => true }))
+vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), can: () => true, permBit: () => true }))
 
 import { actionById, actionsFor, type ActionId } from '~/pages/files/actions'
 import { setPageFolder } from '~/pages/files/location'
@@ -19,7 +19,7 @@ describe('buildCtx', () => {
     at('/a/f.txt') // no listing yet, the folder is not known
     setPageFolder(null)
     const c = buildCtx(undefined, 'blank')
-    for (const id of ['mkdir', 'newFile', 'upload', 'uploadFolder', 'removeEmptyDirs', 'refresh'] as ActionId[]) {
+    for (const id of ['mkdir', 'newFile', 'upload', 'uploadFolder', 'offlineDownload', 'removeEmptyDirs', 'refresh'] as ActionId[]) {
       expect([id, actionById(id).perm(c)]).toEqual([id, true]) // the toolbar keeps its buttons
       expect([id, actionById(id).when(c)]).toEqual([id, false]) // but none of them can act on a guessed folder
     }

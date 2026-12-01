@@ -51,6 +51,30 @@ describe('fs api', () => {
     })
   })
 
+  it('fsList asks again without refresh when the server refuses to refresh', async () => {
+    const ac = new AbortController()
+    const second = { code: 200, message: 'success', data: { content: [], total: 0 } }
+    request
+      .mockResolvedValueOnce({ code: 403, message: 'Refresh without permission', data: null })
+      .mockResolvedValueOnce(second)
+    await expect(fsList({ path: '/a', refresh: true }, ac.signal)).resolves.toEqual(second)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(request).toHaveBeenNthCalledWith(2, 'POST', '/fs/list', {
+      body: { path: '/a', password: '', page: 1, per_page: 0, refresh: false },
+      signal: ac.signal,
+    })
+
+    request.mockReset()
+    request.mockResolvedValue({ code: 403, message: 'Refresh without permission', data: null })
+    await fsList({ path: '/a', refresh: false })
+    expect(request).toHaveBeenCalledTimes(1)
+
+    request.mockReset()
+    request.mockResolvedValue({ code: 403, message: 'password is incorrect or you have no permission', data: null })
+    await fsList({ path: '/a', refresh: true })
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
   it('fsDecompress', async () => {
     await fsDecompress({ srcDir: '/a', dstDir: '/b', names: ['x.zip'], archivePass: 'p', putIntoNewDir: true, overwrite: false })
     expect(request).toHaveBeenCalledWith('POST', '/fs/archive/decompress', {

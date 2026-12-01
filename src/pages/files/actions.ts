@@ -9,6 +9,7 @@ import { dispatchSel } from '~/state/selection'
 import { Perm } from '~/state/session'
 import type { IconName } from '~/ui/Icon'
 import * as ops from './fileOps'
+import * as lazyOps from './lazyOps'
 import { refreshDirs } from './ops'
 
 export type ActionTarget = 'file' | 'folder' | 'multi' | 'blank'
@@ -20,6 +21,10 @@ export interface ActionCtx {
   /** The folder's meta allows writing (`/fs/list` -> `write`), regardless of the user's write bit. */
   write: boolean
   can: (p: Perm) => boolean
+  /** Raw permission bit (even for admins: backend checks OfflineDownload and Share bits directly); defaults to `can`. */
+  has?: (p: Perm) => boolean
+  /** Site setting `package_download`; defaults to true when omitted. */
+  packageDownload?: boolean
   clip: Clip | null
   target: ActionTarget
   /**
@@ -34,8 +39,8 @@ export interface ActionCtx {
 }
 
 export type ActionId =
-  | 'open' | 'openNewTab' | 'download' | 'copyLink' | 'copyPath' | 'rename' | 'batchRename' | 'copyTo' | 'moveTo' | 'cut' | 'copy'
-  | 'paste' | 'delete' | 'decompress' | 'details' | 'mkdir' | 'newFile' | 'upload' | 'uploadFolder' | 'removeEmptyDirs' | 'refresh' | 'selectAll'
+  | 'open' | 'openNewTab' | 'download' | 'packageDownload' | 'copyLink' | 'copyPath' | 'rename' | 'batchRename' | 'copyTo' | 'moveTo' | 'cut' | 'copy'
+  | 'paste' | 'delete' | 'decompress' | 'details' | 'mkdir' | 'newFile' | 'upload' | 'uploadFolder' | 'offlineDownload' | 'removeEmptyDirs' | 'refresh' | 'selectAll'
 
 export interface FileAction {
   id: ActionId
@@ -77,6 +82,12 @@ const DEFS: Def[] = [
   },
   { id: 'openNewTab', label: 'act.openNewTab', icon: 'external', perm: always, shape: single, run: openInTab },
   { id: 'download', label: 'act.download', icon: 'download', perm: always, shape: (c) => c.target === 'file', run: ops.download },
+  {
+    id: 'packageDownload', label: 'act.packageDownload', icon: 'download',
+    perm: (c) => c.packageDownload !== false,
+    shape: (c) => c.target === 'folder' || c.target === 'multi',
+    run: lazyOps.packageSelection,
+  },
   { id: 'copyLink', label: 'act.copyLink', icon: 'link', perm: always, shape: files, run: ops.copyLinks },
   { id: 'copyPath', label: 'act.copyPath', icon: 'link', perm: always, shape: (c) => c.target === 'folder' || (c.target === 'multi' && !files(c)), run: ops.copyPaths },
   { id: 'rename', label: 'act.rename', icon: 'edit', shortcut: 'F2', perm: (c) => c.can(Perm.Rename), shape: single, run: ops.rename },
@@ -96,6 +107,12 @@ const DEFS: Def[] = [
   { id: 'upload', label: 'act.upload', icon: 'upload', perm: canWrite, shape: (c) => c.target === 'blank', run: (c) => ops.upload(c, false) },
   { id: 'uploadFolder', label: 'act.uploadFolder', perm: canWrite, shape: (c) => c.target === 'blank', run: (c) => ops.upload(c, true) },
   {
+    id: 'offlineDownload', label: 'act.offlineDownload', icon: 'download',
+    perm: (c) => (c.has ?? c.can)(Perm.OfflineDownload),
+    shape: (c) => c.target === 'blank',
+    run: lazyOps.offlineHere,
+  },
+  {
     id: 'paste', label: 'act.paste', shortcut: `${MOD}V`,
     perm: (c) => !!c.clip && canWrite(c) && c.can(c.clip.mode === 'cut' ? Perm.Move : Perm.Copy),
     shape: (c) => c.target === 'blank', run: ops.paste,
@@ -108,8 +125,11 @@ const DEFS: Def[] = [
 /** Everything that changes files or folders; hits of a search are never offered these. */
 const WRITES = new Set<ActionId>([
   'rename', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'paste', 'delete', 'decompress',
-  'mkdir', 'newFile', 'upload', 'uploadFolder', 'removeEmptyDirs',
+  'mkdir', 'newFile', 'upload', 'uploadFolder', 'offlineDownload', 'removeEmptyDirs',
 ])
+
+/** Actions hidden over search results (writes plus package download, whose hits span multiple folders). */
+const SEARCH_HIDDEN = new Set<ActionId>([...WRITES, 'packageDownload'])
 
 /**
  * What acts in the folder on screen or changes files: greyed while that folder is unknown (not hidden, so the toolbar
@@ -118,7 +138,7 @@ const WRITES = new Set<ActionId>([
 const IN_FOLDER = new Set<ActionId>([...WRITES, 'refresh'])
 
 const ALL: FileAction[] = DEFS.map(({ shape, ...d }) => {
-  const perm = (c: ActionCtx) => !(c.readOnly && WRITES.has(d.id)) && d.perm(c)
+  const perm = (c: ActionCtx) => !(c.readOnly && SEARCH_HIDDEN.has(d.id)) && d.perm(c)
   return { ...d, perm, when: (c) => perm(c) && shape(c) && !(c.pending && IN_FOLDER.has(d.id)) }
 })
 

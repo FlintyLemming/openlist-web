@@ -4,11 +4,17 @@ import type { FsGetData, FsListData, Obj } from './types'
 const post = <T>(path: string, body: unknown, signal?: AbortSignal) =>
   request<T>('POST', path, signal ? { body, signal } : { body })
 
-export const fsList = (
+export async function fsList(
   p: { path: string; password?: string; page?: number; perPage?: number; refresh?: boolean },
   signal?: AbortSignal,
-): Promise<Resp<FsListData>> =>
-  post('/fs/list', { path: p.path, password: p.password ?? '', page: p.page ?? 1, per_page: p.perPage ?? 0, refresh: p.refresh ?? false }, signal)
+): Promise<Resp<FsListData>> {
+  const body = { path: p.path, password: p.password ?? '', page: p.page ?? 1, per_page: p.perPage ?? 0, refresh: p.refresh ?? false }
+  const r = await post<FsListData>('/fs/list', body, signal)
+  if (p.refresh && r.code === 403 && /refresh without permission/i.test(r.message)) {
+    return post<FsListData>('/fs/list', { ...body, refresh: false }, signal)
+  }
+  return r
+}
 
 export const fsGet = (path: string, password = '', signal?: AbortSignal): Promise<Resp<FsGetData>> =>
   post('/fs/get', { path, password }, signal)

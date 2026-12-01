@@ -46,10 +46,28 @@ describe('actionsFor', () => {
 
   it('has folder and multi-selection menus', () => {
     expect(ids({ target: 'folder', selection: [obj('d', true)] })).toEqual([
-      'open', 'openNewTab', 'copyPath', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'details',
+      'open', 'openNewTab', 'packageDownload', 'copyPath', 'rename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete', 'details',
     ])
-    expect(ids({ target: 'multi', selection: [obj('a'), obj('b')] })).toEqual(['copyLink', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete'])
-    expect(ids({ target: 'multi', selection: [obj('a'), obj('d', true)] })).toEqual(['copyPath', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete'])
+    expect(ids({ target: 'multi', selection: [obj('a'), obj('b')] })).toEqual([
+      'packageDownload', 'copyLink', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete',
+    ])
+    expect(ids({ target: 'multi', selection: [obj('a'), obj('d', true)] })).toEqual([
+      'packageDownload', 'copyPath', 'batchRename', 'copyTo', 'moveTo', 'cut', 'copy', 'delete',
+    ])
+  })
+
+  it('offers offline download to users with the raw permission bit 2, whatever their write bit', () => {
+    expect(ids({ target: 'blank', write: true })).toEqual([
+      'mkdir', 'newFile', 'upload', 'uploadFolder', 'offlineDownload', 'removeEmptyDirs', 'refresh', 'selectAll',
+    ])
+    expect(ids({ target: 'blank', write: true, has: () => false })).not.toContain('offlineDownload')
+    expect(ids({ target: 'blank', write: false, can: (p) => p !== Perm.Write })).toContain('offlineDownload')
+  })
+
+  it('hides package download when the site turned it off, and over search results', () => {
+    expect(ids({ target: 'folder', selection: [obj('d', true)], packageDownload: false })).not.toContain('packageDownload')
+    expect(ids({ target: 'folder', selection: [obj('d', true)], readOnly: true })).not.toContain('packageDownload')
+    expect(ids({ target: 'blank', write: true, readOnly: true })).not.toContain('offlineDownload')
   })
 
   it('lets a copy-only user create and upload where the folder is writable, and paste copies', () => {

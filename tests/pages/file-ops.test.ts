@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Obj } from '~/api/types'
 
 const api = vi.hoisted(() => ({
@@ -6,7 +6,7 @@ const api = vi.hoisted(() => ({
   fsDecompress: vi.fn(), fsPutText: vi.fn(), fsRemoveEmptyDirs: vi.fn(),
 }))
 vi.mock('~/api/fs', () => ({ ...api, fsList: vi.fn(), fsGet: vi.fn(), fsDirs: vi.fn() }))
-const task = vi.hoisted(() => ({ taskInfo: vi.fn() }))
+const task = vi.hoisted(() => ({ taskInfo: vi.fn(), taskList: vi.fn(async () => ({ code: 200, message: '', data: [] as { state: number; name: string }[] })) }))
 vi.mock('~/api/task', () => task)
 const toast = vi.hoisted(() => ({ info: vi.fn(), success: vi.fn(), error: vi.fn() }))
 vi.mock('~/ui/Toast', async (orig) => ({ ...(await orig<object>()), toast }))
@@ -24,8 +24,14 @@ vi.mock('~/lib/copytext', () => ({ copyText: vi.fn(async () => true) }))
 import { fsGet } from '~/api/fs'
 import { copyText } from '~/lib/copytext'
 import { runAction, type ActionCtx } from '~/pages/files/actions'
+import { afterTasks } from '~/pages/files/ops'
 import { clearStoredPasswords, setStoredPassword } from '~/state/files'
 import { clearClip, clip, setClip } from '~/state/clipboard'
+import { initRouter, loc } from '~/state/router'
+
+beforeAll(async () => {
+  await import('~/lib/task-name')
+})
 
 const obj = (name: string, is_dir = false): Obj => ({ name, size: 1, is_dir, modified: '', created: '', sign: '', thumb: '', type: 0 })
 const ok = { code: 200, message: '', data: null }
@@ -150,6 +156,8 @@ describe('decompress (OpenList runs it as a background task)', () => {
   const zip = () => ctx({ target: 'file', selection: [obj('x.zip')] })
   beforeEach(() => {
     vi.useFakeTimers()
+    task.taskInfo.mockReset()
+    task.taskList.mockReset().mockResolvedValue({ code: 200, message: '', data: [] })
     dialogs.decompress.mockResolvedValue({ dst: '/b', pass: '', newDir: true, overwrite: false })
   })
   afterEach(() => vi.useRealTimers())
@@ -184,6 +192,92 @@ describe('decompress (OpenList runs it as a background task)', () => {
     api.fsCopy.mockResolvedValue({ code: 200, message: '', data: { message: 'Successfully created 1 copy task(s)', tasks: [{ id: 'c1' }] } })
     await runAction('copyTo', ctx({ target: 'file', selection: [obj('a')] }))
     expect(toast.info).toHaveBeenCalledTimes(1)
+  })
+
+  it('copy lists the folders now and again once its tasks are over', async () => {
+    history.replaceState(null, '', '/a')
+    initRouter('/')
+    dialogs.copyMove.mockResolvedValue({ dst: '/b', conflict: 'skip' })
+    api.fsCopy.mockResolvedValue({ code: 200, message: '', data: { tasks: [{ id: 't1' }] } })
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 1 } })
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 2 } })
+    await runAction('copyTo', ctx({ target: 'file', selection: [obj('a')] }))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    toast.info.mock.calls[0]![1].onClick()
+    expect(loc().path).toBe('/@transfer/copy')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh.mock.calls[1]![0]).toEqual(['/b'])
+  })
+
+  it('moving a folder across storages waits for the tasks it spawned below the target', async () => {
+    history.replaceState(null, '', '/本地存储/a')
+    initRouter('/')
+    dialogs.copyMove.mockResolvedValue({ dst: '/本地存储/b', conflict: 'skip' })
+    api.fsMove.mockResolvedValue({ code: 200, message: '', data: { tasks: [{ id: 'm1' }] } })
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 2 } })
+    task.taskList
+      .mockResolvedValueOnce({ code: 200, message: '', data: [{ state: 1, name: 'move [/本地存储](/a/d/x) to [/本地存储](/b/d)' }] })
+      .mockResolvedValueOnce({ code: 200, message: '', data: [] })
+    await runAction('moveTo', ctx({ dir: '/本地存储/a', target: 'folder', selection: [obj('d', true)] }))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    toast.info.mock.calls[0]![1].onClick()
+    expect(loc().path).toBe('/@transfer/copy')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(500)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh.mock.calls[1]![0]).toEqual(['/本地存储/a', '/本地存储/b'])
+  })
+
+  it('cut-paste across storages waits for the move task', async () => {
+    setClip({ mode: 'cut', dir: '/x', names: ['f'] })
+    dialogs.paste.mockResolvedValue('skip')
+    api.fsMove.mockResolvedValue({ code: 200, message: '', data: { tasks: [{ id: 'm1' }] } })
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 1 } })
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 2 } })
+    await runAction('paste', ctx({ dir: '/a' }))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(600)
+    expect(task.taskInfo).toHaveBeenLastCalledWith('move', 'm1')
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh.mock.calls[1]![0]).toEqual(['/x', '/a'])
+  })
+
+  it('decompress waits for the uploads it started into the target', async () => {
+    history.replaceState(null, '', '/本地存储')
+    initRouter('/')
+    dialogs.decompress.mockResolvedValue({ dst: '/本地存储/a', pass: '', newDir: true, overwrite: false })
+    api.fsDecompress.mockResolvedValue(started)
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 2 } })
+    task.taskList
+      .mockResolvedValueOnce({ code: 200, message: '', data: [{ state: 1, name: 'upload Extras to [/本地存储](/a/sub)' }] })
+      .mockResolvedValueOnce({ code: 200, message: '', data: [] })
+    await runAction('decompress', zip())
+    toast.info.mock.calls[0]![1].onClick()
+    expect(loc().path).toBe('/@transfer/decompress')
+    await vi.advanceTimersByTimeAsync(600)
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(refresh).toHaveBeenLastCalledWith(['/本地存储/a'])
+    await vi.advanceTimersByTimeAsync(500)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    expect(refresh).toHaveBeenLastCalledWith(['/本地存储/a'], { deepTree: true })
+  })
+
+  it('afterTasks treats Errored (5) as not over', async () => {
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 5 } })
+    task.taskInfo.mockResolvedValueOnce({ code: 200, message: '', data: { state: 2 } })
+    let done = false
+    const p = afterTasks('copy', ['t1']).then(() => { done = true })
+    await vi.advanceTimersByTimeAsync(600)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1000)
+    await p
+    expect(done).toBe(true)
   })
 })
 
