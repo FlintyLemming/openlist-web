@@ -106,4 +106,20 @@ describe('a change of letter case only (storage that ignores case sees the same 
     expect(tempName('Photos', [], () => 'cccccc')).toBe('Photos.olw-tmp-cccccc')
     expect(tempName('IMG_1.JPG', [])).toMatch(/^IMG_1\.olw-tmp-[0-9a-z]{6}\.JPG$/)
   })
+
+  it('tempName stays within the 255-byte file-name limit, cutting the base on a character boundary', () => {
+    const bytes = (s: string) => new TextEncoder().encode(s).length
+    const cjk = tempName('图'.repeat(82) + '.JPG', [], () => 'dddddd') // a 250-byte name
+    expect(bytes(cjk)).toBeLessThanOrEqual(255)
+    expect(cjk.endsWith('.olw-tmp-dddddd.JPG')).toBe(true)
+    expect([...cjk.replace('.olw-tmp-dddddd.JPG', '')].every((c) => c === '图')).toBe(true)
+    expect(bytes(tempName('a'.repeat(251) + '.JPG', [], () => 'eeeeee'))).toBeLessThanOrEqual(255)
+    const emoji = tempName('😀'.repeat(62) + '.png', [], () => 'ffffff') // surrogate pairs are never split
+    expect(bytes(emoji)).toBeLessThanOrEqual(255)
+    expect([...emoji.replace('.olw-tmp-ffffff.png', '')].every((c) => c === '😀')).toBe(true)
+    const longExt = tempName('a.' + 'x'.repeat(250), [], () => 'gggggg') // an extension too long to keep is left off
+    expect(bytes(longExt)).toBeLessThanOrEqual(255)
+    expect(longExt).toBe('a.olw-tmp-gggggg')
+    expect(tempName('IMG_1.JPG', [], () => 'hhhhhh')).toBe('IMG_1.olw-tmp-hhhhhh.JPG') // short names are untouched
+  })
 })

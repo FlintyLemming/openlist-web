@@ -137,6 +137,22 @@ describe('a 401 with unsaved edits (F32)', () => {
     await waitFor(() => expect(puts).toEqual(['hello, edited']))
   })
 
+  it('the notice stops naming a turned-away account once it signs out there, or a refused token follows it', async () => {
+    await editThenLoseTheSession()
+    signInThere('B')
+    await waitFor(() => expect(notice()?.textContent).toContain('已登录为 tester'))
+    // the user signs tester out in the other tab, as the notice says: its token is removed
+    localStorage.removeItem('token')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'token', oldValue: 'B', newValue: null }))
+    await waitFor(() => expect(notice()!.textContent).toContain('登录已失效，修改还没有保存'))
+    expect(notice()!.textContent).not.toContain('tester')
+    signInThere('B')
+    await waitFor(() => expect(notice()?.textContent).toContain('已登录为 tester'))
+    signInThere('Y', false) // a token the backend refuses replaces it there
+    await waitFor(() => expect(notice()!.textContent).not.toContain('tester'))
+    expect(notice()!.textContent).toContain('登录已失效，修改还没有保存')
+  })
+
   it('a token the backend refuses is not taken over: the page and the notice stay as they are', async () => {
     const area = await editThenLoseTheSession()
     signInThere('X', false)

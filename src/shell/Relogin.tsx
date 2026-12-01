@@ -21,14 +21,18 @@ export function Relogin() {
   createEffect(() => relogin() || setOther(''))
   let seq = 0
   const onStorage = async (e: StorageEvent) => {
-    if (e.key !== 'token' || !e.newValue || !relogin()) return
-    const tok = e.newValue
+    if (e.key !== 'token' || !relogin()) return
     const id = ++seq
+    // Signed out there (the token removed): nobody is signed in to name any more.
+    if (!e.newValue) return void setOther('')
+    const tok = e.newValue
     const before = accountOf(me())
     // Whose token it is decides, before anything here runs under it. Another account's is never taken over: the editor's
     // path would resolve in that account's base path and a save would overwrite its file. Nor is one the backend refuses.
     const r = await fetchMeAs(tok)
-    if (id !== seq || !relogin() || r.code !== 200 || !r.data) return
+    if (id !== seq || !relogin()) return
+    // A refused token replaced the one there: whoever was named is no longer signed in there.
+    if (r.code !== 200 || !r.data) return void setOther('')
     if (accountOf(r.data) !== before) return void setOther(r.data.username)
     adoptToken(tok)
     await reboot()

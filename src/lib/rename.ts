@@ -101,15 +101,36 @@ export const caseOnly = (from: string, to: string): boolean => from !== to && fr
 
 const randomTag = () => Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0')
 
+/** File systems cap a name at 255 bytes (UTF-8 on the storages OpenList serves). */
+const MAX_NAME_BYTES = 255
+const utf8 = new TextEncoder()
+const byteLen = (s: string) => utf8.encode(s).length
+
+/** `s` cut to at most `max` UTF-8 bytes, never inside a character. */
+function cutBytes(s: string, max: number): string {
+  let out = ''
+  let n = 0
+  for (const ch of s) {
+    const b = byteLen(ch)
+    if (n + b > max) break
+    out += ch
+    n += b
+  }
+  return out
+}
+
 /**
  * A temporary name for `name`, `IMG_1.olw-tmp-k3j9x2.JPG` (the extension stays), that none of `taken` has, ignoring case.
- * The server still refuses a name it knows and this list misses: renames never overwrite.
+ * It stays within 255 bytes: a long base is cut, and an extension too long to keep is left off. The server still refuses
+ * a name it knows and this list misses: renames never overwrite.
  */
 export function tempName(name: string, taken: Iterable<string>, tag: () => string = randomTag): string {
   const lower = new Set(Array.from(taken, (n) => n.toLowerCase()))
   const { base, ext } = splitExt(name)
   for (let i = 0; ; i++) {
-    const n = `${base}.olw-tmp-${tag()}${ext}`
+    const mid = `.olw-tmp-${tag()}`
+    const tail = byteLen(mid + ext) < MAX_NAME_BYTES ? mid + ext : mid
+    const n = cutBytes(base, MAX_NAME_BYTES - byteLen(tail)) + tail
     if (!lower.has(n.toLowerCase()) || i >= 99) return n
   }
 }
