@@ -1,4 +1,4 @@
-import { createEffect, For, on, Show, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, on, Show, untrack } from 'solid-js'
 import { createStore, reconcile } from 'solid-js/store'
 import { fsDirs } from '~/api/fs'
 import { t } from '~/i18n'
@@ -81,8 +81,24 @@ type Props = {
   /** Right click (or a long press) on a folder node; the root node keeps the browser's menu. */
   onContextMenu?: (e: MouseEvent, path: string) => void
 }
+/** What every node needs from the tree around it: the one Tab stop, and where focus is. */
+type Roving = { stop: string; onFocusPath: (path: string) => void }
 
-function TreeNode(props: Props & { path: string; name: string; depth: number; icon: 'folder' | 'nas' | 'cloud' }) {
+const setOpen = (path: string, open: boolean) => {
+  if (open !== prefs.expanded.includes(path)) setPref('expanded', open ? [...prefs.expanded, path] : prefs.expanded.filter((p) => p !== path))
+}
+
+/** Whether `path` has a row on screen: every folder above it is open and lists it. */
+function shown(path: string): boolean {
+  let at = '/'
+  for (const name of path.split('/').filter(Boolean)) {
+    if ((at !== '/' && !prefs.expanded.includes(at)) || !nodes[at]?.names.includes(name)) return false
+    at = joinPath(at, name)
+  }
+  return true
+}
+
+function TreeNode(props: Props & Roving & { path: string; name: string; depth: number; pos: number; size: number; icon: 'folder' | 'nas' | 'cloud' }) {
   const open = () => prefs.expanded.includes(props.path)
   const node = () => nodes[props.path]
   createEffect(() => {
@@ -91,7 +107,7 @@ function TreeNode(props: Props & { path: string; name: string; depth: number; ic
   })
   const toggle = (e: Event) => {
     e.stopPropagation()
-    setPref('expanded', open() ? prefs.expanded.filter((p) => p !== props.path) : [...prefs.expanded, props.path])
+    setOpen(props.path, !open())
   }
   const leaf = () => node()?.status === 'ready' && node()!.names.length === 0
   return (
@@ -101,8 +117,14 @@ function TreeNode(props: Props & { path: string; name: string; depth: number; ic
         classList={{ on: props.current === props.path }}
         style={{ 'padding-left': `${8 + props.depth * 14}px` }}
         role="treeitem"
+        data-path={props.path}
+        tabindex={props.stop === props.path ? 0 : -1}
+        aria-level={props.depth + 1}
+        aria-setsize={props.size}
+        aria-posinset={props.pos}
         aria-selected={props.current === props.path}
         aria-expanded={leaf() ? undefined : open()}
+        onFocus={() => props.onFocusPath(props.path)}
         onClick={() => props.onSelect(props.path)}
         onContextMenu={(e) => {
           if (!props.onContextMenu) return
@@ -120,11 +142,52 @@ function TreeNode(props: Props & { path: string; name: string; depth: number; ic
       </div>
       <Show when={open() && node()}>
         <For each={node()!.names}>
-          {(n) => <TreeNode {...props} path={joinPath(props.path, n)} name={n} depth={props.depth + 1} icon="folder" />}
+          {(n, i) => (
+            <TreeNode {...props} path={joinPath(props.path, n)} name={n} depth={props.depth + 1} pos={i() + 1} size={node()?.names.length ?? 0} icon="folder" />
+          )}
         </For>
       </Show>
     </>
   )
+}
+
+/**
+ * Tree keys (WAI-ARIA tree view): ↑/↓ the folders shown, Home/End the first and last, → opens a folder or goes to its
+ * first folder, ← closes it or goes to its parent, Enter and Space pick it (in a dialog, Enter also confirms it).
+ */
+function treeKeys(onSelect: (path: string) => void) {
+  return (e: KeyboardEvent & { currentTarget: HTMLElement }) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('[role=treeitem]')
+    if (!el || e.altKey || e.ctrlKey || e.metaKey) return // Alt+← is the browser's Back
+    const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role=treeitem]')]
+    const i = all.indexOf(el)
+    const path = el.dataset.path!
+    const level = (n: HTMLElement | undefined) => Number(n?.getAttribute('aria-level') ?? 0)
+    const expanded = el.getAttribute('aria-expanded')
+    let to: HTMLElement | undefined
+    switch (e.key) {
+      case 'ArrowDown': to = all[i + 1]; break
+      case 'ArrowUp': to = all[i - 1]; break
+      case 'Home': to = all[0]; break
+      case 'End': to = all[all.length - 1]; break
+      case 'ArrowRight':
+        if (expanded === 'false') setOpen(path, true)
+        else if (expanded === 'true' && level(all[i + 1]) > level(el)) to = all[i + 1]
+        break
+      case 'ArrowLeft':
+        if (expanded === 'true' && path !== '/') setOpen(path, false)
+        else to = all.slice(0, i).reverse().find((n) => level(n) < level(el))
+        break
+      case 'Enter':
+      case ' ':
+        onSelect(path)
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+    to?.focus()
+  }
 }
 
 /** Lazy folder tree rooted at `/`; ancestors of `current` expand automatically. */
@@ -144,9 +207,26 @@ export function FolderTree(props: Props) {
     pwdVersion()
     untrack(() => void loadChildren('/'))
   })
+  // Roving tabindex: the folder last focused is the tree's one Tab stop while it is shown, else the current folder.
+  const [focused, setFocused] = createSignal(props.current)
+  createEffect(on(() => props.current, (c) => setFocused(c), { defer: true }))
+  const stop = createMemo(() => (shown(focused()) ? focused() : shown(props.current) ? props.current : '/'))
   return (
-    <div class="tree" role="tree" aria-label={t('files.tree')}>
-      <div class="ti" classList={{ on: props.current === '/' }} role="treeitem" aria-selected={props.current === '/'} onClick={() => props.onSelect('/')}>
+    <div class="tree" role="tree" aria-label={t('files.tree')} onKeyDown={treeKeys((p) => props.onSelect(p))}>
+      <div
+        class="ti"
+        classList={{ on: props.current === '/' }}
+        role="treeitem"
+        data-path="/"
+        tabindex={stop() === '/' ? 0 : -1}
+        aria-level={1}
+        aria-setsize={1}
+        aria-posinset={1}
+        aria-expanded="true"
+        aria-selected={props.current === '/'}
+        onFocus={() => setFocused('/')}
+        onClick={() => props.onSelect('/')}
+      >
         <span class="ar" />
         <FileIcon kind="folder" />
         <span class="tn">{t('files.root')}</span>
@@ -159,7 +239,19 @@ export function FolderTree(props: Props) {
       </Show>
       <Show when={nodes['/']}>
         <For each={nodes['/']!.names}>
-          {(n) => <TreeNode {...props} path={'/' + n} name={n} depth={1} icon={props.rootIconFor?.(n) ?? 'nas'} />}
+          {(n, i) => (
+            <TreeNode
+              {...props}
+              stop={stop()}
+              onFocusPath={setFocused}
+              path={'/' + n}
+              name={n}
+              depth={1}
+              pos={i() + 1}
+              size={nodes['/']?.names.length ?? 0}
+              icon={props.rootIconFor?.(n) ?? 'nas'}
+            />
+          )}
         </For>
       </Show>
     </div>

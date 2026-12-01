@@ -308,6 +308,9 @@
 .ti:hover {
   background: var(--hover);
 }
+.ti:focus-visible {
+  outline-offset: -2px; /* inside the row: the tree's scroll box would cut an outer ring */
+}
 .ti.on {
   background: var(--sel);
   color: var(--sel-text);
