@@ -7,7 +7,7 @@ import { copyLines } from '~/pages/files/fileOps'
 import { fileKeymap } from '~/pages/files/keyboard'
 import { navigate } from '~/state/router'
 import { account, isAdmin, me } from '~/state/session'
-import { tasks, watchTasks } from '~/state/tasks'
+import { pollAllowed, tasks, watchTasks } from '~/state/tasks'
 import { uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
 import { setFocusHome } from '~/ui/focus'
 import { openMenu } from '~/ui/Menu'
@@ -32,9 +32,10 @@ export default function TransferPage(props: { sub: string }) {
   onCleanup(setFocusHome(() => tableApi?.el ?? null))
   onCleanup(watchTasks(types))
 
-  void tasks.refreshDone(types())
+  if (pollAllowed()) void tasks.refreshDone(types())
 
   const refresh = () => {
+    if (!pollAllowed()) return
     const ts = types()
     void tasks.refreshUndone(ts)
     void tasks.refreshDone(ts)
@@ -143,12 +144,15 @@ export default function TransferPage(props: { sub: string }) {
     return filterCounts(phases)
   })
   const running = createMemo(() => tasks.running(types()) + (includeLocal() ? uploadQueue.activeCount() : 0))
-  const totalSpeed = createMemo(() => {
+  const backendSpeed = createMemo(() => {
     let sum = 0
     for (const s of taskSpeeds().values()) sum += s.speed
-    if (includeLocal()) for (const u of uploadQueue.uploads()) if (u.status === 'uploading') sum += u.speed
     return sum
   })
+  const uploadingLocal = createMemo(() =>
+    includeLocal() ? uploadQueue.uploads().filter((u) => u.status === 'uploading') : [],
+  )
+  const totalSpeed = createMemo(() => backendSpeed() + uploadingLocal().reduce((sum, u) => sum + u.speed, 0))
 
   const currentPicked = createMemo(() => picked(allRows(), sel().selected))
   const onSelect = (a: SelAction) => setSel((s) => reduceSel(s, a, visKeys()))

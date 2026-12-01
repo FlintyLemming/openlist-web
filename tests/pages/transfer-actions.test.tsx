@@ -16,6 +16,7 @@ const mockState = vi.hoisted(() => ({
   queueCancel: vi.fn(),
   queueRemove: vi.fn(),
   queueClearFinished: vi.fn(),
+  onReadTail: null as (() => void) | null,
   me: { id: 1, username: 'admin', base_path: '/', role: 2, permission: 0x71ff, disabled: false } as User | null,
   admin: true,
   account: '1\nadmin\n/',
@@ -46,7 +47,15 @@ vi.mock('~/state/uploads', async (orig) => {
     ...m,
     uploadQueue: {
       ...m.uploadQueue,
-      uploads: () => upState.items,
+      uploads: () =>
+        mockState.onReadTail
+          ? new Proxy(upState.items, {
+              get(t, k, r) {
+                if (k === '4999') mockState.onReadTail?.()
+                return Reflect.get(t, k, r)
+              },
+            })
+          : upState.items,
       activeCount: () => upState.items.filter((i) => m.isActive(i.status)).length,
       retry: (...a: unknown[]) => mockState.queueRetry(...a),
       cancel: (...a: unknown[]) => mockState.queueCancel(...a),
@@ -143,6 +152,7 @@ beforeEach(() => {
   mockState.queueCancel.mockReset()
   mockState.queueRemove.mockReset()
   mockState.queueClearFinished.mockReset()
+  mockState.onReadTail = null
   setUpState('items', [])
   tasks.reset()
   serveDefault()
@@ -357,5 +367,32 @@ describe('TransferPage actions, keyboard, context menu and local uploads', () =>
     setUpState('items', 0, 'progress', 75)
     expect(spy.mock.calls.length).toBe(before)
     expect(rowOf(container, 'big.bin').textContent).toContain('75%')
+  })
+
+  it('totalSpeed stays O(1) on progress ticks even with 5 000 queued local uploads', async () => {
+    const many: UploadItem[] = Array.from({ length: 5000 }, (_, i) => ({
+      id: `up${i}`,
+      name: `f${i}.bin`,
+      relPath: `f${i}.bin`,
+      dir: '/本地存储',
+      size: 1048576,
+      status: i === 0 ? 'uploading' : 'pending',
+      progress: i === 0 ? 10 : 0,
+      speed: i === 0 ? 1024 : 0,
+    }))
+    let tailReads = 0
+    mockState.onReadTail = () => tailReads++
+    setUpState('items', many)
+    const { container } = render(() => <TransferPage sub="upload" />)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(container.querySelector('.stat')!.textContent).toContain('1 KB/s')
+
+    const spy = vi.mocked(rowsMod.withLocal)
+    const before = spy.mock.calls.length
+    tailReads = 0
+    setUpState('items', 0, { progress: 60, speed: 2048 })
+    expect(tailReads).toBe(0)
+    expect(spy.mock.calls.length).toBe(before)
+    expect(container.querySelector('.stat')!.textContent).toContain('2 KB/s')
   })
 })

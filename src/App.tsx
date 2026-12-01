@@ -87,6 +87,14 @@ export function App() {
             <FilePage />
           </Shell>
         </Match>
+        <Match
+          when={
+            route().name === 'transfer' &&
+            (!me() || transferRedirect(route().params.sub ?? '', { guest: isGuest(), admin: isAdmin() }) !== null)
+          }
+        >
+          {null}
+        </Match>
         <Match when={route().name === 'transfer'}>
           <Shell active="transfer">
             <TransferPage sub={route().params.sub ?? ''} />

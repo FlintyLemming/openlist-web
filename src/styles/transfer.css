@@ -46,6 +46,8 @@
   background: var(--canvas);
 }
 .tr-bar {
+  height: var(--h-tool);
+  flex-shrink: 0;
   border-bottom: 1px solid var(--line2);
 }
 

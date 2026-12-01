@@ -293,4 +293,25 @@ describe('TransferPage', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(dataRows(container)).toHaveLength(6)
   })
+
+  it('makes no task requests while a guest or while signing in again', async () => {
+    mockState.guest = true
+    mockState.admin = false
+    const r1 = render(() => <TransferPage sub="" />)
+    await vi.advanceTimersByTimeAsync(2000)
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+    fireEvent.click(screen.getByRole('button', { name: '失败0' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mockState.taskList).not.toHaveBeenCalled()
+    r1.unmount()
+
+    mockState.guest = false
+    mockState.relogin = true
+    const r2 = render(() => <TransferPage sub="" />)
+    await vi.advanceTimersByTimeAsync(2000)
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(mockState.taskList).not.toHaveBeenCalled()
+    r2.unmount()
+  })
 })
