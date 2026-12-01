@@ -78,6 +78,18 @@
   color: var(--t1);
 }
 
+/* Spec §6.2: buttons and fields are 30px high inside dialogs (28px elsewhere); the footer's buttons are at least 76px
+   wide (synology.html .dlg .b). The ×, an icon button, keeps its own size. */
+.dlg-body .btn:not(.icon-btn),
+.dlg-foot .btn:not(.icon-btn),
+.dlg .input,
+.dlg .select select {
+  height: 30px;
+}
+.dlg-foot .btn:not(.icon-btn) {
+  min-width: 76px;
+}
+
 .dlg-error {
   margin-top: 6px;
   color: var(--danger);
