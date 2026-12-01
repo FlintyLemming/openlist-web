@@ -16,7 +16,7 @@ describe('i18n', () => {
   })
   it('switches to en and persists', async () => {
     await setLocale('en')
-    expect(t('status.total', { n: 1 })).toBe('1 items')
+    expect(t('status.total', { n: 1 })).toBe('1 item')
     expect(localStorage.getItem('olw.locale')).toBe('"en"')
     await setLocale('zh-CN')
   })

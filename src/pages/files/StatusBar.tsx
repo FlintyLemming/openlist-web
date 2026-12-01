@@ -1,5 +1,5 @@
 import { For, Show } from 'solid-js'
-import { t, type DictKey } from '~/i18n'
+import { t, template, type DictKey } from '~/i18n'
 import { formatSize } from '~/lib/format'
 import type { Obj } from '~/api/types'
 import { IconButton } from '~/ui/Button'
@@ -7,11 +7,11 @@ import { IconButton } from '~/ui/Button'
 type Pager = { page: number; pages: number; go: (page: number) => void }
 type Props = { count: number; selected: readonly Obj[]; details?: Obj['mount_details']; pager?: Pager }
 
-/** A dictionary string with `{n}` shown in bold, as the mockup's counters are. */
+/** A dictionary string with `{n}` shown in bold, as the mockup's counters are (its plural forms chosen for the values first). */
 function Counted(props: { k: DictKey; values: Record<string, string | number> }) {
   return (
     <span>
-      <For each={t(props.k).split(/(\{\w+\})/)}>
+      <For each={template(props.k, props.values).split(/(\{\w+\})/)}>
         {(part) => {
           const name = /^\{(\w+)\}$/.exec(part)?.[1]
           if (name === undefined) return part
