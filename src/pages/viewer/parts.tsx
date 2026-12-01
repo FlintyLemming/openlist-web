@@ -13,11 +13,13 @@ export function ToolButton(p: {
   icon: IconName
   label: string
   text?: boolean
+  /** Opens a menu (aria-haspopup; the menu keeps its aria-expanded). */
+  menu?: boolean
   disabled?: boolean
   onClick: (e: MouseEvent & { currentTarget: HTMLButtonElement }) => void
 }) {
   return (
-    <button type="button" class="vw-btn" classList={{ ico: !p.text }} title={p.label} aria-label={p.label} disabled={p.disabled} onClick={(e) => p.onClick(e)}>
+    <button type="button" class="vw-btn" classList={{ ico: !p.text }} title={p.label} aria-label={p.label} aria-haspopup={p.menu ? 'menu' : undefined} disabled={p.disabled} onClick={(e) => p.onClick(e)}>
       <Icon name={p.icon} size={15} />
       <Show when={p.text}>
         <span class="vw-lbl">{p.label}</span>

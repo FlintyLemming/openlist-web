@@ -289,9 +289,12 @@
   z-index: 1;
   outline: none;
 }
-.fp-split:hover,
-.fp-split:focus-visible {
+.fp-split:hover {
   background: var(--focus-glow);
+}
+/* From the keyboard: a solid 2px line down the middle (the glow alone was 1.2:1). */
+.fp-split:focus-visible {
+  background: linear-gradient(var(--blue), var(--blue)) center / 2px 100% no-repeat, var(--focus-glow);
 }
 .ti {
   height: var(--h-row);

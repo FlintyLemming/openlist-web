@@ -99,7 +99,7 @@ describe('FileTable', () => {
     fireEvent.click(size)
     expect(prefs.sort.key).toBeNull()
     fireEvent.contextMenu(screen.getAllByRole('columnheader')[1]!)
-    fireEvent.click(screen.getByRole('menuitem', { name: '创建日期' }))
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: '创建日期' }))
     expect(prefs.showCreated).toBe(true)
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).at(-1)).toBe('创建日期')
   })

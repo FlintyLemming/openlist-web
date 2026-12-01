@@ -93,7 +93,8 @@ export function VideoView(props: { ctx: ViewCtx }) {
           icon="external"
           label={t('viewer.players')}
           text
-          onClick={(e) => openPlayersMenu(e.currentTarget.getBoundingClientRect(), ctx, () => video?.pause())}
+          menu
+          onClick={(e) => openPlayersMenu(e, ctx, () => video?.pause())}
         />
       </Tools>
       <Show

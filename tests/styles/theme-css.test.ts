@@ -79,6 +79,14 @@ describe('dark theme contrast (spec §6.1 starting values, tuned)', () => {
     expect(light.avatar).toBe(light['blue-hover']) // ruling: the spec's --blue-hover, #0470d1
     expect(read('shell.css')).toMatch(/\.topbar-avatar \{[^}]*\bbackground: var\(--avatar\);/)
   })
+
+  it('the keyboard ring on a menu item reaches 3:1 on the highlight and on the menu in both themes (F39; the tint alone was 1.09:1)', () => {
+    for (const t of [light, dark]) {
+      expect(contrast(hex(t, 'blue'), hex(t, 'hover'))).toBeGreaterThanOrEqual(3)
+      expect(contrast(hex(t, 'blue'), hex(t, 'canvas'))).toBeGreaterThanOrEqual(3)
+      expect(contrast(hex(t, 'blue'), hex(t, 'panel'))).toBeGreaterThanOrEqual(3) // the tree splitter's focus line
+    }
+  })
 })
 
 describe('motion (spec §6.3)', () => {

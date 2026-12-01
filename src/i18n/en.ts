@@ -37,7 +37,7 @@ export const en: Record<keyof typeof zh, string> = {
   'theme.system': 'System',
   'theme.light': 'Light',
   'theme.dark': 'Dark',
-  'user.menu': 'User menu',
+  'user.menu_of': '{name}, user menu',
   'theme.toggle': 'Toggle theme',
   'session.expired': 'Your session has ended',
   'session.expired_unsaved': 'Your session has ended and your changes aren’t saved. Sign in again in a new tab, then come back here to save.',

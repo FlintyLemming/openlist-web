@@ -68,7 +68,7 @@ export function contextMenu(c: ActionCtx, after?: (id: ActionId) => void): MenuI
 /** The toolbar's 上传 menu: files or a folder, then the two options every upload uses, remembered (spec §8.9). */
 export function uploadMenu(c: ActionCtx): MenuItem[] {
   const opt = (key: 'uploadOverwrite' | 'uploadAsTask', label: string): MenuItem => ({
-    id: key, label, icon: prefs[key] ? 'check' : undefined, onSelect: () => setPref(key, !prefs[key]),
+    id: key, label, checked: prefs[key], onSelect: () => setPref(key, !prefs[key]),
   })
   return [
     ...menuItems(['upload', 'uploadFolder'], c, false),
@@ -83,7 +83,7 @@ export function uploadMenu(c: ActionCtx): MenuItem[] {
  * created-date column switch (the phone table has no date columns).
  */
 export function viewItems(o: { dates?: boolean } = {}): MenuItem[] {
-  const pick = (id: string, label: string, on: boolean, set: () => void): MenuItem => ({ id, label, icon: on ? 'check' : undefined, onSelect: set })
+  const pick = (id: string, label: string, on: boolean, set: () => void): MenuItem => ({ id, label, checked: on, radio: true, onSelect: set })
   return [
     pick('list', t('view.list'), prefs.view === 'list', () => setPref('view', 'list')),
     pick('grid', t('view.grid'), prefs.view === 'grid', () => setPref('view', 'grid')),
@@ -91,6 +91,6 @@ export function viewItems(o: { dates?: boolean } = {}): MenuItem[] {
     ...([24, 28, 36] as const).map((h) => pick(`row${h}`, t(`view.row${h}`), prefs.rowHeight === h, () => setPref('rowHeight', h))),
     ...(o.dates === false
       ? []
-      : [{ separator: true } as const, pick('created', t('view.created'), prefs.showCreated, () => setPref('showCreated', !prefs.showCreated))]),
+      : [{ separator: true } as const, { id: 'created', label: t('view.created'), checked: prefs.showCreated, onSelect: () => setPref('showCreated', !prefs.showCreated) }]),
   ]
 }

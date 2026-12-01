@@ -83,7 +83,7 @@ export function FileTable(props: FileViewProps) {
       {
         id: 'created',
         label: t('col.created'),
-        icon: prefs.showCreated ? 'check' : undefined,
+        checked: prefs.showCreated,
         onSelect: () => setPref('showCreated', !prefs.showCreated),
       },
     ])

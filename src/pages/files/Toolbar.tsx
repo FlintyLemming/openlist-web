@@ -6,7 +6,7 @@ import { selectedObjs } from '~/state/selection'
 import { narrow } from '~/state/viewport'
 import { Button, IconButton } from '~/ui/Button'
 import { Segmented } from '~/ui/Segmented'
-import { openMenu, openSheet, type MenuItem } from '~/ui/Menu'
+import { openMenuFrom, openSheet, type MenuItem } from '~/ui/Menu'
 import type { IconName } from '~/ui/Icon'
 import { actionById, runAction, type ActionId } from './actions'
 import { buildCtx, menuItems, uploadMenu, viewItems } from './menus'
@@ -44,7 +44,6 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
   const visible = (id: ActionId) => actionById(id).perm(ctxFor(id))
   const live = (id: ActionId) => actionById(id).when(ctxFor(id))
   const run = (id: ActionId) => void runAction(id, ctxFor(id))
-  const rect = (e: MouseEvent) => (e.currentTarget as HTMLElement).getBoundingClientRect()
   const keepFocus = (e: MouseEvent) => e.preventDefault() // the list keeps focus (and the selection keys) while the mouse works the bar
 
   const showUpload = () => visible('upload')
@@ -105,7 +104,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
       onSelect: () => run(id),
     }
   }
-  const moreMenu = (e: MouseEvent) => openMenu(rect(e), [...overflow(), ...MORE.filter(visible)].map(item))
+  const moreMenu = (e: MouseEvent) => openMenuFrom(e, [...overflow(), ...MORE.filter(visible)].map(item))
   // 全选 on a phone enters multi-select (spec §8.4), so the next tap toggles an item instead of opening it.
   const sheetItem = (id: ActionId): MenuItem => {
     const it = item(id)
@@ -118,10 +117,11 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
       },
     }
   }
-  const sheet = () =>
+  const sheet = (e: MouseEvent) =>
     openSheet(
       groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(sheetItem), viewItems({ dates: false })),
       t('tool.more'),
+      e.currentTarget as HTMLElement,
     )
   const hasMore = () => overflow().length > 0 || MORE.some(visible)
 
@@ -133,9 +133,10 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           variant="primary"
           icon="upload"
           caret
+          aria-haspopup="menu"
           disabled={!live('upload')}
           onMouseDown={keepFocus}
-          onClick={(e) => openMenu(rect(e), uploadMenu(buildCtx(props.open, 'blank')))}
+          onClick={(e) => openMenuFrom(e, uploadMenu(buildCtx(props.open, 'blank')))}
         >
           {t('tool.upload')}
         </Button>
@@ -144,9 +145,10 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
         <Button
           icon="plus"
           caret
+          aria-haspopup="menu"
           disabled={!live('mkdir') && !live('newFile')}
           onMouseDown={keepFocus}
-          onClick={(e) => openMenu(rect(e), menuItems(['mkdir', 'newFile'], buildCtx(props.open, 'blank'), false))}
+          onClick={(e) => openMenuFrom(e, menuItems(['mkdir', 'newFile'], buildCtx(props.open, 'blank'), false))}
         >
           {t('tool.new')}
         </Button>
@@ -171,7 +173,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           )}
         </For>
         <Show when={hasMore()}>
-          <Button caret onMouseDown={keepFocus} onClick={moreMenu}>
+          <Button caret aria-haspopup="menu" onMouseDown={keepFocus} onClick={moreMenu}>
             {t('tool.more')}
           </Button>
         </Show>
@@ -184,7 +186,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           ]}
           onChange={(v) => setPref('view', v)}
         />
-        <IconButton icon="gear" label={t('tool.view_opts')} onMouseDown={keepFocus} onClick={(e) => openMenu(rect(e), viewItems())} />
+        <IconButton icon="gear" label={t('tool.view_opts')} aria-haspopup="menu" onMouseDown={keepFocus} onClick={(e) => openMenuFrom(e, viewItems())} />
       </Show>
     </div>
   )

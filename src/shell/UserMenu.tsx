@@ -8,7 +8,7 @@ import { uploadQueue } from '~/state/uploads'
 import { Button, IconButton } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { Icon } from '~/ui/Icon'
-import { openMenu, type MenuItem } from '~/ui/Menu'
+import { openMenuFrom, type MenuItem } from '~/ui/Menu'
 
 const LOCALES: { id: Locale; label: string }[] = [
   { id: 'zh-CN', label: '中文' },
@@ -25,14 +25,16 @@ function buildItems(): MenuItem[] {
     ...LOCALES.map<MenuItem>((l) => ({
       id: 'lang-' + l.id,
       label: `${t('user.language')} · ${l.label}`,
-      icon: locale() === l.id ? 'check' : undefined,
+      checked: locale() === l.id,
+      radio: true,
       onSelect: () => void setLocale(l.id),
     })),
     { separator: true },
     ...THEMES.map<MenuItem>((m) => ({
       id: 'theme-' + m.id,
       label: `${t('user.theme')} · ${t(m.key)}`,
-      icon: themeMode() === m.id ? 'check' : undefined,
+      checked: themeMode() === m.id,
+      radio: true,
       onSelect: () => setThemeMode(m.id),
     })),
     { separator: true },
@@ -59,9 +61,7 @@ const isDark = (): boolean => themeMode() !== 'light' && (themeMode() === 'dark'
 const toggleTheme = (): void => setThemeMode(isDark() ? 'light' : 'dark')
 
 export function UserMenu() {
-  const openUser = (e: MouseEvent) => {
-    openMenu((e.currentTarget as HTMLElement).getBoundingClientRect(), buildItems())
-  }
+  const openUser = (e: MouseEvent) => openMenuFrom(e, buildItems())
   return (
     <>
       <IconButton variant="ghost" class="topbar-theme" icon={isDark() ? 'sun' : 'moon'} label={t('theme.toggle')} onClick={toggleTheme} />
@@ -77,7 +77,7 @@ export function UserMenu() {
         }
       >
         {(u) => (
-          <button type="button" class="topbar-user" aria-label={t('user.menu')} aria-haspopup="menu" onClick={openUser}>
+          <button type="button" class="topbar-user" aria-label={t('user.menu_of', { name: u().username })} aria-haspopup="menu" onClick={openUser}>
             <span class="topbar-avatar" aria-hidden="true">
               {u().username.slice(0, 1).toUpperCase()}
             </span>

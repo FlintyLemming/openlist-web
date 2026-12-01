@@ -16,7 +16,7 @@ import { narrow } from '~/state/viewport'
 import { Spinner } from '~/ui/Feedback'
 import { Select } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
-import { openMenu } from '~/ui/Menu'
+import { openMenuFrom } from '~/ui/Menu'
 import { fetchBytes, type ViewCtx } from './context'
 import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
@@ -196,7 +196,7 @@ export function Viewer(props: ViewerProps) {
     const d = data()
     // The details dialog is its own root and outlives the viewer (Back closes both): it gets plain values.
     const dirNow = folder()
-    openMenu(e.currentTarget.getBoundingClientRect(), [
+    openMenuFrom(e, [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
       ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
       ...(d ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
@@ -227,7 +227,7 @@ export function Viewer(props: ViewerProps) {
             <Show when={kind() === 'iframe' ? iframes().length > 1 : iframes().length > 0}>
               <Select value={pick() === null ? BUILTIN : String(pick())} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
-            <ToolButton icon="more" label={t('tool.more')} onClick={more} />
+            <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
           </div>
           <button type="button" class="vw-btn ico vw-x" title={t('common.close')} aria-label={t('common.close')} onClick={() => void close(false)}>
             <Icon name="close" size={16} />

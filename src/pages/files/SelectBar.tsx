@@ -11,9 +11,9 @@ import { Selection } from './StatusBar'
  * item menu for the selection as a bottom sheet; × ends the mode.
  */
 export function SelectBar(props: { open: (o: Obj) => void }) {
-  const more = () => {
+  const more = (e: MouseEvent) => {
     const items = contextMenu(buildCtx(props.open))
-    if (items.length) openSheet(items, t('tool.more'))
+    if (items.length) openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
   }
   return (
     <div class="selbar" role="toolbar" aria-label={t('files.toolbar')}>
@@ -21,7 +21,7 @@ export function SelectBar(props: { open: (o: Obj) => void }) {
         <Selection objs={selectedObjs()} />
       </span>
       <Button onClick={() => dispatchSel({ t: 'all' })}>{t('act.selectAll')}</Button>
-      <Button icon="more" onClick={more}>
+      <Button icon="more" aria-haspopup="menu" onClick={more}>
         {t('tool.more')}
       </Button>
       <IconButton icon="close" variant="ghost" label={t('common.cancel')} onClick={() => dispatchSel({ t: 'clear' })} />

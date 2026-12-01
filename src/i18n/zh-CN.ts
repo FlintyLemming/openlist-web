@@ -35,7 +35,7 @@ export const zh = {
   'theme.system': '跟随系统',
   'theme.light': '亮',
   'theme.dark': '暗',
-  'user.menu': '用户菜单',
+  'user.menu_of': '{name}，用户菜单',
   'theme.toggle': '切换主题',
   'session.expired': '登录已失效',
   'session.expired_unsaved': '登录已失效，修改还没有保存。在新标签页重新登录后，回到这里保存。',

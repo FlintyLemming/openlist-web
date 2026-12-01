@@ -45,7 +45,8 @@ afterEach(() => {
 
 const row = (name: string) => screen.getByText(name).closest('.ft-row') as HTMLElement
 const selected = () => [...document.querySelectorAll('.ft [role="row"][aria-selected="true"]')].map((r) => r.querySelector('a')?.textContent)
-const labels = () => within(screen.getByRole('menu')).getAllByRole('menuitem').map((m) => m.querySelector('.menu-label')!.textContent)
+// Every entry: actions are menuitems, the view switches menuitemradio / menuitemcheckbox (F42).
+const labels = () => [...screen.getByRole('menu').querySelectorAll('.menu-item')].map((m) => m.querySelector('.menu-label')!.textContent)
 const touch = { pointerType: 'touch', pointerId: 1, clientX: 5, clientY: 5 }
 const tap = (el: Element) => {
   fireEvent.pointerDown(el, touch)

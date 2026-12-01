@@ -1,7 +1,7 @@
 import { For } from 'solid-js'
 import { t } from '~/i18n'
 import { currentPlatform, playersFor, playerUrl, type ExternalPlayer } from '~/lib/players'
-import { openMenu } from '~/ui/Menu'
+import { openMenuFrom } from '~/ui/Menu'
 import type { ViewCtx } from './context'
 
 const playerName = (p: ExternalPlayer) => (p.nameKey ? t(p.nameKey) : p.name)
@@ -13,9 +13,9 @@ export function PlayerLinks(props: { ctx: ViewCtx }) {
 }
 
 /** The 用其他播放器打开 menu: the same list. `before` runs first (the page's own player is paused). */
-export function openPlayersMenu(anchor: DOMRect, ctx: ViewCtx, before: () => void): void {
-  openMenu(
-    anchor,
+export function openPlayersMenu(e: MouseEvent, ctx: ViewCtx, before: () => void): void {
+  openMenuFrom(
+    e,
     playersFor(currentPlatform()).map((p) => ({
       id: p.id,
       label: playerName(p),

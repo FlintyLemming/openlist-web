@@ -1,10 +1,21 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js'
+import { createSignal, createUniqueId, For, onCleanup, onMount, Show } from 'solid-js'
 import { render } from 'solid-js/web'
 import { clampMenuPosition } from '~/lib/menu-position'
 import { Icon, type IconName } from './Icon'
 
 export type MenuItem =
-  | { id: string; label: string; icon?: IconName; shortcut?: string; disabled?: boolean; danger?: boolean; onSelect: () => void }
+  | {
+      id: string
+      label: string
+      icon?: IconName
+      shortcut?: string
+      disabled?: boolean
+      danger?: boolean
+      /** An option that is on or off (menuitemcheckbox), or one of a set when `radio` (menuitemradio); on shows a check. */
+      checked?: boolean
+      radio?: boolean
+      onSelect: () => void
+    }
   | { separator: true }
 
 type Entry = Exclude<MenuItem, { separator: true }>
@@ -18,7 +29,14 @@ export function closeMenu(): void {
   c?.host.remove()
 }
 
-type MenuOpts = { sheet?: boolean; label?: string }
+type MenuOpts = {
+  sheet?: boolean
+  label?: string
+  /** The button that opened it: its aria-expanded follows the menu, and pressing it again only closes the menu. */
+  trigger?: HTMLElement
+  /** Opened from the keyboard: the first item starts highlighted, as after ↓. */
+  keyboard?: boolean
+}
 
 /**
  * Eats the click that ends this touch: the finger that dismissed a menu only dismisses it (on touch a tap opens what it
@@ -45,12 +63,15 @@ function swallowTapClick(): void {
 }
 
 function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; opener: HTMLElement | null }) {
+  const uid = createUniqueId()
   const [pos, setPos] = createSignal({ x: props.x, y: props.y })
-  const [active, setActive] = createSignal(-1)
+  const enabled = () => props.items.flatMap((it, i) => ('separator' in it || it.disabled ? [] : [i]))
+  const [active, setActive] = createSignal(props.keyboard ? (enabled()[0] ?? -1) : -1)
+  // Keys drive the highlight: it gets a ring the mouse's hover tint does not need.
+  const [kbd, setKbd] = createSignal(!!props.keyboard)
   let el!: HTMLDivElement
   let scrim: HTMLDivElement | undefined
 
-  const enabled = () => props.items.flatMap((it, i) => ('separator' in it || it.disabled ? [] : [i]))
   const move = (dir: 1 | -1) => {
     const idx = enabled()
     if (!idx.length) return
@@ -67,11 +88,15 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
   onMount(() => {
     if (!props.sheet) setPos(clampMenuPosition(props.x, props.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight))
     el.focus({ preventScroll: true })
+    const trigger = props.trigger
+    trigger?.setAttribute('aria-expanded', 'true')
+    onCleanup(() => trigger?.removeAttribute('aria-expanded'))
     // A sheet's scrim counts as inside: closing on its press would let the tap's click land on the page underneath.
+    // A press on the menu's own button only closes it: its click would open the menu again.
     const outside = (e: Event) => {
       if ((scrim ?? el).contains(e.target as Node)) return
       closeMenu()
-      if ((e as PointerEvent).pointerType === 'touch') swallowTapClick()
+      if ((e as PointerEvent).pointerType === 'touch' || trigger?.contains(e.target as Node)) swallowTapClick()
     }
     const scroll = (e: Event) => {
       if (!el.contains(e.target as Node)) closeMenu()
@@ -93,6 +118,7 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
 
   const onKeyDown = (e: KeyboardEvent) => {
     const idx = enabled()
+    if (e.key !== 'Tab') setKbd(true)
     switch (e.key) {
       case 'ArrowDown': move(1); break
       case 'ArrowUp': move(-1); break
@@ -116,9 +142,10 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
     <div
       ref={el}
       class="menu"
-      classList={{ sheet: !!props.sheet }}
+      classList={{ sheet: !!props.sheet, kbd: kbd() }}
       role="menu"
       aria-label={props.label}
+      aria-activedescendant={active() >= 0 ? `${uid}-${active()}` : undefined}
       tabindex="-1"
       style={props.sheet ? undefined : { left: `${pos().x}px`, top: `${pos().y}px` }}
       onKeyDown={onKeyDown}
@@ -130,15 +157,21 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
             <div class="menu-sep" role="separator" />
           ) : (
             <div
+              id={`${uid}-${i()}`}
               class="menu-item"
               classList={{ active: active() === i(), danger: it.danger, disabled: it.disabled }}
-              role="menuitem"
+              role={it.checked === undefined ? 'menuitem' : it.radio ? 'menuitemradio' : 'menuitemcheckbox'}
+              aria-checked={it.checked}
               aria-disabled={it.disabled ? 'true' : undefined}
-              onMouseEnter={() => !it.disabled && setActive(i())}
+              onMouseEnter={() => {
+                if (it.disabled) return
+                setKbd(false)
+                setActive(i())
+              }}
               onClick={() => select(it)}
             >
               <span class="menu-ico">
-                <Show when={it.icon}>{(n) => <Icon name={n()} size={14} />}</Show>
+                <Show when={it.icon ?? (it.checked ? 'check' : undefined)}>{(n) => <Icon name={n()} size={14} />}</Show>
               </span>
               <span class="menu-label">{it.label}</span>
               <Show when={it.shortcut}>
@@ -172,9 +205,19 @@ export function openMenu(anchor: { x: number; y: number } | DOMRect, items: Menu
   const host = document.createElement('div')
   document.body.append(host)
   const opener = document.activeElement as HTMLElement | null
-  const dispose = render(() => <MenuView x={x} y={y} items={items} opener={opener} sheet={o.sheet} label={o.label} />, host)
+  const dispose = render(() => <MenuView {...o} x={x} y={y} items={items} opener={opener} />, host)
   current = { dispose, host }
 }
 
+/**
+ * A dropdown under the button that was clicked (a menu button: give it aria-haspopup="menu"). Enter or Space on it (a
+ * click with no pointer count) opens it with the first item highlighted.
+ */
+export function openMenuFrom(e: MouseEvent, items: MenuItem[]): void {
+  const trigger = e.currentTarget as HTMLElement
+  openMenu(trigger.getBoundingClientRect(), items, { trigger, keyboard: e.detail === 0 })
+}
+
 /** The same menu, full width at the bottom over a scrim (narrow and touch screens, spec §8.4, §15). It appears at once. */
-export const openSheet = (items: MenuItem[], label?: string): void => openMenu({ x: 0, y: 0 }, items, { sheet: true, label })
+export const openSheet = (items: MenuItem[], label?: string, trigger?: HTMLElement): void =>
+  openMenu({ x: 0, y: 0 }, items, { sheet: true, label, trigger })
