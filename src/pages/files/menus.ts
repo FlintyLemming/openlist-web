@@ -41,8 +41,8 @@ const GROUP: Record<ActionId, number> = {
   mkdir: 6, newFile: 6, upload: 7, uploadFolder: 7, paste: 8, removeEmptyDirs: 8, refresh: 9, selectAll: 9,
 }
 
-/** Menu entries for `ids`, in order, skipping the ones the context does not allow. */
-export function menuItems(ids: readonly ActionId[], c: ActionCtx, groups = true): MenuItem[] {
+/** Menu entries for `ids`, in order, skipping the ones the context does not allow; `after` runs once a chosen action is done. */
+export function menuItems(ids: readonly ActionId[], c: ActionCtx, groups = true, after?: (id: ActionId) => void): MenuItem[] {
   const out: MenuItem[] = []
   let last = -1
   for (const id of ids) {
@@ -52,16 +52,16 @@ export function menuItems(ids: readonly ActionId[], c: ActionCtx, groups = true)
     last = GROUP[id]
     out.push({
       id, label: t(a.label), icon: a.icon, shortcut: a.shortcut, danger: id === 'delete',
-      onSelect: () => void runAction(id, c),
+      onSelect: () => void runAction(id, c).then(() => after?.(id)),
     })
   }
   return out
 }
 
 /** The right-click menu, in the order of spec §8.5. */
-export function contextMenu(c: ActionCtx): MenuItem[] {
+export function contextMenu(c: ActionCtx, after?: (id: ActionId) => void): MenuItem[] {
   const all = Object.keys(GROUP) as ActionId[]
-  const items = menuItems(all, c)
+  const items = menuItems(all, c, true, after)
   return c.target === 'blank' ? [...items, ...(items.length ? [{ separator: true } as const] : []), ...viewItems({ dates: !narrow() })] : items
 }
 

@@ -35,6 +35,25 @@ export function resetTree(...paths: string[]): void {
 }
 
 /**
+ * Folders that were deleted, renamed, moved away or written over: their nodes and every node below go, and they are no
+ * longer expanded, so a folder that later has the same name starts afresh (closed, its folders asked for again).
+ */
+export function forgetTree(paths: readonly string[]): void {
+  const gone = paths.map(normalizePath).filter((p) => p !== '/')
+  const under = (k: string) => gone.some((g) => k === g || k.startsWith(g + '/'))
+  for (const k of Object.keys(nodes)) if (under(k)) setNodes(k, undefined as never)
+  const keep = prefs.expanded.filter((p) => !under(p))
+  if (keep.length !== prefs.expanded.length) setPref('expanded', keep)
+}
+
+/** Whether the tree's loaded listing of `path`'s parent still has it; undefined while that is not known. */
+export function treeHas(path: string): boolean | undefined {
+  const p = normalizePath(path)
+  const parent = nodes[p.slice(0, p.lastIndexOf('/')) || '/']
+  return parent?.status === 'ready' ? parent.names.includes(p.slice(p.lastIndexOf('/') + 1)) : undefined
+}
+
+/**
  * After a folder was created, renamed, moved or deleted under `paths`: re-fetch those that are open (keeping the
  * old names on screen until the answer arrives) and forget the closed ones. `deep` covers every loaded folder below too.
  */
@@ -55,7 +74,13 @@ export async function reloadTree(paths: readonly string[], deep = false): Promis
   )
 }
 
-type Props = { current: string; onSelect: (path: string) => void; rootIconFor?: (name: string) => 'nas' | 'cloud' }
+type Props = {
+  current: string
+  onSelect: (path: string) => void
+  rootIconFor?: (name: string) => 'nas' | 'cloud'
+  /** Right click (or a long press) on a folder node; the root node keeps the browser's menu. */
+  onContextMenu?: (e: MouseEvent, path: string) => void
+}
 
 function TreeNode(props: Props & { path: string; name: string; depth: number; icon: 'folder' | 'nas' | 'cloud' }) {
   const open = () => prefs.expanded.includes(props.path)
@@ -79,6 +104,11 @@ function TreeNode(props: Props & { path: string; name: string; depth: number; ic
         aria-selected={props.current === props.path}
         aria-expanded={leaf() ? undefined : open()}
         onClick={() => props.onSelect(props.path)}
+        onContextMenu={(e) => {
+          if (!props.onContextMenu) return
+          e.preventDefault()
+          props.onContextMenu(e, props.path)
+        }}
       >
         <span class="ar" onClick={toggle}>
           <Show when={!leaf()}>

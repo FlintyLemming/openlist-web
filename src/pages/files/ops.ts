@@ -5,7 +5,7 @@ import { normalizePath } from '~/lib/path'
 import { dir } from '~/state/files'
 import { navigate } from '~/state/router'
 import { account, setting } from '~/state/session'
-import { reloadTree } from '~/ui/FolderTree'
+import { forgetTree, reloadTree } from '~/ui/FolderTree'
 import { toast } from '~/ui/Toast'
 
 /** True (after telling the user why) when the request did not succeed. */
@@ -60,7 +60,10 @@ export async function refreshDirs(raw: string[], o: { deepTree?: boolean; gone?:
   const dirs = raw.map(normalizePath)
   dir.invalidate(...dirs)
   if (o.deepTree) dir.invalidateTree(...dirs)
-  if (o.gone?.length) dir.invalidateTree(...o.gone)
+  if (o.gone?.length) {
+    dir.invalidateTree(...o.gone)
+    forgetTree(o.gone)
+  }
   const cur = dir.data()
   const tree = reloadTree(dirs, o.deepTree)
   if (cur && dirs.includes(cur.path)) {

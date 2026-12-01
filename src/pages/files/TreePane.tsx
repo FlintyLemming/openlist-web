@@ -1,9 +1,14 @@
 import { createEffect, createSignal, on, Show } from 'solid-js'
+import type { Obj } from '~/api/types'
 import { t } from '~/i18n'
+import { basename, dirname, isAncestor, joinPath } from '~/lib/path'
+import { dir } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
 import { narrow } from '~/state/viewport'
 import { Drawer } from '~/ui/Drawer'
-import { FolderTree } from '~/ui/FolderTree'
+import { FolderTree, treeHas } from '~/ui/FolderTree'
+import { openMenu, openSheet } from '~/ui/Menu'
+import { buildCtx, contextMenu } from './menus'
 
 const MIN_TREE = 160
 const MAX_TREE = 400
@@ -34,6 +39,29 @@ export function TreePane(props: Props) {
     window.addEventListener('pointerup', done)
   }
 
+  // A node's menu is the folder's menu in its parent's listing (spec §8.2), with the same permissions and search rules.
+  const nodeMenu = (e: MouseEvent, path: string) => {
+    const parent = dirname(path)
+    const folder: Obj = { name: basename(path), is_dir: true, size: 0, modified: '', created: '', sign: '', thumb: '', type: 1 }
+    const d = dir.data()
+    const c = {
+      ...buildCtx((o) => props.onSelect(joinPath(parent, o.name)), 'folder'),
+      dir: parent,
+      selection: [folder],
+      write: d?.path === parent && d.write,
+      pending: false,
+    }
+    // Deleted, renamed or moved while the page shows it (or a folder inside it): the page goes to where it was.
+    const after = (id: string) => {
+      const shown = props.current === path || isAncestor(path, props.current)
+      if (shown && (id === 'delete' || id === 'rename' || id === 'moveTo') && treeHas(path) === false) props.onSelect(parent)
+    }
+    const items = contextMenu(c, after)
+    if (!items.length) return
+    if ((e as PointerEvent).pointerType === 'touch') openSheet(items)
+    else openMenu({ x: e.clientX, y: e.clientY }, items)
+  }
+
   const onKeyResize = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
@@ -44,7 +72,7 @@ export function TreePane(props: Props) {
     <>
       <Show when={!narrow() && !prefs.treeCollapsed}>
         <aside class="side" style={{ width: `${treeW()}px` }}>
-          <FolderTree current={props.current} onSelect={(p) => props.onSelect(p)} />
+          <FolderTree current={props.current} onSelect={(p) => props.onSelect(p)} onContextMenu={nodeMenu} />
         </aside>
         <div
           class="fp-split"
@@ -68,6 +96,7 @@ export function TreePane(props: Props) {
               props.onDrawer(false)
               props.onSelect(p)
             }}
+            onContextMenu={nodeMenu}
           />
         </Drawer>
       </Show>
