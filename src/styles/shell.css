@@ -288,6 +288,7 @@
   cursor: col-resize;
   z-index: 1;
   outline: none;
+  touch-action: none; /* a finger drags it rather than scrolling the page */
 }
 .fp-split:hover {
   background: var(--focus-glow);
@@ -351,6 +352,9 @@
   align-items: center;
   gap: 10px;
   color: var(--t2);
+}
+.empty-art {
+  color: var(--off);
 }
 .empty-title {
   font-size: 14px;

@@ -104,3 +104,30 @@ describe('FileTable', () => {
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).at(-1)).toBe('创建日期')
   })
 })
+
+describe('FileTable showing search hits (T11 backlog)', () => {
+  it('hits stay in the order the server gave: the headers are plain labels with no arrow, and a click keeps the sort', () => {
+    setPref('sort', { key: 'size', dir: 'desc' })
+    const objs = [mk('b.txt'), mk('a.txt')]
+    render(() => (
+      <FileTable objs={objs} sel={emptySel} dispatch={vi.fn()} onOpen={vi.fn()} hrefOf={() => '#'} where={{ of: () => '/x', go: vi.fn() }} />
+    ))
+    const heads = screen.getAllByRole('columnheader')
+    expect(heads.map((h) => h.textContent?.trim())).toEqual(['', '名称', '位置', '大小', '文件类型'])
+    expect(heads.some((h) => h.hasAttribute('aria-sort'))).toBe(false)
+    expect(document.querySelector('.ft-head .so')).toBeNull()
+    expect(document.querySelectorAll('.ft-head button')).toHaveLength(0)
+    fireEvent.click(screen.getByText('大小'))
+    fireEvent.click(screen.getByText('名称'))
+    expect({ ...prefs.sort }).toEqual({ key: 'size', dir: 'desc' })
+    expect([...document.querySelectorAll('.ft-row a')].map((a) => a.textContent)).toEqual(['b.txt', 'a.txt'])
+  })
+
+  it('the folder listing keeps its sortable headers', () => {
+    setPref('sort', { key: 'size', dir: 'desc' })
+    mount([mk('a.txt')])
+    expect(screen.getByRole('columnheader', { name: /大小/ }).getAttribute('aria-sort')).toBe('descending')
+    fireEvent.click(screen.getByRole('button', { name: /名称/ }))
+    expect(prefs.sort.key).toBe('name')
+  })
+})

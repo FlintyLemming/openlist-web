@@ -16,6 +16,14 @@ describe('format', () => {
     expect(formatDate('0001-01-01T00:00:00Z')).toBe('')
     expect(formatDate('garbage')).toBe('')
   })
+  it('formatSize says a value that rounds up to 1024 of a unit in the next unit (T3 backlog)', () => {
+    expect(formatSize(1048575)).toBe('1 MB') // 1023.999 KB
+    expect(formatSize(1048524)).toBe('1023.9 KB')
+    expect(formatSize(1073741823)).toBe('1.00 GB') // 1023.999 MB
+    expect(formatSize(1099511627775)).toBe('1.00 TB') // 1023.999 GB, shown with two decimals
+    expect(formatSize(1024 ** 5 * 1023.999)).toBe('1024.00 PB') // no unit above PB to move to
+    expect(formatSize(1048576)).toBe('1 MB')
+  })
   it('formatClock', () => {
     expect(formatClock(723)).toBe('12:03')
     expect(formatClock(3723)).toBe('1:02:03')

@@ -8,9 +8,13 @@ export function formatSize(bytes: number): string {
     v /= 1024
     i++
   }
-  if (i === 0) return `${Math.round(v)} B`
-  const text = i >= 3 ? v.toFixed(2) : v.toFixed(1).replace(/\.0$/, '')
-  return `${text} ${UNITS[i]}`
+  const shown = (n: number, u: number) => (u === 0 ? String(Math.round(n)) : u >= 3 ? n.toFixed(2) : n.toFixed(1).replace(/\.0$/, ''))
+  // A value that rounds up to 1024 says so in the next unit: 1048575 B is "1 MB", not "1024 KB".
+  if (Number(shown(v, i)) >= 1024 && i < UNITS.length - 1) {
+    v /= 1024
+    i++
+  }
+  return `${shown(v, i)} ${UNITS[i]}`
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')

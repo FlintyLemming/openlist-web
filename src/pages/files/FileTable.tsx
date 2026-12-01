@@ -5,7 +5,7 @@ import { fileKind, typeLabel } from '~/lib/filetype'
 import { formatDate, formatSize } from '~/lib/format'
 import { basename } from '~/lib/path'
 import { nextSort, type SortKey } from '~/lib/sort'
-import { prefs, setPref, type Prefs } from '~/state/prefs'
+import { COL_MAX, COL_MIN, prefs, setPref, type Prefs } from '~/state/prefs'
 import { narrow } from '~/state/viewport'
 import { FileIcon } from '~/ui/FileIcon'
 import { openMenu } from '~/ui/Menu'
@@ -17,8 +17,6 @@ type Col = keyof Prefs['colWidths']
 const HEAD_H = 28
 const CHECK_W = 32
 const NAME_MIN = 120
-const MIN_W = 48
-const MAX_W = 480
 const WHERE_W = 220
 /** The phone's size column: a width set on a desktop (up to 480px) must not push the names off a phone. */
 const NARROW_SIZE_W = 84
@@ -62,7 +60,7 @@ export function FileTable(props: FileViewProps) {
     const el = e.currentTarget
     const x0 = e.clientX
     const w0 = prefs.colWidths[c]
-    const at = (x: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w0 + x - x0)))
+    const at = (x: number) => Math.min(COL_MAX, Math.max(COL_MIN, Math.round(w0 + x - x0)))
     el.setPointerCapture?.(e.pointerId)
     const move = (m: PointerEvent) => setDrag({ col: c, w: at(m.clientX) })
     const end = (u: PointerEvent) => {
@@ -90,8 +88,9 @@ export function FileTable(props: FileViewProps) {
     ])
   }
 
+  // Search hits stay in the server's order (selection.ts): their headers are plain labels, no arrow, no sorting.
   const Head = (p: { by: SortKey; right?: boolean; col?: Col }) => {
-    const dir = () => (prefs.sort.key === p.by ? prefs.sort.dir : null)
+    const dir = () => (!props.where && prefs.sort.key === p.by ? prefs.sort.dir : null)
     return (
       <div
         class="ft-h"
@@ -99,17 +98,19 @@ export function FileTable(props: FileViewProps) {
         role="columnheader"
         aria-sort={dir() === 'asc' ? 'ascending' : dir() === 'desc' ? 'descending' : undefined}
       >
-        <button
-          type="button"
-          class="ft-hb"
-          onMouseDown={(e) => e.preventDefault()} // sorting keeps focus on the list
-          onClick={() => setPref('sort', nextSort(prefs.sort, p.by))}
-        >
-          {t(LABEL[p.by])}
-          <Show when={dir()}>
-            <span class="so" aria-hidden="true">{dir() === 'asc' ? '▲' : '▼'}</span>
-          </Show>
-        </button>
+        <Show when={!props.where} fallback={<span class="ft-hb plain">{t(LABEL[p.by])}</span>}>
+          <button
+            type="button"
+            class="ft-hb"
+            onMouseDown={(e) => e.preventDefault()} // sorting keeps focus on the list
+            onClick={() => setPref('sort', nextSort(prefs.sort, p.by))}
+          >
+            {t(LABEL[p.by])}
+            <Show when={dir()}>
+              <span class="so" aria-hidden="true">{dir() === 'asc' ? '▲' : '▼'}</span>
+            </Show>
+          </button>
+        </Show>
         <Show when={wide() && p.col}>{(c) => <span class="ft-rs" aria-hidden="true" onPointerDown={(e) => startResize(c(), e)} />}</Show>
       </div>
     )

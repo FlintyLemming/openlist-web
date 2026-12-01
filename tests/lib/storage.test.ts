@@ -13,6 +13,26 @@ describe('storage', () => {
     localStorage.setItem('olw.bad', '{')
     expect(readJSON('olw.bad', 'x')).toBe('x')
   })
+  it('hands back the fallback when the stored value is of another kind (corrupt, or edited by hand)', () => {
+    const kept = (raw: string) => localStorage.setItem('olw.k', raw)
+    kept('null')
+    expect(readJSON('olw.k', {})).toEqual({})
+    kept('[1]')
+    expect(readJSON('olw.k', {})).toEqual({})
+    kept('{"a":1}')
+    expect(readJSON<string[]>('olw.k', [])).toEqual([])
+    kept('5')
+    expect(readJSON('olw.k', '')).toBe('')
+    kept('"yes"')
+    expect(readJSON('olw.k', false)).toBe(false)
+    kept('{}')
+    expect(readJSON('olw.k', 5)).toBe(5)
+    // The same kind is kept, and a null fallback takes anything.
+    kept('["a"]')
+    expect(readJSON<string[]>('olw.k', [])).toEqual(['a'])
+    kept('7')
+    expect(readJSON<unknown>('olw.k', null)).toBe(7)
+  })
   it('swallows write failures', () => {
     const broken = { setItem() { throw new Error('quota') } } as unknown as Storage
     expect(() => writeJSON('olw.k', 1, broken)).not.toThrow()

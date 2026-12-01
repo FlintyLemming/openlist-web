@@ -1,17 +1,14 @@
-import { createEffect, createSignal, on, Show } from 'solid-js'
+import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import type { Obj } from '~/api/types'
 import { t } from '~/i18n'
 import { basename, dirname, isAncestor, joinPath } from '~/lib/path'
 import { dir } from '~/state/files'
-import { prefs, setPref } from '~/state/prefs'
+import { prefs, setPref, TREE_MAX, TREE_MIN } from '~/state/prefs'
 import { narrow } from '~/state/viewport'
 import { Drawer } from '~/ui/Drawer'
 import { FolderTree, treeHas } from '~/ui/FolderTree'
 import { openMenu, openSheet } from '~/ui/Menu'
 import { buildCtx, contextMenu } from './menus'
-
-const MIN_TREE = 160
-const MAX_TREE = 400
 
 type Props = { current: string; onSelect: (path: string) => void; drawer: boolean; onDrawer: (open: boolean) => void }
 
@@ -23,20 +20,34 @@ export function TreePane(props: Props) {
   createEffect(on(() => props.current, () => props.onDrawer(false), { defer: true }))
   createEffect(on(narrow, (n) => !n && props.onDrawer(false), { defer: true }))
 
+  // The drag follows the pointer that took the splitter. A cancel (the browser took the touch) puts the width back; so
+  // does the page going away mid-drag.
+  let stopDrag: (() => void) | undefined
+  onCleanup(() => stopDrag?.())
   const startDrag = (e: PointerEvent) => {
     e.preventDefault()
+    stopDrag?.()
+    const id = e.pointerId
     const startX = e.clientX
     const startW = prefs.treeWidth
-    const clamp = (x: number) => Math.min(MAX_TREE, Math.max(MIN_TREE, startW + x - startX))
-    const move = (ev: PointerEvent) => setDragW(clamp(ev.clientX))
+    const clamp = (x: number) => Math.min(TREE_MAX, Math.max(TREE_MIN, startW + x - startX))
+    const move = (ev: PointerEvent) => ev.pointerId === id && setDragW(clamp(ev.clientX))
     const done = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      stop()
+      if (ev.type === 'pointerup') setPref('treeWidth', clamp(ev.clientX))
+    }
+    function stop() {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', done)
-      setPref('treeWidth', clamp(ev.clientX))
+      window.removeEventListener('pointercancel', done)
       setDragW(null)
+      stopDrag = undefined
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', done)
+    window.addEventListener('pointercancel', done)
+    stopDrag = stop
   }
 
   // A node's menu is the folder's menu in its parent's listing (spec §8.2), with the same permissions and search rules.
@@ -65,7 +76,7 @@ export function TreePane(props: Props) {
   const onKeyResize = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
-    setPref('treeWidth', Math.min(MAX_TREE, Math.max(MIN_TREE, prefs.treeWidth + (e.key === 'ArrowRight' ? 16 : -16))))
+    setPref('treeWidth', Math.min(TREE_MAX, Math.max(TREE_MIN, prefs.treeWidth + (e.key === 'ArrowRight' ? 16 : -16))))
   }
 
   return (
@@ -79,8 +90,8 @@ export function TreePane(props: Props) {
           role="separator"
           aria-orientation="vertical"
           aria-label={t('files.tree_resize')}
-          aria-valuemin={MIN_TREE}
-          aria-valuemax={MAX_TREE}
+          aria-valuemin={TREE_MIN}
+          aria-valuemax={TREE_MAX}
           aria-valuenow={treeW()}
           tabindex="0"
           onPointerDown={startDrag}

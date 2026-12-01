@@ -6,10 +6,19 @@ export type Store = Storage | 'session'
 
 const resolve = (store?: Store): Storage => (store === 'session' ? sessionStorage : store ?? localStorage)
 
+/** 'null', 'array', 'object', 'string', 'number' or 'boolean': the JSON kind of a value. */
+const kind = (v: unknown): string => (v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v)
+
+/**
+ * The stored value, or `fallback` when there is none, it is not JSON or it is of another kind than `fallback` (a corrupt or
+ * hand-edited entry such as 'null' where an object belongs). A null fallback takes any kind: the caller checks.
+ */
 export function readJSON<T>(key: string, fallback: T, store?: Store): T {
   try {
     const raw = resolve(store).getItem(key)
-    return raw === null ? fallback : (JSON.parse(raw) as T)
+    if (raw === null) return fallback
+    const v: unknown = JSON.parse(raw)
+    return fallback === null || kind(v) === kind(fallback) ? (v as T) : fallback
   } catch {
     return fallback
   }

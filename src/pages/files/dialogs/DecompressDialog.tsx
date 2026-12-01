@@ -31,7 +31,7 @@ export function decompressDialog(o: { name: string; dir: string }): Promise<Deco
         </div>
         <label class="dlg-label">
           <span>{t('ops.archive_pass')}</span>
-          <TextInput value={pass()} onInput={setPass} autocomplete="off" />
+          <TextInput type="password" value={pass()} onInput={setPass} autocomplete="off" />
         </label>
         <div class="dlg-group">
           <Checkbox checked={newDir()} onChange={setNewDir} label={t('ops.to_new_dir')} />
