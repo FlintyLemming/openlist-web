@@ -3,7 +3,7 @@ import { createTypeahead, findByPrefix } from '~/lib/typeahead'
 import { dispatchSel, sel, selectedObjs, visibleObjs, visibleOrder } from '~/state/selection'
 import type { ActionId } from './actions'
 import { fileKeymap } from './keyboard'
-import type { FileViewApi } from './view'
+import { readmeSelection, type FileViewApi } from './view'
 
 /** Keydown handler for the file list: runs `fileKeymap` against the selection store and keeps the cursor in view. */
 export function createListKeys(o: { view: () => FileViewApi | undefined; open: (obj: Obj) => void; up: () => void; act: (id: ActionId) => void }) {
@@ -27,6 +27,10 @@ export function createListKeys(o: { view: () => FileViewApi | undefined; open: (
   return (e: KeyboardEvent) => {
     const r = fileKeymap(e, o.view()?.metrics())
     if (!r) return
+    const text = readmeSelection()
+    // Text selected (or clicked) in the header or readme: copying it, or selecting all, is the browser's business.
+    if (text && 'command' in r && (r.command === 'copy' || r.command === 'cut' || r.command === 'selectAll')) return
+    text?.removeAllRanges() // any other key the list takes moves the user back to the files
     if ('action' in r) {
       dispatchSel(r.action)
       if (r.action.t !== 'all' && r.action.t !== 'clear') reveal(sel().cursor)

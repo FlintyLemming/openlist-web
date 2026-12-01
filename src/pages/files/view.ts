@@ -41,6 +41,19 @@ const MODIFIERS = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'CapsL
 
 /** Where a tap toggles instead of opening: the check box and the space around it. */
 const CHECK_ZONE = '.ft-ck, .fg-ck'
+/** The folder's header and readme, inside the list's scroll area: their text belongs to the browser (copy, its menu). */
+const TEXT_BLOCK = '.rm-box'
+
+/**
+ * The page's text selection while it lies in the header or readme; a caret counts (a click there puts it there). The
+ * list leaves copy and select-all to the browser then.
+ */
+export function readmeSelection(): Selection | null {
+  const s = typeof getSelection === 'function' ? getSelection() : null
+  const n = s?.rangeCount ? s.anchorNode : null
+  const el = n && (n instanceof Element ? n : n.parentElement)
+  return el?.closest(TEXT_BLOCK) ? s : null
+}
 
 /**
  * Pointer, focus and keyboard behaviour shared by the table and the grid. `item` is the item element selector.
@@ -110,6 +123,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     onContextMenu(e: MouseEvent) {
       const t = e.target as Element
       if (t.closest('[role="columnheader"], .ft-head') || !props.onContextMenu) return // the header has its own menu
+      if (t.closest(TEXT_BLOCK)) return // Copy, Copy link address: the browser's menu
       if (!t.closest(item)) {
         e.preventDefault()
         props.onContextMenu(e, null)
@@ -125,6 +139,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
       if (e.button === 1) return // middle click opens the link in a new tab
       // Focus stays on the list: a focused link inside a recycled row would vanish on scroll.
       e.preventDefault()
+      readmeSelection()?.removeAllRanges() // kept by preventDefault, it would take the next Ctrl+C from the files
       focus()
     },
     onClick(e: MouseEvent) {

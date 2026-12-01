@@ -21,8 +21,11 @@ export function HeaderBlock(props: { d: DirData }) {
   )
 }
 
-async function fetchText(url: string): Promise<string> {
-  const r = await fetch(url, { headers: token() ? { Authorization: token() } : {} })
+/** `key` is the URL plus the file's size and date: a save or an overwrite keeps the URL (signs never expire). */
+async function fetchText(key: string): Promise<string> {
+  const url = key.slice(0, key.indexOf('\n'))
+  // /p answers without Cache-Control: the browser could otherwise hand back the text it had before the change.
+  const r = await fetch(url, { cache: 'no-cache', headers: token() ? { Authorization: token() } : {} })
   if (!r.ok) throw new Error(String(r.status))
   return r.text()
 }
@@ -31,12 +34,13 @@ async function fetchText(url: string): Promise<string> {
 export function ReadmeBlock(props: { d: DirData }) {
   const src = createMemo(() => readmeSource(props.d, props.d.allObjs, settingBool('readme_autorender')))
   // /p serves the text itself (no redirect to another origin); the listing's sign covers password-protected folders.
-  const url = () => {
+  const key = () => {
     const s = src()
     if (s?.kind !== 'file') return undefined
-    return proxyUrl({ apiBase: appConfig.apiBase, userBasePath: me()?.base_path ?? '/' }, joinPath(props.d.path, s.obj.name), s.obj.sign)
+    const url = proxyUrl({ apiBase: appConfig.apiBase, userBasePath: me()?.base_path ?? '/' }, joinPath(props.d.path, s.obj.name), s.obj.sign)
+    return `${url}\n${s.obj.size}\n${s.obj.modified}`
   }
-  const [fetched] = createResource(url, fetchText)
+  const [fetched] = createResource(key, fetchText)
   const text = () => {
     const s = src()
     return s?.kind === 'inline' ? s.text : (fetched() ?? '')
