@@ -1,20 +1,30 @@
 import { createEffect, For, on, Show, untrack } from 'solid-js'
-import { createStore } from 'solid-js/store'
+import { createStore, reconcile } from 'solid-js/store'
 import { fsDirs } from '~/api/fs'
 import { t } from '~/i18n'
 import { joinPath, normalizePath } from '~/lib/path'
 import { pwdVersion, storedPasswordFor } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
+import { onAccountReset } from '~/state/session'
 import { FileIcon } from './FileIcon'
 import { Icon } from './Icon'
 
 type Node = { names: string[]; status: 'loading' | 'ready' | 'failed' }
 const [nodes, setNodes] = createStore<Record<string, Node>>({})
+/** Bumped when the account changes: answers asked for before that are the previous account's and are dropped. */
+let epoch = 0
+
+onAccountReset(() => {
+  epoch++
+  setNodes(reconcile({}))
+})
 
 async function loadChildren(path: string): Promise<void> {
   if (nodes[path] && nodes[path]!.status !== 'failed') return
+  const mine = epoch
   setNodes(path, { names: [], status: 'loading' })
   const r = await fsDirs(path, storedPasswordFor(path))
+  if (mine !== epoch) return
   if (r.code === 200) setNodes(path, { names: (r.data ?? []).map((d) => d.name), status: 'ready' })
   else setNodes(path, { names: [], status: 'failed' })
 }
@@ -38,8 +48,9 @@ export async function reloadTree(paths: readonly string[], deep = false): Promis
       const n = nodes[p]
       if (!n) return
       if (p !== '/' && !prefs.expanded.includes(p)) return setNodes(p, undefined as never)
+      const mine = epoch
       const r = await fsDirs(p, storedPasswordFor(p))
-      if (r.code === 200) setNodes(p, { names: (r.data ?? []).map((d) => d.name), status: 'ready' })
+      if (r.code === 200 && mine === epoch) setNodes(p, { names: (r.data ?? []).map((d) => d.name), status: 'ready' })
     }),
   )
 }

@@ -5,7 +5,7 @@ import { t } from '~/i18n'
 import { resultObj } from '~/lib/search'
 import { toast } from '~/ui/Toast'
 import { storedPasswordFor } from './files'
-import { me } from './session'
+import { me, onAccountReset } from './session'
 
 export const SEARCH_PAGE = 100
 
@@ -84,4 +84,9 @@ export const search = createSearchStore({
   search: (o, signal) => fsSearch(o, signal),
   password: storedPasswordFor,
   base: () => me()?.base_path ?? '/',
+})
+
+onAccountReset(() => {
+  search.stop()
+  setFilterText('')
 })

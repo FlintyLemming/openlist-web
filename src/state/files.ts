@@ -3,10 +3,11 @@ import { fsList } from '~/api/fs'
 import type { Obj } from '~/api/types'
 import { isHidden, parseHideRules } from '~/lib/hide'
 import { joinPath, normalizePath } from '~/lib/path'
-import { readJSON, writeJSON } from '~/lib/storage'
+import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { t } from '~/i18n'
 import { toast } from '~/ui/Toast'
-import { setting, settingNum } from './session'
+import { warnNotKept } from './kept'
+import { onAccountReset, setting, settingNum } from './session'
 
 export type DirState =
   | { kind: 'loading' }
@@ -37,14 +38,27 @@ const [pwdVersion, setPwdVersion] = createSignal(0)
 /** Bumps whenever the password table changes, so views that failed can retry. */
 export { pwdVersion }
 
-const readPwds = (): Record<string, string> => readJSON<Record<string, string>>(PWD_KEY, {}, sessionStorage)
+/** The table when the browser will not keep it in sessionStorage (site data blocked): it lasts until a reload. */
+let memPwds: Record<string, string> | null = null
+const readPwds = (): Record<string, string> => memPwds ?? readJSON<Record<string, string>>(PWD_KEY, {}, 'session')
 
 export function setStoredPassword(path: string, pwd: string): void {
-  const m = readPwds()
+  const m = { ...readPwds() }
   const p = normalizePath(path)
   if (pwd) m[p] = pwd
   else delete m[p]
-  writeJSON(PWD_KEY, m, sessionStorage)
+  if (writeJSON(PWD_KEY, m, 'session')) memPwds = null
+  else {
+    memPwds = m
+    if (pwd) warnNotKept()
+  }
+  setPwdVersion((v) => v + 1)
+}
+
+/** Forgets every folder password of this tab. */
+export function clearStoredPasswords(): void {
+  memPwds = null
+  removeKey(PWD_KEY, 'session')
   setPwdVersion((v) => v + 1)
 }
 
@@ -224,7 +238,19 @@ export function createDirStore(deps: { list: typeof fsList; hideRules: () => Reg
     return first ? cache.get('/')?.allObjs.find((o) => o.name === first)?.mount_details : undefined
   }
 
-  return { state, data, open, loadMore, retry, submitPassword, invalidate, invalidateTree, mountDetails }
+  /** Forgets every listing (another account signed in): requests in flight are dropped, the next open starts afresh. */
+  function reset(): void {
+    ctrl?.abort()
+    ctrl = null
+    seq++
+    moreToken = null
+    cache.clear()
+    cur = { path: '/', page: 1 }
+    setData(null)
+    setState({ kind: 'loading' })
+  }
+
+  return { state, data, open, loadMore, retry, submitPassword, invalidate, invalidateTree, mountDetails, reset }
 }
 
 export const dir = createDirStore({
@@ -232,6 +258,11 @@ export const dir = createDirStore({
   // UI-only hiding for every user (spec 8.6); the backend enforces its own per-user rules.
   hideRules: () => parseHideRules(setting('hide_files')),
   pageSize: () => (setting('pagination_type') === 'all' ? 0 : settingNum('default_page_size', 30)),
+})
+
+onAccountReset(() => {
+  clearStoredPasswords()
+  dir.reset()
 })
 
 

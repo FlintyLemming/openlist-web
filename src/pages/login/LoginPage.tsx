@@ -2,10 +2,10 @@ import { createSignal, onCleanup, onMount, Show } from 'solid-js'
 import { loginHash, loginLdap } from '~/api/auth'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
-import { readJSON, writeJSON } from '~/lib/storage'
+import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { reboot } from '~/shell/bootstate'
 import { loc } from '~/state/router'
-import { isGuest, me, setToken, setting, settingBool } from '~/state/session'
+import { isGuest, me, resetAccount, setToken, setting, settingBool } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { Checkbox, Switch, TextInput } from '~/ui/Field'
 import { InfoBar } from '~/ui/Feedback'
@@ -29,7 +29,9 @@ export function LoginPage() {
   let otpEl: HTMLInputElement | undefined
   let passkeyAbort: AbortController | null = null
 
+  // A new sign-in starts clean: nothing the guest or a previous account left in this tab carries over.
   const finish = async (token: string) => {
+    resetAccount()
     setToken(token)
     await reboot()
     goRedirect(loc().query)
@@ -48,7 +50,7 @@ export function LoginPage() {
       const out = interpretLogin(resp)
       if (out.kind === 'ok') {
         if (remember()) writeJSON(USERNAME_KEY, username())
-        else localStorage.removeItem(USERNAME_KEY)
+        else removeKey(USERNAME_KEY)
         await finish(out.token)
       } else if (out.kind === 'need-otp') {
         setNeedOtp(true)
@@ -166,6 +168,7 @@ export function LoginPage() {
             href={appConfig.basePath === '/' ? '/' : appConfig.basePath}
             onClick={(e) => {
               e.preventDefault()
+              resetAccount()
               goRedirect(loc().query)
             }}
           >

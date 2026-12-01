@@ -9,6 +9,7 @@ import { sortObjs } from '~/lib/sort'
 import { dir } from './files'
 import { prefs } from './prefs'
 import { filterText, search } from './search'
+import { onAccountReset } from './session'
 
 const [sel, setSel] = createSignal<Sel>(emptySel)
 export { sel }
@@ -73,3 +74,8 @@ export const selectedObjs: Accessor<Obj[]> = derived.selected
 export function dispatchSel(a: SelAction): void {
   setSel((s) => reduceSel(s, a, visibleOrder()))
 }
+
+onAccountReset(() => {
+  pick = null
+  setSel(emptySel)
+})

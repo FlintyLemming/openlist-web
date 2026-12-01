@@ -3,7 +3,7 @@ import { initSetup, loginHash } from '~/api/auth'
 import { t } from '~/i18n'
 import { bootInfo, reboot } from '~/shell/bootstate'
 import { navigate } from '~/state/router'
-import { setToken, setting } from '~/state/session'
+import { resetAccount, setToken, setting } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { InfoBar } from '~/ui/Feedback'
 import { TextInput } from '~/ui/Field'
@@ -35,7 +35,10 @@ const valid = () => !!username() && password().length >= 4 && password() === con
       const r = await initSetup({ username: username(), password: password(), site_title: siteTitle() })
       if (r.code !== 200) return setError(r.message)
       const out = interpretLogin(await loginHash({ username: username(), password: await hashPassword(password()), otp_code: '' }))
-      if (out.kind === 'ok') setToken(out.token)
+      if (out.kind === 'ok') {
+        resetAccount()
+        setToken(out.token)
+      }
       await reboot()
       navigate(out.kind === 'ok' ? '/' : '/@login', { replace: true })
     } finally {

@@ -1,4 +1,5 @@
 import { createSignal } from 'solid-js'
+import { onAccountReset } from './session'
 
 export interface Clip {
   mode: 'copy' | 'cut'
@@ -17,3 +18,5 @@ export function setClip(v: Clip | null): void {
 export function clearClip(): void {
   setSignal(null)
 }
+
+onAccountReset(clearClip) // another account's paths mean nothing to the next one

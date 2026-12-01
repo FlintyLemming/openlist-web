@@ -6,6 +6,7 @@ import { t } from '~/i18n'
 import { basename, joinPath, normalizePath } from '~/lib/path'
 import { refreshDirs } from '~/pages/files/ops'
 import { storedPasswordFor } from './files'
+import { account, onAccountReset } from './session'
 
 export type UploadStatus = 'pending' | 'uploading' | 'backending' | 'done' | 'error' | 'canceled'
 
@@ -44,13 +45,21 @@ const messageOf = (e: unknown): string =>
 
 /**
  * The upload queue (spec §8.9): files wait in order and at most `max` upload at once. `onFinished(dir)` is called for each
- * folder whose listing an upload changed.
+ * folder whose listing an upload changed. An item only ever runs for the account that queued it (`account`, '' when
+ * nobody is signed in): it fails as "signed out" rather than start for nobody or for someone else.
  */
-export function createUploadQueue(deps: { uploadFn: UploadFn; onFinished: (dir: string) => void; passwordFor: (dir: string) => string; max?: number }) {
+export function createUploadQueue(deps: {
+  uploadFn: UploadFn
+  onFinished: (dir: string) => void
+  passwordFor: (dir: string) => string
+  account?: () => string
+  max?: number
+}) {
   const max = deps.max ?? MAX_CONCURRENT
+  const accountNow = deps.account ?? (() => '')
   const [state, setState] = createStore<{ items: UploadItem[] }>({ items: [] })
-  /** What an item needs to run again; `ctrl` belongs to its current attempt. */
-  const jobs = new Map<string, { file: File; o: { overwrite: boolean; asTask: boolean }; ctrl?: AbortController }>()
+  /** What an item needs to run again; `ctrl` belongs to its current attempt, `owner` is the account that queued it. */
+  const jobs = new Map<string, { file: File; o: { overwrite: boolean; asTask: boolean }; owner: string; ctrl?: AbortController }>()
   let seq = 0
 
   const find = (id: string) => state.items.find((i) => i.id === id)
@@ -64,6 +73,10 @@ export function createUploadQueue(deps: { uploadFn: UploadFn; onFinished: (dir: 
     for (const it of state.items) {
       if (running >= max) return
       if (it.status !== 'pending') continue
+      if (jobs.get(it.id)?.owner !== accountNow()) {
+        patch(it.id, { status: 'error', speed: 0, error: t('upload.signed_out') })
+        continue
+      }
       running++
       void run(it.id)
     }
@@ -103,7 +116,7 @@ export function createUploadQueue(deps: { uploadFn: UploadFn; onFinished: (dir: 
     const added = files.map(({ file, relPath }): UploadItem => {
       const id = `up${++seq}`
       const rel = normalizePath(relPath).slice(1)
-      jobs.set(id, { file, o: { overwrite: o.overwrite, asTask: o.asTask } })
+      jobs.set(id, { file, o: { overwrite: o.overwrite, asTask: o.asTask }, owner: accountNow() })
       return { id, name: basename(rel), relPath: rel, dir, size: file.size, status: 'pending', progress: 0, speed: 0 }
     })
     setState('items', (l) => [...l, ...added])
@@ -123,7 +136,7 @@ export function createUploadQueue(deps: { uploadFn: UploadFn; onFinished: (dir: 
   function retry(id: string, o?: { overwrite: boolean; asTask: boolean }): void {
     const it = find(id)
     const job = jobs.get(id)
-    if (!it || !job || (it.status !== 'error' && it.status !== 'canceled')) return
+    if (!it || !job || (it.status !== 'error' && it.status !== 'canceled') || job.owner !== accountNow()) return
     if (o) job.o = { overwrite: o.overwrite, asTask: o.asTask }
     patch(id, { status: 'pending', progress: 0, speed: 0, error: undefined })
     pump()
@@ -135,7 +148,15 @@ export function createUploadQueue(deps: { uploadFn: UploadFn; onFinished: (dir: 
     setState('items', (l) => l.filter((i) => isActive(i.status)))
   }
 
-  return { uploads, activeCount, enqueue, cancel, retry, clearFinished }
+  /** Stops every upload and forgets all items with their files (the account that queued them signed out). */
+  function reset(): void {
+    const running = [...jobs.values()]
+    jobs.clear()
+    setState('items', [])
+    for (const j of running) j.ctrl?.abort()
+  }
+
+  return { uploads, activeCount, enqueue, cancel, retry, clearFinished, reset }
 }
 
 /**
@@ -164,4 +185,7 @@ export const uploadQueue = createUploadQueue({
   uploadFn: uploadFile,
   onFinished: batchDirs((dirs) => refreshDirs(dirs)),
   passwordFor: storedPasswordFor,
+  account,
 })
+
+onAccountReset(uploadQueue.reset)

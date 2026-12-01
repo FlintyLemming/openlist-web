@@ -1,5 +1,5 @@
 import { createSignal } from 'solid-js'
-import { boot, logout } from '~/state/session'
+import { boot, logout, resetAccount } from '~/state/session'
 
 export type BootInfo = Awaited<ReturnType<typeof boot>>
 
@@ -13,8 +13,13 @@ export async function reboot(): Promise<BootInfo> {
   return r
 }
 
-/** Sign out, then re-run boot so `me` is the guest (or null on 401) and the gate matches it. */
+/**
+ * Sign out, then re-run boot so `me` is the guest (or null on 401) and the gate matches it. Everything the account left
+ * in this tab goes with it (spec §7.1): the next account, or the guest, starts clean.
+ */
 export async function signOut(): Promise<BootInfo> {
   await logout()
-  return reboot()
+  const r = await reboot()
+  resetAccount()
+  return r
 }

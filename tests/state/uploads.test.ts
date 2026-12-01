@@ -154,3 +154,45 @@ describe('batchDirs', () => {
     expect(run.mock.calls[1]).toEqual([['/a', '/b']])
   })
 })
+
+describe('upload queue across accounts (F28)', () => {
+  function owned() {
+    const c = controllable()
+    const who = { now: 'A' }
+    const q = createUploadQueue({ uploadFn: c.uploadFn, onFinished: vi.fn(), passwordFor: () => '', account: () => who.now, max: 1 })
+    return { ...c, q, who }
+  }
+
+  it('never starts or retries an item under another account than the one it was queued by', async () => {
+    const { q, uploadFn, fail, done, who } = owned()
+    q.enqueue(['a', 'b'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+    fail(0, 'boom')
+    who.now = '' // signed out (the token was refused)
+    await flush()
+    expect(uploadFn).toHaveBeenCalledTimes(1) // b did not start for nobody
+    expect(statuses(q)).toEqual(['error', 'error'])
+    expect(q.uploads()[1]!.error).toBe('已退出登录')
+    who.now = 'B'
+    q.retry(q.uploads()[0]!.id)
+    expect(uploadFn).toHaveBeenCalledTimes(1) // not as B either
+    who.now = 'A' // the same account signed in again
+    q.retry(q.uploads()[0]!.id)
+    expect(uploadFn).toHaveBeenCalledTimes(2)
+    done(1)
+    await flush()
+    expect(statuses(q)).toEqual(['done', 'error'])
+  })
+
+  it('reset stops running uploads and forgets every item and its file', async () => {
+    const { q, calls, who } = owned()
+    q.enqueue(['a', 'b'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+    q.reset()
+    expect(calls[0]!.h.signal.aborted).toBe(true)
+    expect(q.uploads()).toEqual([])
+    expect(q.activeCount()).toBe(0)
+    await flush()
+    q.retry('up1') // nothing left to run
+    who.now = 'A'
+    expect(calls).toHaveLength(1)
+  })
+})

@@ -4,7 +4,9 @@ import { loc, navigate } from '~/state/router'
 import { signOut } from './bootstate'
 import { isGuest, me } from '~/state/session'
 import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
+import { uploadQueue } from '~/state/uploads'
 import { Button, IconButton } from '~/ui/Button'
+import { confirmDialog } from '~/ui/Dialog'
 import { Icon } from '~/ui/Icon'
 import { openMenu, type MenuItem } from '~/ui/Menu'
 
@@ -38,11 +40,18 @@ function buildItems(): MenuItem[] {
       id: 'logout',
       label: t('user.logout'),
       icon: 'logout',
-      onSelect: () => {
-        void signOut().then(() => navigate('/@login'))
-      },
+      onSelect: () => void leave(),
     },
   ]
+}
+
+/** Signing out cancels the uploads still going (they must never run for the next account): ask first. */
+async function leave(): Promise<void> {
+  const n = uploadQueue.activeCount()
+  if (n > 0 && !(await confirmDialog({ title: t('user.logout'), message: t('upload.logout_msg', { n }), okText: t('user.logout'), danger: true }))) return
+  uploadQueue.reset()
+  await signOut()
+  navigate('/@login')
 }
 
 // Reads the resolved theme off <html> so 'system' mode flips to the opposite of what is shown.

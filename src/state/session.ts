@@ -1,8 +1,9 @@
-import { createSignal } from 'solid-js'
+import { batch, createSignal } from 'solid-js'
 import { appConfig } from '~/config'
 import { configureHttp } from '~/api/http'
 import { fetchInitStatus, fetchMe, fetchPublicSettings, logoutApi } from '~/api/auth'
 import type { User } from '~/api/types'
+import { warnNotKept } from './kept'
 import { navigate, loc, route } from './router'
 
 export enum Perm {
@@ -60,7 +61,7 @@ export function setToken(t: string): void {
   try {
     localStorage.setItem(TOKEN_KEY, t)
   } catch {
-    // storage unavailable: keep in memory only
+    warnNotKept() // storage unavailable: kept in memory only, until a reload
   }
 }
 export function clearToken(): void {
@@ -79,20 +80,60 @@ export const can = (p: Perm): boolean => {
   return !!u && hasPerm(u, p)
 }
 
-function onUnauthorized(): void {
+const resetters: (() => void)[] = []
+
+/** Registers client state that belongs to the signed-in account: it is dropped whenever the account changes. */
+export function onAccountReset(fn: () => void): void {
+  resetters.push(fn)
+}
+
+/**
+ * Drops what the account signed in so far left behind (folder passwords, cached listings, the folder tree, clipboard,
+ * selection, search, uploads), so the next account starts clean. In one batch: whatever is still on screen re-fetches
+ * only after everything is gone.
+ */
+export function resetAccount(): void {
+  batch(() => {
+    for (const fn of resetters) fn()
+  })
+}
+
+/** Who the client state belongs to; '' while nobody is signed in (a guest counts as an account). */
+export const account = (): string => {
+  const u = me()
+  if (!u || (u.role !== ROLE_GUEST && !token())) return ''
+  return `${u.id}\n${u.username}\n${u.base_path}`
+}
+
+/** The token was refused: go to the login page (except from the open pages), then drop the account's state. */
+function signedOut(): void {
   clearToken()
   setMe(null)
   const name = route().name
-  if (name === 'login' || name === 'init' || name === 'share') return
-  const l = loc()
-  const search = l.query.toString()
-  navigate('/@login', { query: { redirect: l.path + (search ? '?' + search : '') } })
+  if (name !== 'login' && name !== 'init' && name !== 'share') {
+    const l = loc()
+    const search = l.query.toString()
+    navigate('/@login', { query: { redirect: l.path + (search ? '?' + search : '') } })
+  }
+  resetAccount() // after leaving the page, so nothing on it re-fetches for nobody
+}
+
+function onUnauthorized(): void {
+  signedOut()
 }
 
 configureHttp({ apiBase: appConfig.apiBase, getToken: token, onUnauthorized })
 
 export async function boot(): Promise<{ initialized: boolean; meStatus: 'ok' | 'unauthorized' | 'error'; error?: string }> {
-  const [s, init, m] = await Promise.all([fetchPublicSettings(), fetchInitStatus(), fetchMe()])
+  const [s, init, first] = await Promise.all([fetchPublicSettings(), fetchInitStatus(), fetchMe()])
+  let m = first
+  if (m.code === 401 && token()) {
+    // A refused token (expired, or every token after a backend restart) is cleared (spec §3.4), with what its account
+    // left in this tab; asking again without it gets the guest where guests may browse (spec §7.3).
+    clearToken()
+    resetAccount()
+    m = await fetchMe()
+  }
   let error: string | undefined
   if (s.code === 200 && s.data) setSettings(s.data)
   // 503 means storages are still loading (spec 7.3): proceed with empty settings, not an error.

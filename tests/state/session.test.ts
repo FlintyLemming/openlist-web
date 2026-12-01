@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { boot, clearToken, hasPerm, isAdmin, isGuest, Perm, setting, settingBool, settingNum, setToken, token } from '~/state/session'
+import { boot, clearToken, hasPerm, isAdmin, isGuest, onAccountReset, Perm, setting, settingBool, settingNum, setToken, token } from '~/state/session'
 import { initRouter, loc, navigate, route } from '~/state/router'
 import { get } from '~/api/http'
 
@@ -111,5 +111,43 @@ describe('token and 401 handling', () => {
     await get('/fs/list')
     expect(loc().path).toBe('/@login')
     expect(loc().query.get('redirect')).toBeNull()
+  })
+})
+
+describe('boot with a token the backend refuses (F03, F50)', () => {
+  const GUEST = { id: 2, username: 'guest', base_path: '/', role: 1, permission: 0, disabled: false }
+  /** /me answers 401 to any token (a restart invalidated them all); without one it is the guest, or 401 when disabled. */
+  function backend(guest: boolean) {
+    const f = vi.fn(async (url: string, init?: RequestInit) => {
+      const path = new URL(url).pathname.replace(/^.*\/api/, '')
+      const auth = (init?.headers as Record<string, string> | undefined)?.Authorization
+      const body = path === '/me'
+        ? auth ? { code: 401, message: 'token is invalidated', data: null } : guest ? ok(GUEST) : { code: 401, message: 'Guest user is disabled, login please', data: null }
+        : path === '/public/init_status' ? ok({ initialized: true }) : ok({})
+      return new Response(JSON.stringify(body))
+    })
+    vi.stubGlobal('fetch', f)
+    return f
+  }
+
+  it('clears the token, drops the account state and comes back as the guest', async () => {
+    const dropped = vi.fn()
+    onAccountReset(dropped)
+    setToken('stale')
+    const f = backend(true)
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'ok' })
+    expect(isGuest()).toBe(true)
+    expect(token()).toBe('')
+    expect(localStorage.getItem('token')).toBeNull()
+    expect(dropped).toHaveBeenCalled()
+    expect(f.mock.calls.filter((c) => String(c[0]).endsWith('/api/me'))).toHaveLength(2)
+  })
+
+  it('reports unauthorized when the guest is disabled, with the token gone (no loop on reload)', async () => {
+    setToken('stale')
+    backend(false)
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'unauthorized' })
+    expect(token()).toBe('')
+    expect(await boot()).toEqual({ initialized: true, meStatus: 'unauthorized' })
   })
 })
