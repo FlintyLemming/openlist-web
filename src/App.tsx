@@ -5,6 +5,7 @@ import { UploadPanel } from '~/pages/files/upload/UploadPanel'
 import { InitPage } from '~/pages/login/InitPage'
 import { LoginPage } from '~/pages/login/LoginPage'
 import { bootInfo, reboot } from '~/shell/bootstate'
+import { lazyPage } from '~/shell/LazyPage'
 import { navItems, transferRedirect } from '~/shell/nav'
 import { Relogin } from '~/shell/Relogin'
 import { TopBar } from '~/shell/TopBar'
@@ -16,6 +17,7 @@ import { Button } from '~/ui/Button'
 import { InfoBar } from '~/ui/Feedback'
 
 const OPEN_ROUTES: RouteName[] = ['login', 'init', 'share']
+const TransferPage = lazyPage<{ sub: string }>(() => import('~/pages/transfer/TransferPage'))
 
 function Placeholder(props: { children: JSX.Element }) {
   return <div class="app-placeholder">{props.children}</div>
@@ -85,8 +87,13 @@ export function App() {
             <FilePage />
           </Shell>
         </Match>
+        <Match when={route().name === 'transfer'}>
+          <Shell active="transfer">
+            <TransferPage sub={route().params.sub ?? ''} />
+          </Shell>
+        </Match>
         <Match when={true}>
-          <Shell active={route().name === 'transfer' ? 'transfer' : route().name === 'manage' ? 'manage' : 'files'}>
+          <Shell active={route().name === 'manage' ? 'manage' : 'files'}>
             <Placeholder>{t('app.coming_soon')}</Placeholder>
           </Shell>
         </Match>

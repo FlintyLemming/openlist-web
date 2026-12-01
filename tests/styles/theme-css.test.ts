@@ -34,7 +34,7 @@ const hex = (t: Record<string, string>, k: string) => {
 describe('dark theme contrast (spec §6.1 starting values, tuned)', () => {
   it('text tokens reach 4.5:1 on every dark surface text sits on', () => {
     const low: string[] = []
-    for (const text of ['t1', 't2', 't3', 'sel-text', 'blue', 'danger'])
+    for (const text of ['t1', 't2', 't3', 'sel-text', 'blue', 'danger', 'teal', 'ok'])
       for (const bg of ['canvas', 'panel', 'head', 'ctl', 'hover']) {
         const c = contrast(hex(dark, text), hex(dark, bg))
         if (c < 4.5) low.push(`${text} on ${bg}: ${c.toFixed(2)}`)

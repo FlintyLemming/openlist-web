@@ -46,6 +46,7 @@ describe('Toolbar on a phone (spec §15)', () => {
     render(() => <Toolbar open={vi.fn()} />)
     expect(buttons()).toEqual(['上传', '新增', '下载', '重命名', '复制到', '移动到', '删除', '更多', '列表', '网格', '视图选项'])
     expect(screen.getByRole('button', { name: '更多' }).classList.contains('icon-btn')).toBe(false)
+    expect(screen.getByRole('group', { name: '视图' })).toBeTruthy()
   })
 
   it('keeps only 上传, 新增 and an icon-only ⋯', () => {

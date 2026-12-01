@@ -1,3 +1,5 @@
+import { zhTransfer } from './zh-CN.transfer'
+
 export const zh = {
   'type.folder': '文件夹',
   'type.file': '文件',
@@ -75,6 +77,9 @@ export const zh = {
   'init.submit': '完成初始化',
   'app.load_failed': '加载失败',
   'app.coming_soon': '此页面将在后续版本提供',
+  'app.page_failed': '页面加载失败',
+  'app.page_failed_hint': '可能是网络中断，或网站刚刚更新',
+  'app.reload': '重新加载',
   'files.root': '全部文件',
   'files.back': '后退',
   'files.forward': '前进',
@@ -266,4 +271,5 @@ export const zh = {
   'viewer.player_android': '安卓系统播放器',
   'viewer.view_failed': '无法打开查看器',
   'viewer.failed_hint': '可能是网络中断，或网站刚刚更新：刷新页面后再试',
+  ...zhTransfer,
 } as const

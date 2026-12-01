@@ -179,6 +179,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
         </Show>
         <span class="sp" />
         <Segmented
+          label={t('tool.view')}
           value={prefs.view}
           items={[
             { value: 'list', icon: 'list', title: t('view.list') },

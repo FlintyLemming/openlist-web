@@ -76,6 +76,8 @@
   --hover: #242f3c;
   --blue: #3a9dfa;
   --danger: #f26d71; /* text and outlines; the spec's red is 3.5:1 on dark surfaces */
+  --teal: #2fbfb8;
+  --ok: #3cc47a;
   /* Fills keep the light theme's colours so white text stays readable (white on #3a9dfa is 2.8:1); hover and press
      darken them as in the light theme, never lighten (a lighter fill would read worse). */
   --blue-fill: #057feb;

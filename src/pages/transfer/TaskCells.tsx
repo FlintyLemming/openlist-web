@@ -1,0 +1,227 @@
+import { Show } from 'solid-js'
+import { appConfig } from '~/config'
+import { t, type DictKey } from '~/i18n'
+import { formatClock, formatPair, formatSize } from '~/lib/format'
+import { etaParts } from '~/lib/speed'
+import { phaseOf } from '~/lib/task-state'
+import { hrefFor, navigate } from '~/state/router'
+import { uploadQueue } from '~/state/uploads'
+import { ProgressBar } from '~/ui/Feedback'
+import { Icon } from '~/ui/Icon'
+import { groupBytes, localView, stateView, type Dest, type GroupRow, type StateView, type TaskRow } from './rows'
+
+export interface SpeedInfo {
+  speed: number
+  eta: number | null
+}
+
+function formatEta(seconds: number | null): string {
+  if (seconds === null || !Number.isFinite(seconds)) return '—'
+  const p = etaParts(seconds)
+  return t(`task.eta_${p.key}` as DictKey, { a: p.a, b: p.b })
+}
+
+function formatElapsed(start: string | null, end: string | null): string {
+  if (!start || !end) return '—'
+  const ms = Date.parse(end) - Date.parse(start)
+  if (!Number.isFinite(ms) || ms < 0) return '—'
+  return formatClock(Math.round(ms / 1000))
+}
+
+function formatSpeed(bps: number): string {
+  return bps > 0 ? `${formatSize(bps)}/s` : '—'
+}
+
+function StateCell(props: { view: StateView; title?: string }) {
+  return (
+    <div class="ft-c" role="gridcell">
+      <span class={`st ${props.view.tone}`} title={props.title}>
+        <Show when={props.view.icon}>{(ico) => <Icon name={ico()} size={12} />}</Show>
+        {t(props.view.label)}
+      </span>
+    </div>
+  )
+}
+
+function DestCell(props: { dest: Dest; done: boolean }) {
+  const onClick = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (props.dest.path) navigate(props.dest.path)
+  }
+  return (
+    <div class="ft-c m" role="gridcell">
+      <Show
+        when={props.done && props.dest.path}
+        fallback={<span title={props.dest.text}>{props.dest.text || '—'}</span>}
+      >
+        {(p) => (
+          <a class="tt-lk" href={hrefFor(appConfig.basePath, p())} tabindex="-1" title={props.dest.text} onClick={onClick}>
+            {props.dest.text}
+          </a>
+        )}
+      </Show>
+    </div>
+  )
+}
+
+export function TaskRowCells(props: { row: TaskRow; speed: SpeedInfo; admin: boolean }) {
+  const tk = () => props.row.task
+  const view = () => stateView(props.row.type, tk())
+  const st = () => tk().state
+  const phase = () => phaseOf(st())
+  const isWaiting = () => st() === 0 || st() === 8 || st() === 9
+  const pct = () => (st() === 2 ? 100 : Math.min(100, Math.max(0, Math.round(tk().progress))))
+
+  const sizeText = () => {
+    const total = tk().total_bytes
+    if (!Number.isFinite(total) || total <= 0) return '—'
+    if (phase() === 'finished') return formatSize(total)
+    if (isWaiting()) return '—'
+    return formatPair((tk().progress / 100) * total, total)
+  }
+
+  return (
+    <>
+      <StateCell view={view()} title={phase() === 'running' ? tk().status || undefined : undefined} />
+      <div class="ft-c" role="gridcell">
+        <Show
+          when={phase() !== 'failed'}
+          fallback={
+            <span class="tt-err" title={tk().error}>
+              {tk().error || t('task.st_failed')}
+            </span>
+          }
+        >
+          <Show
+            when={!isWaiting()}
+            fallback={<span class="tt-m">—</span>}
+          >
+            <div class="tt-pb">
+              <ProgressBar value={pct()} tone={view().bar} label={props.row.name} />
+              <span class="p">{pct()}%</span>
+            </div>
+          </Show>
+        </Show>
+      </div>
+      <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
+      <div class="ft-c m r" role="gridcell">
+        <Show
+          when={st() === 2}
+          fallback={phase() === 'running' && !isWaiting() ? formatEta(props.speed.eta) : '—'}
+        >
+          <span title={t('task.elapsed')}>{formatElapsed(tk().start_time, tk().end_time)}</span>
+        </Show>
+      </div>
+      <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+      <DestCell dest={props.row.dest} done={st() === 2} />
+      <Show when={props.admin}>
+        <div class="ft-c m" role="gridcell">{tk().creator || '—'}</div>
+      </Show>
+    </>
+  )
+}
+
+export function GroupRowCells(props: { row: GroupRow; speed: SpeedInfo; admin: boolean }) {
+  const view = () => stateView('offline_download_transfer', { state: props.row.state, status: '' })
+  const bytes = () => groupBytes(props.row.members)
+  const pct = () => {
+    const b = bytes()
+    if (b.total > 0) return Math.min(100, Math.max(0, Math.round((b.sent / b.total) * 100)))
+    return Math.round((props.row.done / Math.max(1, props.row.total)) * 100)
+  }
+  const sizeText = () => {
+    const b = bytes()
+    if (b.total <= 0) return '—'
+    if (props.row.state === 2 || props.row.state === 4) return formatSize(b.total)
+    return formatPair(b.sent, b.total)
+  }
+  const creator = () => props.row.members[0]?.task.creator || '—'
+
+  return (
+    <>
+      <StateCell view={view()} />
+      <div class="ft-c" role="gridcell">
+        <Show
+          when={props.row.state !== 0}
+          fallback={<span class="tt-m">—</span>}
+        >
+          <div class="tt-pb">
+            <ProgressBar value={pct()} tone={view().bar} label={props.row.name} />
+            <span class="p">
+              {props.row.done}/{props.row.total}
+            </span>
+          </div>
+        </Show>
+      </div>
+      <div class="ft-c m r" role="gridcell">{formatSpeed(props.speed.speed)}</div>
+      <div class="ft-c m r" role="gridcell">{props.row.state === 1 ? formatEta(props.speed.eta) : '—'}</div>
+      <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+      <DestCell dest={props.row.dest} done={props.row.state === 2} />
+      <Show when={props.admin}>
+        <div class="ft-c m" role="gridcell">{creator()}</div>
+      </Show>
+    </>
+  )
+}
+
+export function LocalRowCells(props: { id: string; admin: boolean }) {
+  const item = () => uploadQueue.uploads().find((u) => u.id === props.id)
+  const view = () => localView(item()?.status ?? 'pending')
+  const pct = () => {
+    const it = item()
+    if (!it) return 0
+    if (it.status === 'done' || it.status === 'backending') return 100
+    return Math.min(100, Math.max(0, Math.round(it.progress)))
+  }
+  const eta = () => {
+    const it = item()
+    if (!it || it.status !== 'uploading' || it.speed <= 0 || it.size <= 0) return null
+    return Math.max(0, (it.size * (1 - it.progress / 100)) / it.speed)
+  }
+  const sizeText = () => {
+    const it = item()
+    if (!it || it.size <= 0) return '—'
+    if (it.status === 'done' || it.status === 'canceled') return formatSize(it.size)
+    return formatPair((it.progress / 100) * it.size, it.size)
+  }
+  const dest = (): Dest => {
+    const d = item()?.dir ?? ''
+    return { text: d === '/' ? '/' : d.replace(/^\/+/, ''), path: d || null }
+  }
+
+  return (
+    <Show when={item()}>
+      {(it) => (
+        <>
+          <StateCell view={view()} />
+          <div class="ft-c" role="gridcell">
+            <Show
+              when={it().status !== 'error'}
+              fallback={
+                <span class="tt-err" title={it().error ?? ''}>
+                  {it().error || t('task.st_failed')}
+                </span>
+              }
+            >
+              <Show when={it().status !== 'pending'} fallback={<span class="tt-m">—</span>}>
+                <div class="tt-pb">
+                  <ProgressBar value={pct()} tone={view().bar} label={it().name} />
+                  <span class="p">{pct()}%</span>
+                </div>
+              </Show>
+            </Show>
+          </div>
+          <div class="ft-c m r" role="gridcell">{it().status === 'uploading' ? formatSpeed(it().speed) : '—'}</div>
+          <div class="ft-c m r" role="gridcell">{formatEta(eta())}</div>
+          <div class="ft-c m r" role="gridcell">{sizeText()}</div>
+          <DestCell dest={dest()} done={it().status === 'done'} />
+          <Show when={props.admin}>
+            <div class="ft-c m" role="gridcell">—</div>
+          </Show>
+        </>
+      )}
+    </Show>
+  )
+}

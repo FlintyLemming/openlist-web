@@ -1,4 +1,5 @@
 import type { zh } from './zh-CN'
+import { enTransfer } from './en.transfer'
 
 export const en: Record<keyof typeof zh, string> = {
   'type.folder': 'Folder',
@@ -77,6 +78,9 @@ export const en: Record<keyof typeof zh, string> = {
   'init.submit': 'Finish setup',
   'app.load_failed': 'Failed to load',
   'app.coming_soon': 'This page is coming in a later release',
+  'app.page_failed': 'Could not load this page',
+  'app.page_failed_hint': 'The connection may have dropped, or the site was just updated',
+  'app.reload': 'Reload',
   'files.root': 'All files',
   'files.back': 'Back',
   'files.forward': 'Forward',
@@ -268,4 +272,5 @@ export const en: Record<keyof typeof zh, string> = {
   'viewer.player_android': 'System player (Android)',
   'viewer.view_failed': 'Could not open the viewer',
   'viewer.failed_hint': 'The connection may have dropped, or the site was just updated: reload the page and try again',
+  ...enTransfer,
 }

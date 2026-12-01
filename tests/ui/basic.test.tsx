@@ -52,6 +52,22 @@ describe('buttons and segments', () => {
     expect(getByRole('button', { name: '网格' }).getAttribute('aria-pressed')).toBe('true')
     expect(getByRole('button', { name: '列表' }).getAttribute('aria-pressed')).toBe('false')
   })
+  it('Segmented shows counts and is named', () => {
+    const { getByRole } = render(() => (
+      <Segmented
+        label="任务筛选"
+        value="failed"
+        items={[
+          { value: 'all', label: '全部', count: 6 },
+          { value: 'failed', label: '失败', count: 3 },
+        ]}
+        onChange={() => {}}
+      />
+    ))
+    expect(getByRole('group', { name: '任务筛选' })).toBeTruthy()
+    const btn = getByRole('button', { name: '失败3' })
+    expect(btn.querySelector('.n')!.textContent).toBe('3')
+  })
 })
 
 describe('fields', () => {

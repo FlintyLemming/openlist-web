@@ -1,0 +1,192 @@
+/* Transfer center layout, sidebar, task table, status badges, and lazy-page error card. */
+.tr {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.tr-side {
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+}
+.tr-sh {
+  font-size: 12px;
+  color: var(--t3);
+  padding: 10px 8px 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tr-side .ti {
+  text-decoration: none;
+}
+.tr-side .ti .icon {
+  color: var(--t2);
+}
+.tr-side .ti.on .icon {
+  color: var(--sel-text);
+}
+.tr-side .ti .n {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+.tr-side .ti.on .n {
+  color: var(--sel-text);
+}
+
+.tr-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+}
+.tr-bar {
+  border-bottom: 1px solid var(--line2);
+}
+
+.seg-item .n {
+  font-size: 11.5px;
+  color: var(--t3);
+  font-variant-numeric: tabular-nums;
+}
+.seg-item.on .n {
+  color: var(--sel-text);
+}
+
+/* Task table */
+.tt-row.done {
+  color: var(--t3);
+}
+.tt-row.sub .tt-nm {
+  padding-left: 34px;
+}
+.tt-nm {
+  gap: 6px;
+}
+.tt-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tt-cnt {
+  color: var(--t3);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.tt-exp {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--t3);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.tt-exp:hover {
+  color: var(--t1);
+}
+
+.st {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 500;
+}
+.st.dl {
+  color: var(--blue);
+}
+.st.tr {
+  color: var(--teal);
+}
+.st.wait {
+  color: var(--t3);
+}
+.st.err {
+  color: var(--danger);
+}
+.st.ok {
+  color: var(--ok);
+}
+.st.off {
+  color: var(--t3);
+}
+
+.tt-pb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tt-pb .p {
+  width: 36px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 12px;
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+.tt-err {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--danger);
+}
+.tt-m {
+  color: var(--t2);
+}
+.tt-lk {
+  color: var(--blue);
+  text-decoration: none;
+}
+.tt-lk:hover {
+  text-decoration: underline;
+}
+.tt-empty {
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--t3);
+  font-size: 13px;
+}
+.tt-stat-err {
+  color: var(--danger);
+}
+
+/* Inline action buttons for failed rows (Task 19) */
+.tt-acts {
+  grid-column: span 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.tt-acts .btn {
+  height: 22px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* Lazy page error card */
+.tr-lazy-card {
+  max-width: 360px;
+  padding: 20px 24px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+  text-align: center;
+}
+.tr-lazy-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.tr-lazy-hint {
+  font-size: 12.5px;
+  color: var(--t3);
+}

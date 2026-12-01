@@ -31,6 +31,7 @@ describe('English plurals', () => {
     expect(t('status.selected_only_dirs', { n: 1, k: 1 })).toBe('1 selected (including 1 folder)')
     expect(t('status.selected_dirs', { n: 3, size: '2 KB', k: 1 })).toBe('3 selected (2 KB, including 1 folder)')
     expect(t('status.selected_dirs', { n: 3, size: '1 KB', k: 2 })).toBe('3 selected (1 KB, including 2 folders)')
+    expect(t('task.group_files', { n: 1 })).toBe('· 1 file')
   })
 
   it('the status bar (which bolds the numbers itself) is singular too', async () => {
