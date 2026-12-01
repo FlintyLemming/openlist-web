@@ -1,5 +1,7 @@
+import { Show } from 'solid-js'
 import { t } from '~/i18n'
 import type { Filter } from '~/lib/task-state'
+import { Perm, permBit } from '~/state/session'
 import { Button, IconButton } from '~/ui/Button'
 import { openMenuFrom, type MenuItem } from '~/ui/Menu'
 import { Segmented } from '~/ui/Segmented'
@@ -33,6 +35,17 @@ export function TaskToolbar(props: TaskToolbarProps) {
 
   return (
     <div class="bar2 tr-bar" role="toolbar" aria-label={t('transfer.toolbar')}>
+      <Show when={permBit(Perm.OfflineDownload)}>
+        <Button
+          variant="primary"
+          icon="plus"
+          onMouseDown={keepFocus}
+          onClick={() => void import('./NewDownloadDialog').then((m) => m.newDownloadDialog())}
+        >
+          {t('offline.new')}
+        </Button>
+        <span class="vsep" />
+      </Show>
       <Button icon="retry" disabled={!props.canRetry} onMouseDown={keepFocus} onClick={props.onRetry}>
         {t('task.retry')}
       </Button>

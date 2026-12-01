@@ -34,6 +34,8 @@ describe('English plurals', () => {
     expect(t('task.group_files', { n: 1 })).toBe('· 1 file')
     expect(t('task.skipped', { n: 1 })).toBe('1 task skipped (not applicable)')
     expect(t('task.delete_msg', { n: 1 })).toBe('Delete 1 task record? Downloaded files are not affected.')
+    expect(t('offline.added', { n: 1 })).toBe('Added 1 download')
+    expect(t('offline.recognized', { n: 1, kinds: 'HTTP 1' })).toBe('1 link: HTTP 1')
   })
 
   it('the status bar (which bolds the numbers itself) is singular too', async () => {
@@ -50,7 +52,7 @@ describe('English plurals', () => {
   })
 
   it('every plural form in either dictionary is resolved: no {x|…|…} reaches the screen', async () => {
-    const params = { n: 1, k: 1, done: 1, total: 1, size: '1 KB', name: 'a', msg: 'm', p: 1, free: '1 KB', cur: 'a', next: 'b', enc: 'GBK', dir: '/' }
+    const params = { n: 1, k: 1, done: 1, total: 1, size: '1 KB', name: 'a', msg: 'm', p: 1, free: '1 KB', cur: 'a', next: 'b', enc: 'GBK', dir: '/', kinds: 'HTTP 1' }
     for (const l of ['en', 'zh-CN'] as const) {
       await setLocale(l)
       for (const k of Object.keys(l === 'en' ? en : zh) as DictKey[]) {

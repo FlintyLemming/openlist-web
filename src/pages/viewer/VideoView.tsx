@@ -86,7 +86,7 @@ export function VideoView(props: { ctx: ViewCtx }) {
       <Tools at={ctx.tools}>
         <Show when={!failed() && subs.files.length}>
           <span title={t('viewer.subtitles')}>
-            <Select value={subs.pick()} options={subs.options()} onChange={subs.setPick} />
+            <Select aria-label={t('viewer.subtitles')} value={subs.pick()} options={subs.options()} onChange={subs.setPick} />
           </span>
         </Show>
         <ToolButton

@@ -94,6 +94,12 @@ describe('fields', () => {
     expect(onChange).toHaveBeenCalledWith('c')
     expect(select.value).toBe('b') // controlled: the parent did not accept the change
   })
+  it('Select takes a name', () => {
+    const options = [{ value: 'a', label: 'A' }]
+    const { getByRole } = render(() => <Select aria-label="临时文件" id="tmp" value="a" options={options} onChange={() => {}} />)
+    const sel = getByRole('combobox', { name: '临时文件' })
+    expect(sel.id).toBe('tmp')
+  })
   it('Checkbox reports the toggle but stays controlled', () => {
     const onChange = vi.fn()
     const { getByRole } = render(() => <Checkbox checked={false} onChange={onChange} label="覆盖同名文件" />)

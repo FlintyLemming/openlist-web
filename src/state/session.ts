@@ -85,6 +85,11 @@ export const can = (p: Perm): boolean => {
   const u = me()
   return !!u && hasPerm(u, p)
 }
+/** Raw permission bit of the current user (even for admins: backend checks OfflineDownload and Share bits directly). */
+export const permBit = (p: Perm): boolean => {
+  const u = me()
+  return !!u && ((u.permission >> p) & 1) === 1
+}
 
 const resetters: (() => void)[] = []
 

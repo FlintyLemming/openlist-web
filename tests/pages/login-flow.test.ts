@@ -1,9 +1,16 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { acceptSsoMessage, hashPassword, interpretLogin, redirectTarget } from '~/pages/login/flow'
+
+afterEach(() => vi.unstubAllGlobals())
 
 describe('login flow', () => {
   it('hashes the password like the backend expects', async () => {
+    expect(await hashPassword('admin')).toBe('6fcb57cd10b2c11d765dcf16148d99130afd895082af83725ee8bb181b1d2b0f')
+  })
+
+  it('hashes without crypto.subtle (a plain-HTTP LAN address)', async () => {
+    vi.stubGlobal('crypto', {})
     expect(await hashPassword('admin')).toBe('6fcb57cd10b2c11d765dcf16148d99130afd895082af83725ee8bb181b1d2b0f')
   })
 

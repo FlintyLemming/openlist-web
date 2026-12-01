@@ -148,7 +148,7 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
             />
           </Show>
           <span class="vw-enc" title={t('viewer.encoding')}>
-            <Select value={encoding()} options={ENCODINGS.map((e) => ({ value: e.value, label: e.label }))} disabled={status() !== 'ready'} onChange={(v) => void reread(v)} />
+            <Select aria-label={t('viewer.encoding')} value={encoding()} options={ENCODINGS.map((e) => ({ value: e.value, label: e.label }))} disabled={status() !== 'ready'} onChange={(v) => void reread(v)} />
           </span>
           <Show when={ctx.writable() && editing()}>
             <ToolButton icon="check" label={t('viewer.save')} text disabled={!dirty() || busy()} onClick={() => void save()} />

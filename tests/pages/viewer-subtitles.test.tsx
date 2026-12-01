@@ -19,7 +19,7 @@ import { toasts } from './media/mocks'
 
 describe('subtitles', () => {
   const track = () => document.querySelector('track') as HTMLTrackElement | null
-  const pick = () => screen.getByRole('combobox') as HTMLSelectElement
+  const pick = () => screen.getByRole('combobox', { name: '字幕' }) as HTMLSelectElement
 
   it('shows the Chinese one by default, read through /p with the token and decoded as GB18030', async () => {
     show('/a/ep.mp4')

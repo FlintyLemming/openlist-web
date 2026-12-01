@@ -226,7 +226,7 @@ export function Viewer(props: ViewerProps) {
             </Show>
             <div ref={tools} class="vw-tools" />
             <Show when={kind() === 'iframe' ? iframes().length > 1 : iframes().length > 0}>
-              <Select value={pick() === null ? BUILTIN : String(pick())} options={selectOpts()} onChange={(v) => void choose(v)} />
+              <Select aria-label={t('viewer.preview_by')} value={pick() === null ? BUILTIN : String(pick())} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
             <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
           </div>

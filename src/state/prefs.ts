@@ -1,4 +1,5 @@
 import { createStore } from 'solid-js/store'
+import { DELETE_POLICIES, type DeletePolicy } from '~/api/offline'
 import { readJSON, writeJSON } from '~/lib/storage'
 import type { SortKey, SortState } from '~/lib/sort'
 
@@ -14,6 +15,8 @@ export interface Prefs {
   uploadAsTask: boolean
   expanded: string[]
   readmeCollapsed: boolean
+  offlineTool: string
+  offlinePolicy: DeletePolicy
 }
 
 const KEY = 'olw.prefs'
@@ -36,6 +39,8 @@ export const defaultPrefs = (): Prefs => ({
   uploadAsTask: false,
   expanded: [],
   readmeCollapsed: false,
+  offlineTool: '',
+  offlinePolicy: 'delete_on_upload_succeed',
 })
 
 type Raw = Record<string, unknown>
@@ -68,6 +73,8 @@ export function readPrefs(saved: unknown): Prefs {
     uploadAsTask: bool(s.uploadAsTask, d.uploadAsTask),
     expanded: Array.isArray(s.expanded) ? s.expanded.filter((p): p is string => typeof p === 'string') : d.expanded,
     readmeCollapsed: bool(s.readmeCollapsed, d.readmeCollapsed),
+    offlineTool: typeof s.offlineTool === 'string' ? s.offlineTool : d.offlineTool,
+    offlinePolicy: oneOf(s.offlinePolicy, DELETE_POLICIES, d.offlinePolicy),
   }
 }
 

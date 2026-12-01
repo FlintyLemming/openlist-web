@@ -1,13 +1,17 @@
 import type { Resp } from '~/api/http'
 import type { DictKey } from '~/i18n'
+import { sha256Sync } from '~/lib/sha256'
 import type { IconName } from '~/ui/Icon'
 import { navigate, parseLocation } from '~/state/router'
 
 const SALT = '-https://github.com/alist-org/alist'
 
 export async function hashPassword(pwd: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pwd + SALT))
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
+  const data = new TextEncoder().encode(pwd + SALT)
+  const bytes = globalThis.crypto?.subtle
+    ? new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', data))
+    : sha256Sync(data)
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export type LoginOutcome =

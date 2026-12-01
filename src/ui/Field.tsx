@@ -39,10 +39,14 @@ export function Select(props: {
   options: { value: string; label: string }[]
   onChange: (value: string) => void
   disabled?: boolean
+  'aria-label'?: string
+  id?: string
 }) {
   return (
     <span class="select">
       <select
+        id={props.id}
+        aria-label={props['aria-label']}
         disabled={props.disabled}
         onChange={(e) => {
           props.onChange(e.currentTarget.value)

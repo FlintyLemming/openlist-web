@@ -44,4 +44,13 @@ describe('saved view preferences that make no sense never stop the app from star
     expect([m.prefs.treeWidth, m.prefs.rowHeight, m.prefs.view, m.prefs.sort.key]).toEqual([287, 36, 'grid', null])
     expect([m.TREE_MIN, m.TREE_MAX]).toEqual([160, 400])
   })
+
+  it('falls back to defaults for invalid offlineTool and offlinePolicy', async () => {
+    const m = await startWith(JSON.stringify({ offlineTool: 42, offlinePolicy: 'x' }))
+    expect(m.prefs.offlineTool).toBe('')
+    expect(m.prefs.offlinePolicy).toBe('delete_on_upload_succeed')
+    const valid = await startWith(JSON.stringify({ offlineTool: 'aria2', offlinePolicy: 'upload_download_stream' }))
+    expect(valid.prefs.offlineTool).toBe('aria2')
+    expect(valid.prefs.offlinePolicy).toBe('upload_download_stream')
+  })
 })

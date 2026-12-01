@@ -137,7 +137,7 @@ describe('TextView', () => {
     const { ctx } = ctxOf({ path: '/a/gbk.txt', data: data('gbk.txt'), read: async () => bytes([0xa4, 0xa4, 0xa4, 0xe5]) })
     render(() => <TextView ctx={ctx} />)
     const area = (await screen.findByRole('textbox')) as HTMLTextAreaElement
-    const enc = screen.getByRole('combobox') as HTMLSelectElement
+    const enc = screen.getByRole('combobox', { name: '编码' }) as HTMLSelectElement
     await waitFor(() => expect(enc.value).toBe('gb18030'))
     expect([...enc.options].map((x) => x.text)).toEqual(['UTF-8', 'GB18030', 'Big5', 'Shift_JIS', 'UTF-16LE'])
     fireEvent.change(enc, { target: { value: 'big5' } })

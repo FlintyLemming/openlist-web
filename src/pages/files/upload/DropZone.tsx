@@ -25,7 +25,7 @@ export function DropZone() {
 
   onMount(() => {
     const enter = (e: DragEvent) => {
-      if (!carriesFiles(e)) return
+      if (document.querySelector('.scrim') || !carriesFiles(e)) return
       e.preventDefault()
       depth++
       if (depth === 1 && allowed()) {
@@ -44,7 +44,7 @@ export function DropZone() {
       if (depth === 0) setOver(false)
     }
     const drop = (e: DragEvent) => {
-      if (!carriesFiles(e)) return
+      if (document.querySelector('.scrim') || !carriesFiles(e)) return
       e.preventDefault()
       depth = 0
       setOver(false)

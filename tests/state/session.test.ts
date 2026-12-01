@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { boot, clearToken, hasPerm, isAdmin, isGuest, onAccountReset, Perm, setting, settingBool, settingNum, setToken, token } from '~/state/session'
+import { boot, clearToken, hasPerm, isAdmin, isGuest, onAccountReset, Perm, permBit, setting, settingBool, settingNum, setToken, token } from '~/state/session'
 import { initRouter, loc, navigate, route } from '~/state/router'
 import { get } from '~/api/http'
 
@@ -20,6 +20,34 @@ describe('hasPerm', () => {
     expect(hasPerm({ role: 2, permission: 0 }, Perm.Remove)).toBe(true)
     expect(hasPerm({ role: 0, permission: 1 << 7 }, Perm.Remove)).toBe(true)
     expect(hasPerm({ role: 0, permission: 0 }, Perm.Remove)).toBe(false)
+  })
+})
+
+describe('permBit', () => {
+  it('reads the raw permission bit even for admins, and is false when signed out', async () => {
+    mockFetch({
+      '/public/settings': ok({}),
+      '/public/init_status': ok({ initialized: true }),
+      '/me': ok({ id: 1, username: 'admin', base_path: '/', role: 2, permission: 0, disabled: false }),
+    })
+    await boot()
+    expect(permBit(Perm.OfflineDownload)).toBe(false)
+
+    mockFetch({
+      '/public/settings': ok({}),
+      '/public/init_status': ok({ initialized: true }),
+      '/me': ok({ id: 1, username: 'admin', base_path: '/', role: 2, permission: 1 << 2, disabled: false }),
+    })
+    await boot()
+    expect(permBit(Perm.OfflineDownload)).toBe(true)
+
+    mockFetch({
+      '/public/settings': ok({}),
+      '/public/init_status': ok({ initialized: true }),
+      '/me': { code: 401, message: 'no', data: null },
+    })
+    await boot()
+    expect(permBit(Perm.OfflineDownload)).toBe(false)
   })
 })
 

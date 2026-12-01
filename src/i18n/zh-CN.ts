@@ -252,6 +252,7 @@ export const zh = {
   'viewer.pdf_unsupported': '该存储不支持在线预览 PDF',
   'viewer.no_preview': '无法预览此文件',
   'viewer.builtin': '内置预览',
+  'viewer.preview_by': '预览方式',
   'viewer.preview_with': '用 {name} 预览',
   'viewer.load_failed': '无法加载文件',
   'viewer.read_failed': '无法读取文件内容',

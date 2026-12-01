@@ -253,6 +253,7 @@ export const en: Record<keyof typeof zh, string> = {
   'viewer.pdf_unsupported': 'This storage does not support previewing PDFs online',
   'viewer.no_preview': 'This file cannot be previewed',
   'viewer.builtin': 'Built-in preview',
+  'viewer.preview_by': 'Previewer',
   'viewer.preview_with': 'Preview with {name}',
   'viewer.load_failed': 'Could not load the file',
   'viewer.read_failed': 'Could not read the file',
