@@ -5,7 +5,7 @@ import { shareCreate, shareList, shareUpdate } from '~/api/share'
 import { storageCreate, storageList, storageUpdate } from '~/api/storage'
 import { userCreate, userList, userUpdate } from '~/api/user'
 import {
-  BACKUP_SECTIONS, exportBackup, parseBackupFile, restoreBackup,
+  BACKUP_SECTIONS, BackupExportError, exportBackup, parseBackupFile, restoreBackup,
   type BackupApi, type BackupSection, type OpenListBackup, type RestoreEntry,
 } from '~/lib/backup'
 import { invalidateRootIcons } from '~/pages/files/rootIcons'
@@ -101,8 +101,25 @@ export default function BackupPage() {
   }
 
   const errToast = (key: ManageKey, e: unknown) => {
+    if (e instanceof BackupExportError) {
+      const secErr = tm('backup.err_export_section', { name: tm(SEC_KEY[e.section]) })
+      if (key === 'backup.export_fail') {
+        toast.error(e.serverMessage ? `${secErr}: ${e.serverMessage}` : secErr)
+      } else {
+        const detail = e.serverMessage || secErr
+        toast.error(`${tm(key)}: ${detail}`)
+      }
+      return
+    }
     const msg = e instanceof Error ? e.message : ''
     toast.error(msg ? `${tm(key)}: ${msg}` : tm(key))
+  }
+
+  const entryMessage = (e: RestoreEntry): string => {
+    if (e.skipped) return tm('backup.skipped_self')
+    if (e.message) return e.message
+    if (e.errorCode === 'load_section_failed') return tm('backup.err_load_section', { name: tm(SEC_KEY[e.section]) })
+    return ''
   }
 
   async function onExport(): Promise<void> {
@@ -279,9 +296,11 @@ export default function BackupPage() {
                           {e.skipped ? tm('backup.st_skipped') : e.ok ? tm('backup.st_ok') : tm('backup.st_failed')}
                         </span>
                         <span class="mg-bk-sec">{tm(SEC_KEY[e.section])}</span>
-                        <span class="mg-bk-lbl">{e.label}</span>
-                        <Show when={e.skipped || e.message}>
-                          <span class="mg-bk-msg">{e.skipped ? tm('backup.skipped_self') : e.message}</span>
+                        <Show when={e.label}>
+                          <span class="mg-bk-lbl">{e.label}</span>
+                        </Show>
+                        <Show when={entryMessage(e)}>
+                          {(msg) => <span class="mg-bk-msg">{msg()}</span>}
                         </Show>
                       </li>
                     )}

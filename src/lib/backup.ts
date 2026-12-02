@@ -37,12 +37,26 @@ export interface OpenListBackup {
   shares: Share[]
 }
 
+export type RestoreErrorCode = 'load_section_failed'
+
+export class BackupExportError extends Error {
+  readonly section: BackupSection
+  readonly serverMessage: string
+  constructor(section: BackupSection, serverMessage = '') {
+    super(serverMessage || section)
+    this.name = 'BackupExportError'
+    this.section = section
+    this.serverMessage = serverMessage
+  }
+}
+
 export interface RestoreEntry {
   section: BackupSection
   label: string
   ok: boolean
   skipped?: boolean
   message?: string
+  errorCode?: RestoreErrorCode
 }
 
 export type ParseBackupResult =
@@ -88,7 +102,7 @@ async function fetchPaged<T>(
   fn: () => Promise<Resp<{ content: T[]; total: number } | null>>,
 ): Promise<T[]> {
   const r = await fn()
-  if (r.code !== 200) throw new Error(r.message || `Export ${name} failed`)
+  if (r.code !== 200) throw new BackupExportError(name, r.message)
   return r.data?.content ?? []
 }
 
@@ -108,7 +122,7 @@ export async function exportBackup(o: {
   }
   if (wanted.has('settings')) {
     const r = await o.api.settingList()
-    if (r.code !== 200) throw new Error(r.message || 'Export settings failed')
+    if (r.code !== 200) throw new BackupExportError('settings', r.message)
     out.settings = encryptObjects(r.data ?? [], o.password)
   }
   if (wanted.has('users')) out.users = encryptObjects(await fetchPaged('users', o.api.userList), o.password)
@@ -205,7 +219,12 @@ async function restoreList<T>(o: {
   if (o.override) {
     const r = await o.list()
     if (r.code !== 200 || !r.data) {
-      o.entries.push({ section: o.section, label: o.section, ok: false, message: r.message || `Failed to load ${o.section}` })
+      o.entries.push({
+        section: o.section,
+        label: '',
+        ok: false,
+        ...(r.message ? { message: r.message } : { errorCode: 'load_section_failed' as const }),
+      })
       return
     }
     existing = r.data.content ?? []
@@ -236,7 +255,7 @@ export async function restoreBackup(o: {
 
   if (wanted.has('settings')) {
     const filtered = (o.data.settings ?? []).filter((s) => !SKIP_SETTING_KEYS.has(s.key))
-    if (filtered.length > 0) entries.push(await execEntry('settings', 'settings', () => o.api.settingSave(filtered)))
+    if (filtered.length > 0) entries.push(await execEntry('settings', '', () => o.api.settingSave(filtered)))
   }
   if (wanted.has('users')) {
     await restoreList({

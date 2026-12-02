@@ -4,7 +4,7 @@ import { Button, IconButton } from '~/ui/Button'
 import { Select, Switch as Toggle, TextInput } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
 import { tm } from '../i18n'
-import { settingExtraNote, settingLabel, settingOptionLabel } from './dict'
+import { settingExtraNote, settingHelp, settingLabel, settingOptionLabel } from './dict'
 
 export const SECRET_SETTING_KEYS = new Set([
   'sso_client_secret',
@@ -24,6 +24,7 @@ export function SettingField(props: SettingFieldProps) {
   const readOnly = () => props.item.flag === 2
   const isSecret = () => props.item.type === 'string' && SECRET_SETTING_KEYS.has(props.item.key)
   const label = () => settingLabel(props.item.key)
+  const help = () => settingHelp(props.item.key, props.item.help)
   const note = () => settingExtraNote(props.item.key)
 
   const selectOptions = createMemo(() => {
@@ -120,8 +121,8 @@ export function SettingField(props: SettingFieldProps) {
         </Match>
       </Switch>
 
-      <Show when={props.item.help}>
-        <div class="mg-field-help">{props.item.help}</div>
+      <Show when={help()}>
+        {(text) => <div class="mg-field-help">{text()}</div>}
       </Show>
       <Show when={note()}>
         <div class="mg-set-note">{note()}</div>

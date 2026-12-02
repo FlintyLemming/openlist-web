@@ -104,13 +104,14 @@ beforeEach(() => {
   URL.revokeObjectURL = vi.fn()
 })
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers()
   cleanup()
   document.querySelectorAll('.scrim').forEach((el) => el.remove())
   vi.restoreAllMocks()
   if (origCreateObjectURL) URL.createObjectURL = origCreateObjectURL
   if (origRevokeObjectURL) URL.revokeObjectURL = origRevokeObjectURL
+  await setLocale('zh-CN')
 })
 
 describe('BackupPage', () => {
@@ -213,6 +214,8 @@ describe('BackupPage', () => {
     expect(downloads[0]).toMatch(/^openlist_backup_\d+\.json$/)
 
     const logList = screen.getByRole('list')
+    expect(within(logList).getByText('设置')).toBeTruthy()
+    expect(within(logList).queryByText('settings')).toBeNull()
     expect(within(logList).getByText('admin')).toBeTruthy()
     expect(within(logList).getByText('当前登录管理员（已跳过以防会话失效）')).toBeTruthy()
     expect(within(logList).getByText('driver init failed')).toBeTruthy()
@@ -221,5 +224,70 @@ describe('BackupPage', () => {
     expect(mocks.invalidateTree).toHaveBeenCalledWith('/')
     expect(mocks.resetTree).toHaveBeenCalledWith('/')
     expect(mocks.invalidateRootIcons).toHaveBeenCalledTimes(1)
+  })
+
+  it('localizes export failure toasts without hardcoded English in both zh-CN and en', async () => {
+    mocks.settingList.mockResolvedValueOnce({ code: 500, message: '', data: null })
+    const r = render(() => <BackupPage />)
+    fireEvent.click(screen.getByRole('button', { name: '导出备份' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('导出「设置」失败'))
+
+    mocks.toastError.mockClear()
+    mocks.userList.mockResolvedValueOnce({ code: 500, message: '', data: null })
+    fireEvent.click(screen.getByRole('button', { name: '导出备份' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('导出「用户」失败'))
+
+    await ensureManageDict('en')
+    await setLocale('en')
+    mocks.toastError.mockClear()
+    mocks.settingList.mockResolvedValueOnce({ code: 500, message: '', data: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Export backup' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('Failed to export Settings'))
+
+    mocks.toastError.mockClear()
+    mocks.settingList.mockResolvedValueOnce({ code: 500, message: 'quota exceeded', data: null })
+    fireEvent.click(screen.getByRole('button', { name: 'Export backup' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('Failed to export Settings: quota exceeded'))
+    r.unmount()
+  })
+
+  it('localizes override-mode section load failures and avoids raw section names in restore log', async () => {
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    // First userList call is for pre-override snapshot export; second is for override restore lookup
+    mocks.userList
+      .mockResolvedValueOnce(ok({ content: [seedAdmin], total: 1 }))
+      .mockResolvedValueOnce({ code: 500, message: '', data: null })
+
+    const plainBackup = JSON.stringify({
+      encrypted: '',
+      settings: [seedSetting],
+      users: [seedAlice],
+      storages: [],
+      metas: [],
+      shares: [],
+    })
+
+    const { container } = render(() => <BackupPage />)
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement
+    fireEvent.change(fileInput, { target: { files: [new File([plainBackup], 'b.json', { type: 'application/json' })] } })
+    expect(await screen.findByRole('checkbox', { name: '用户（1 项）' })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('switch', { name: '覆盖已有项' }))
+    fireEvent.click(screen.getByRole('button', { name: '开始恢复' }))
+    const dlg = await screen.findByRole('dialog')
+    fireEvent.click(within(dlg).getByRole('button', { name: '开始恢复' }))
+
+    await waitFor(() => expect(screen.getByText('成功 1 · 跳过 0 · 失败 1')).toBeTruthy())
+    const logList = screen.getByRole('list')
+    expect(within(logList).getByText('加载「用户」列表失败')).toBeTruthy()
+    expect(within(logList).queryByText('users')).toBeNull()
+    expect(within(logList).queryByText('settings')).toBeNull()
+    expect(within(logList).queryByText(/Failed to load/)).toBeNull()
+
+    await ensureManageDict('en')
+    await setLocale('en')
+    expect(await within(logList).findByText('Failed to load Users')).toBeTruthy()
+    expect(within(logList).queryByText('users')).toBeNull()
+    expect(within(logList).queryByText('settings')).toBeNull()
   })
 })

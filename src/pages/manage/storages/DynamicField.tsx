@@ -34,9 +34,24 @@ const COMMON_OPTIONS: Record<string, Record<string, ManageKey>> = {
   seed_policy: { inherit: 'storages.opt_inherit', on: 'storages.opt_on', off: 'storages.opt_off' },
 }
 
+const COMMON_HELPS: Record<string, ManageKey> = {
+  mount_path: 'storage.field.mount_path_help',
+  order: 'storage.field.order_help',
+  cache_expiration: 'storage.field.cache_expiration_help',
+  custom_cache_policies: 'storage.field.custom_cache_policies_help',
+  proxy_range: 'storage.field.proxy_range_help',
+  disable_proxy_sign: 'storage.field.disable_proxy_sign_help',
+  seed_policy: 'storage.field.seed_policy_help',
+}
+
 export const commonFieldLabel = (name: string): string => {
   const k = COMMON_LABELS[name]
   return k ? tm(k) : humanizeField(name)
+}
+
+export const commonFieldHelp = (name: string, fallback?: string): string => {
+  const k = Object.prototype.hasOwnProperty.call(COMMON_HELPS, name) ? COMMON_HELPS[name] : undefined
+  return k ? tm(k) : (fallback ?? '')
 }
 
 export const commonOptionLabel = (field: string, opt: string): string => {

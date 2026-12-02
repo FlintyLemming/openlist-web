@@ -50,9 +50,10 @@ beforeEach(() => {
   setDirtyGuard(null)
 })
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   setDirtyGuard(null)
+  await setLocale('zh-CN')
 })
 
 describe('SettingsPage & SettingForm', () => {
@@ -282,5 +283,31 @@ describe('SettingsPage & SettingForm', () => {
     expect(tokenCardMounts).toBe(1)
     expect(api.settingGet).toHaveBeenCalledWith('token')
     mo.disconnect()
+  })
+
+  it('renders localized setting help across zh-CN and en and falls back to item.help for unmapped keys', async () => {
+    api.settingList.mockResolvedValueOnce(
+      ok([
+        mk({ key: 'ignore_paths', value: '', type: 'text', group: 6, index: 0, help: 'one path per line' }),
+        mk({ key: 'multipart_chunk_size', value: '10', type: 'number', group: 11, index: 1, help: '' }),
+        mk({ key: 'site_title', value: 'OpenList', type: 'string', group: 1, index: 2, help: 'Custom server help' }),
+      ]),
+    )
+
+    render(() => <SettingForm group={6} />)
+
+    expect(await screen.findByText('每行一个路径')).toBeTruthy()
+    expect(screen.queryByText('one path per line')).toBeNull()
+    expect(screen.getByText(/分片上传的单片大小/)).toBeTruthy()
+    expect(screen.getByText('Custom server help')).toBeTruthy()
+
+    await ensureSettingDict('en')
+    await ensureManageDict('en')
+    await setLocale('en')
+
+    expect(await screen.findByText('one path per line')).toBeTruthy()
+    expect(screen.queryByText('每行一个路径')).toBeNull()
+    expect(screen.getByText(/chunk size of multipart upload in MB/)).toBeTruthy()
+    expect(screen.getByText('Custom server help')).toBeTruthy()
   })
 })
