@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { acceptSsoMessage, hashPassword, interpretLogin, redirectTarget } from '~/pages/login/flow'
+import { acceptSsoMessage, hashPassword, interpretLogin, redirectTarget, ssoButton } from '~/pages/login/flow'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -41,5 +41,9 @@ describe('login flow', () => {
     expect(redirectTarget(q('redirect=https%3A%2F%2Fevil.com'))).toBe('/')
     expect(redirectTarget(q('redirect=%2F%5Cevil.com'))).toBe('/')
     expect(redirectTarget(q(''))).toBe('/')
+  })
+
+  it('maps Feishu to its dedicated SSO label', () => {
+    expect(ssoButton('Feishu')).toEqual({ icon: 'login', label: 'login.sso_feishu' })
   })
 })

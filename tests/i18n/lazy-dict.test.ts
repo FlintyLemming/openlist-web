@@ -115,7 +115,7 @@ describe('createLazyDict', () => {
     }
   })
 
-  it('completes core setLocale("en") even when an active lazy dict loader rejects', async () => {
+  it('completes core setLocale("en") even when an active lazy dict loader rejects and falls back to an already-loaded dict', async () => {
     const enLoader = vi.fn().mockRejectedValueOnce(new Error('chunk failed')).mockResolvedValue({ k: 'Recovered' })
     const flaky = createLazyDict({ 'zh-CN': async () => ({ k: '中文' }), en: enLoader })
     await flaky.ensure('zh-CN')
@@ -123,8 +123,26 @@ describe('createLazyDict', () => {
     await expect(setLocale('en')).resolves.toBeUndefined()
     expect(locale()).toBe('en')
     expect(document.documentElement.lang).toBe('en')
+    expect(flaky.has('k')).toBe(true)
+    expect(flaky.t('k')).toBe('中文')
 
     await flaky.ensure('en')
     expect(flaky.t('k')).toBe('Recovered')
+  })
+
+  it('falls back to loaded en dict with English plural rules when zh-CN fails to load', async () => {
+    await setLocale('en')
+    const zhLoader = vi.fn().mockRejectedValueOnce(new Error('chunk failed')).mockResolvedValue({ k: '共 {n} 项' })
+    const flaky = createLazyDict({
+      'zh-CN': zhLoader,
+      en: async () => ({ k: '{n} {n|item|items}' }),
+    })
+    await flaky.ensure('en')
+
+    await expect(setLocale('zh-CN')).resolves.toBeUndefined()
+    expect(locale()).toBe('zh-CN')
+    expect(flaky.has('k')).toBe(true)
+    expect(flaky.t('k', { n: 1 })).toBe('1 item')
+    expect(flaky.t('k', { n: 2 })).toBe('2 items')
   })
 })

@@ -1,7 +1,7 @@
 import { createSignal, type Accessor } from 'solid-js'
 import { createStore } from 'solid-js/store'
 import { uploadFile } from '~/api/multipart'
-import { NetworkError, type UploadHooks, type UploadOpts } from '~/api/upload'
+import { NetworkError, UploadError, type UploadHooks, type UploadI18nError, type UploadOpts } from '~/api/upload'
 import { t } from '~/i18n'
 import { basename, joinPath, normalizePath } from '~/lib/path'
 import { refreshDirs } from '~/pages/files/ops'
@@ -24,6 +24,8 @@ export interface UploadItem {
   /** Bytes per second while uploading, else 0. */
   speed: number
   error?: string
+  /** Structured i18n error for client-generated failures so UI updates reactively when locale changes. */
+  errorI18n?: UploadI18nError
 }
 
 export const MAX_CONCURRENT = 2
@@ -40,8 +42,17 @@ function foldersTouched(dir: string, relPath: string): string[] {
   return out
 }
 
-const messageOf = (e: unknown): string =>
-  e instanceof NetworkError ? t('upload.network_error') : e instanceof Error && e.message ? e.message : t('ops.failed')
+/** Resolves an upload item's error text reactively for the current locale. */
+export function uploadErrorText(item: Pick<UploadItem, 'error' | 'errorI18n'>): string {
+  return item.errorI18n ? t(item.errorI18n.key, item.errorI18n.params) : (item.error ?? '')
+}
+
+function errorPatch(e: unknown): Pick<UploadItem, 'error' | 'errorI18n'> {
+  if (e instanceof NetworkError) return { error: t('upload.network_error'), errorI18n: { key: 'upload.network_error', params: undefined } }
+  if (e instanceof UploadError) return { error: t(e.key, e.params), errorI18n: { key: e.key, params: e.params } }
+  if (e instanceof Error && e.message) return { error: e.message, errorI18n: undefined }
+  return { error: t('ops.failed'), errorI18n: { key: 'ops.failed', params: undefined } }
+}
 
 /**
  * The upload queue (spec §8.9): files wait in order and at most `max` upload at once. `onFinished(dir)` is called for each
@@ -95,7 +106,7 @@ export function createUploadQueue(deps: {
       nextPending++
       if (it.status !== 'pending') continue
       if (jobs.get(it.id)?.owner !== accountNow()) {
-        patch(it.id, { status: 'error', speed: 0, error: t('upload.signed_out') })
+        patch(it.id, { status: 'error', speed: 0, error: t('upload.signed_out'), errorI18n: { key: 'upload.signed_out', params: undefined } })
         continue
       }
       void run(it.id)
@@ -109,7 +120,7 @@ export function createUploadQueue(deps: {
     const ctrl = new AbortController()
     job.ctrl = ctrl
     const live = () => !ctrl.signal.aborted // a canceled attempt must not touch the item again
-    patch(id, { status: 'uploading', progress: 0, speed: 0, error: undefined })
+    patch(id, { status: 'uploading', progress: 0, speed: 0, error: undefined, errorI18n: undefined })
     try {
       await deps.uploadFn(job.file, joinPath(it.dir, it.relPath), { ...job.o, password: deps.passwordFor(it.dir) }, {
         signal: ctrl.signal,
@@ -125,7 +136,7 @@ export function createUploadQueue(deps: {
       jobs.delete(id) // finished uploads cannot be retried: drop the File reference
       for (const d of foldersTouched(it.dir, it.relPath)) deps.onFinished(d)
     } catch (e) {
-      if (live()) patch(id, { status: 'error', speed: 0, error: messageOf(e) })
+      if (live()) patch(id, { status: 'error', speed: 0, ...errorPatch(e) })
     } finally {
       if (job.ctrl === ctrl) job.ctrl = undefined
       pump()
@@ -162,7 +173,7 @@ export function createUploadQueue(deps: {
     const job = jobs.get(id)
     if (!it || !job || (it.status !== 'error' && it.status !== 'canceled') || job.owner !== accountNow()) return
     if (o) job.o = { overwrite: o.overwrite, asTask: o.asTask }
-    patch(id, { status: 'pending', progress: 0, speed: 0, error: undefined })
+    patch(id, { status: 'pending', progress: 0, speed: 0, error: undefined, errorI18n: undefined })
     const idx = pos.get(id)
     if (idx !== undefined && idx < nextPending) nextPending = idx
     pump()

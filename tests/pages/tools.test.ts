@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { setLocale } from '~/i18n'
 import { bodyFor, toolLabel, TOOLS, toolStatus } from '~/pages/transfer/tools'
+
+afterEach(async () => {
+  await setLocale('zh-CN')
+})
 
 describe('transfer tools catalog', () => {
   it('lists all 12 configurable downloaders with exact endpoints and fields', () => {
@@ -41,5 +46,12 @@ describe('transfer tools catalog', () => {
     expect(toolStatus(by('123 Open'), new Set(), { '123_open_temp_dir': '', '123_open_callback_url': 'http://cb' })).toBe('unset')
     expect(toolStatus(by('115 Cloud'), new Set(), {})).toBe('unset')
     expect([toolLabel('SimpleHttp'), toolLabel('Thunder'), toolLabel('aria2'), toolLabel('Unknown')]).toEqual(['HTTP', '迅雷', 'aria2', 'Unknown'])
+  })
+
+  it('localizes 115 Open and 123 Open in both zh-CN and en', async () => {
+    await setLocale('zh-CN')
+    expect([toolLabel('115 Open'), toolLabel('123 Open')]).toEqual(['115 开放平台', '123 开放平台'])
+    await setLocale('en')
+    expect([toolLabel('115 Open'), toolLabel('123 Open')]).toEqual(['115 Open', '123 Open'])
   })
 })

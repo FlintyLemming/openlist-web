@@ -2,6 +2,7 @@ import { createSignal, onCleanup, onMount, Show } from 'solid-js'
 import { fetchMeAs, loginHash, loginLdap } from '~/api/auth'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
+import { LocaleToggle } from '~/i18n/LocaleToggle'
 import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { reboot } from '~/shell/bootstate'
 import { hrefFor, loc } from '~/state/router'
@@ -195,6 +196,9 @@ export function LoginPage() {
             {t('login.guest')}
           </a>
         </Show>
+      </div>
+      <div class="auth-foot">
+        <LocaleToggle />
       </div>
     </AuthCard>
   )

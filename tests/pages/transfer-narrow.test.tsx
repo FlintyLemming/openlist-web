@@ -34,6 +34,7 @@ vi.mock('~/state/session', async (orig) => ({
   permBit: (p: number) => !!mocks.me && (((mocks.me.permission >> p) & 1) === 1),
 }))
 
+import { setLocale } from '~/i18n'
 import TransferPage from '~/pages/transfer/TransferPage'
 import { initRouter, loc } from '~/state/router'
 import { tasks } from '~/state/tasks'
@@ -75,12 +76,13 @@ beforeEach(() => {
   tasks.reset()
 })
 
-afterEach(() => {
+afterEach(async () => {
   closeMenu()
   cleanup()
   tasks.reset()
   initViewport(undefined)
   vi.useRealTimers()
+  await setLocale('zh-CN')
 })
 
 describe('TransferPage on a phone (< 768px)', () => {
@@ -163,6 +165,23 @@ describe('TransferPage on a phone (< 768px)', () => {
     expect(disabledLabels.join('\n')).toContain('本地存储/下载')
     expect(disabledLabels.join('\n')).toContain('404 Not Found')
     expect(enabledLabels.slice(0, 3)).toEqual(['重试', '复制链接', '删除'])
+  })
+
+  it('uses English colon ": " instead of full-width "：" in the touch detail sheet when locale is en', async () => {
+    await setLocale('en')
+    const { container } = render(() => <TransferPage sub="" />)
+    await vi.advanceTimersByTimeAsync(0)
+    const d3 = [...container.querySelectorAll<HTMLElement>('.tt-row')].find((el) => el.textContent?.includes('archive.zip'))!
+
+    fireEvent.pointerDown(d3, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(d3, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.click(d3)
+
+    const menu = screen.getByRole('menu')
+    const disabledLabels = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"][aria-disabled="true"]')].map((el) => el.textContent?.trim() ?? '')
+    expect(disabledLabels).toContain('Size: 2 KB')
+    expect(disabledLabels).toContain('Destination: 本地存储/下载')
+    expect(disabledLabels.join('\n')).not.toContain('：')
   })
 
   it('long-pressing a row enters touch multi-select where taps toggle until selection empties', async () => {

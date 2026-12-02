@@ -93,7 +93,9 @@ export const enTransfer: Record<keyof typeof zhTransfer, string> = {
   'offline.new': 'New download',
   'tool_name.http': 'HTTP',
   'tool_name.115': '115 Cloud',
+  'tool_name.115_open': '115 Open',
   'tool_name.123': '123Pan',
+  'tool_name.123_open': '123 Open',
   'tool_name.thunder': 'Thunder',
   'tool_name.thunderx': 'ThunderX',
   'tool_name.thunder_browser': 'ThunderBrowser',
@@ -132,6 +134,8 @@ export const enTransfer: Record<keyof typeof zhTransfer, string> = {
   'pkg.refused': '{name}: the storage does not allow server proxying (HTTP 403)',
   'pkg.http': '{name}: HTTP {status}',
   'pkg.net': '{name}: can’t reach the server',
+  'pkg.zip_missing_opener': '{name}: could not open file stream',
+  'pkg.zip_too_large': '{name}: file exceeds 4 GiB ZIP limit',
   'pkg.list_failed': 'Could not list {path}: {msg}',
   'pkg.leave': 'A package download is in progress; leaving will cancel it.',
 }

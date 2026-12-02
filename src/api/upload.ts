@@ -1,5 +1,5 @@
 import { appConfig } from '~/config'
-import { t } from '~/i18n'
+import { t, type DictKey } from '~/i18n'
 import { token } from '~/state/session'
 import type { Resp } from './http'
 
@@ -21,6 +21,22 @@ export interface UploadOpts {
 /** The request got no answer at all (connection lost, offline, blocked). */
 export class NetworkError extends Error {
   override name = 'NetworkError'
+}
+
+export interface UploadI18nError {
+  key: DictKey
+  params?: Record<string, string | number>
+}
+
+/** Client-generated upload error carrying an i18n key so UI can re-localize on locale change. */
+export class UploadError extends Error {
+  override name = 'UploadError'
+  constructor(
+    readonly key: DictKey,
+    readonly params?: Record<string, string | number>,
+  ) {
+    super(t(key, params))
+  }
 }
 
 const ALPHA = 0.3
@@ -125,5 +141,8 @@ export async function streamUpload(file: File, dstPath: string, o: UploadOpts, h
     },
   })
   const b = typeof r.body === 'object' ? (r.body as Partial<Resp<unknown>> | null) : null
-  if (b?.code !== 200) throw new Error(b?.message || t('common.http_error', { status: r.status }))
+  if (b?.code !== 200) {
+    if (b?.message) throw new Error(b.message)
+    throw new UploadError('common.http_error', { status: r.status })
+  }
 }

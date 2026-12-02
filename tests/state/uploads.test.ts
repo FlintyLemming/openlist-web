@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { UploadHooks, UploadOpts } from '~/api/upload'
-import { batchDirs, createUploadQueue, MAX_CONCURRENT } from '~/state/uploads'
+import { NetworkError, UploadError, type UploadHooks, type UploadOpts } from '~/api/upload'
+import { setLocale } from '~/i18n'
+import { batchDirs, createUploadQueue, MAX_CONCURRENT, uploadErrorText } from '~/state/uploads'
 
 const flush = () => new Promise((r) => setTimeout(r, 0))
 const fileOf = (name: string) => new File(['x'], name)
@@ -236,5 +237,46 @@ describe('upload queue across accounts (F28)', () => {
     q.retry('up1') // nothing left to run
     who.now = 'A'
     expect(calls).toHaveLength(1)
+  })
+})
+
+describe('reactive localized upload errors', () => {
+  afterEach(async () => {
+    await setLocale('zh-CN')
+  })
+
+  it('re-localizes client-generated errors when locale switches while preserving raw server errors', async () => {
+    await setLocale('zh-CN')
+    const c = controllable()
+    const who = { now: 'A' }
+    const q = createUploadQueue({ uploadFn: c.uploadFn, onFinished: vi.fn(), passwordFor: () => '', account: () => who.now, max: 5 })
+    q.enqueue(['net', 'http', 'fail', 'stall', 'srv', 'out'].map((n) => ({ file: fileOf(n), relPath: n })), '/d', opts)
+
+    c.calls[0]!.reject(new NetworkError('network error'))
+    c.calls[1]!.reject(new UploadError('common.http_error', { status: 502 }))
+    c.calls[2]!.reject(new UploadError('upload.failed'))
+    c.calls[3]!.reject(new UploadError('upload.stalled'))
+    c.calls[4]!.reject(new Error('raw server error'))
+    who.now = '' // causes queued 6th item ('out') to fail as signed out
+    await flush()
+
+    expect(q.uploads().map(uploadErrorText)).toEqual([
+      '网络错误',
+      '请求失败（HTTP 502）',
+      '上传失败',
+      '存储写入太慢，上传已停止',
+      'raw server error',
+      '已退出登录',
+    ])
+
+    await setLocale('en')
+    expect(q.uploads().map(uploadErrorText)).toEqual([
+      'Network error',
+      'Request failed (HTTP 502)',
+      'Upload failed',
+      'The storage can’t keep up; the upload stopped',
+      'raw server error',
+      'Signed out',
+    ])
   })
 })

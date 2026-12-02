@@ -7,6 +7,8 @@ const boot = vi.hoisted(() => ({ reboot: vi.fn() }))
 vi.mock('~/shell/bootstate', async (orig) => ({ ...(await orig<object>()), ...boot }))
 
 import { render as renderRaw } from 'solid-js/web'
+import { locale, setLocale } from '~/i18n'
+import { InitPage } from '~/pages/login/InitPage'
 import { LoginPage } from '~/pages/login/LoginPage'
 import { Icon, type IconName } from '~/ui/Icon'
 import { initRouter, loc } from '~/state/router'
@@ -20,10 +22,11 @@ beforeEach(() => {
   history.replaceState(null, '', '/@login?redirect=%2Fa')
   initRouter('/')
 })
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   vi.restoreAllMocks()
   document.querySelectorAll('.toasts').forEach((t) => t.parentElement?.remove())
+  await setLocale('zh-CN')
 })
 
 /** The markup the Icon component draws for `name`. */
@@ -178,6 +181,34 @@ describe('SSO button follows sso_login_platform (F08)', () => {
     await withSettings(platform)
     expect(ssoButton().querySelector('svg')!.innerHTML).toBe(iconSvg('login'))
     expect(ssoButton().textContent).toBe(platform ? `使用 ${platform} 登录` : '单点登录')
+  })
+
+  it('Feishu uses login.sso_feishu in both zh-CN and en', async () => {
+    await withSettings('Feishu')
+    expect(ssoButton().querySelector('svg')!.innerHTML).toBe(iconSvg('login'))
+    expect(ssoButton().textContent).toBe('使用飞书登录')
+    await setLocale('en')
+    expect(ssoButton().textContent).toBe('Sign in with Feishu')
+  })
+})
+
+describe('LoginPage and InitPage language switcher', () => {
+  it('switches language directly from LoginPage', async () => {
+    render(() => <LoginPage />)
+    const toggle = screen.getByRole('button', { name: '切换语言' })
+    expect(toggle.textContent).toBe('EN')
+    fireEvent.click(toggle)
+    await waitFor(() => expect(locale()).toBe('en'))
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Switch language' }).textContent).toBe('中文')
+  })
+
+  it('switches language directly from InitPage', async () => {
+    render(() => <InitPage />)
+    const toggle = screen.getByRole('button', { name: '切换语言' })
+    fireEvent.click(toggle)
+    await waitFor(() => expect(locale()).toBe('en'))
+    expect(screen.getByRole('heading', { name: 'Set up OpenList' })).toBeTruthy()
   })
 })
 

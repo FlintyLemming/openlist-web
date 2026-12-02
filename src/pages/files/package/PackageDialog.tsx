@@ -9,6 +9,7 @@ import { t } from '~/i18n'
 import { formatSize } from '~/lib/format'
 import { proxyUrl } from '~/lib/links'
 import { basename, dirname } from '~/lib/path'
+import { ZipError } from '~/lib/zip'
 import { storedPasswordFor } from '~/state/files'
 import { me, onAccountReset, setting } from '~/state/session'
 import { Button } from '~/ui/Button'
@@ -53,10 +54,14 @@ type Stage =
 
 function writeErrorMessage(zipName: string, e: unknown): string {
   const name = basename(zipName)
+  if (e instanceof ZipError) {
+    const entry = basename(e.entryName) || name
+    return e.code === 'entry_too_large' ? t('pkg.zip_too_large', { name: entry }) : t('pkg.zip_missing_opener', { name: entry })
+  }
   if (e instanceof HttpError) return e.status === 403 ? t('pkg.refused', { name }) : t('pkg.http', { name, status: e.status })
   if (e instanceof Error && (e.message === t('common.network_error') || e instanceof TypeError)) return t('pkg.net', { name })
   const msg = e instanceof Error ? e.message : t('ops.failed')
-  return name ? `${name}：${msg}` : msg
+  return name ? t('common.kv', { k: name, v: msg }) : msg
 }
 
 /** Lists `objs` under `dir`, then streams them into a ZIP file or falls back to one-by-one downloads (spec §8.10). */

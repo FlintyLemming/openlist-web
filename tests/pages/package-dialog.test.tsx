@@ -2,6 +2,8 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@solidjs/testing-li
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HttpError } from '~/api/raw'
 import type { FsListData, Obj } from '~/api/types'
+import { setLocale } from '~/i18n'
+import { ZipError } from '~/lib/zip'
 import { resetAccount } from '~/state/session'
 import { readZip } from '../lib/zip-reader'
 
@@ -92,10 +94,11 @@ beforeEach(() => {
   disablePicker()
 })
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   delete window.showSaveFilePicker
   document.body.innerHTML = ''
+  await setLocale('zh-CN')
 })
 
 describe('PackageDialog', () => {
@@ -281,5 +284,34 @@ describe('PackageDialog', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('localizes ZipError codes and uses locale-appropriate colon for generic write errors', async () => {
+    const runWith = async (err: Error, saveLabel: string, closeLabel: string) => {
+      const target = fakeWritable()
+      enablePicker(target.stream)
+      const source = {
+        list: vi.fn(async () => listing([f('big.bin', 3)])),
+        link: () => '',
+        open: vi.fn(async () => { throw err }),
+      }
+      const done = packageDownload({ dir: '/', objs: [d('d')], source })
+      fireEvent.click(await screen.findByRole('button', { name: saveLabel }))
+      const text = (await screen.findByRole('alert')).textContent ?? ''
+      const foot = screen.getByRole('dialog').querySelector<HTMLElement>('.dlg-foot')!
+      fireEvent.click(within(foot).getByRole('button', { name: closeLabel }))
+      await done
+      return text
+    }
+
+    await setLocale('zh-CN')
+    expect(await runWith(new ZipError('entry_too_large', 'd/big.bin'), '保存为 ZIP…', '关闭')).toBe('big.bin：文件大小超过 4 GiB（ZIP 限制）')
+    expect(await runWith(new ZipError('missing_opener', 'd/big.bin'), '保存为 ZIP…', '关闭')).toBe('big.bin：无法打开文件流')
+    expect(await runWith(new Error('disk full'), '保存为 ZIP…', '关闭')).toBe('big.bin：disk full')
+
+    await setLocale('en')
+    expect(await runWith(new ZipError('entry_too_large', 'd/big.bin'), 'Save as ZIP…', 'Close')).toBe('big.bin: file exceeds 4 GiB ZIP limit')
+    expect(await runWith(new ZipError('missing_opener', 'd/big.bin'), 'Save as ZIP…', 'Close')).toBe('big.bin: could not open file stream')
+    expect(await runWith(new Error('disk full'), 'Save as ZIP…', 'Close')).toBe('big.bin: disk full')
   })
 })

@@ -55,15 +55,14 @@ type Params = Record<string, string | number>
 /** `{n|one|other}` (a form may hold `{n}`): English says "1 item" but "2 items"; Chinese strings have no such forms. */
 const PLURAL = /\{(\w+)\|((?:[^{}|]|\{\w+\})*)\|((?:[^{}|]|\{\w+\})*)\}/g
 const rules = new Map<string, Intl.PluralRules>()
-function plurals(s: string, params: Params): string {
+function plurals(s: string, params: Params, l: Locale = locale()): string {
   if (!s.includes('|')) return s
-  const l = locale()
   const pr = rules.get(l) ?? rules.set(l, new Intl.PluralRules(l)).get(l)!
   return s.replace(PLURAL, (m, k: string, one: string, other: string) => (k in params ? (pr.select(Number(params[k])) === 'one' ? one : other) : m))
 }
 
-function format(s: string, params?: Params): string {
-  return params ? plurals(s, params).replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m)) : s
+function format(s: string, params?: Params, l: Locale = locale()): string {
+  return params ? plurals(s, params, l).replace(/\{(\w+)\}/g, (m, k: string) => (k in params ? String(params[k]) : m)) : s
 }
 
 /** The string for `key` with its plural forms chosen for `params` and its `{name}` placeholders left in (for callers that style the values). */
@@ -103,6 +102,15 @@ export function createLazyDict<K extends string>(loaders: Record<Locale, () => P
     return p
   }
 
+  const pick = (): [Locale, Record<K, string>] | undefined => {
+    const m = loaded()
+    const cur = locale()
+    if (m[cur]) return [cur, m[cur]!]
+    if (m['zh-CN']) return ['zh-CN', m['zh-CN']!]
+    if (m.en) return ['en', m.en!]
+    return undefined
+  }
+
   return {
     ensure(l: Locale = desiredLocale): Promise<void> {
       activeDicts.add(loadLocale)
@@ -110,11 +118,12 @@ export function createLazyDict<K extends string>(loaders: Record<Locale, () => P
       return loadLocale(l)
     },
     t(key: K, params?: Params): string {
-      const s = loaded()[locale()]?.[key]
-      return s === undefined ? key : format(s, params)
+      const hit = pick()
+      const s = hit?.[1][key]
+      return s === undefined ? key : format(s, params, hit![0])
     },
     has(key: string): key is K {
-      const m = loaded()[locale()]
+      const m = pick()?.[1]
       return !!m && Object.prototype.hasOwnProperty.call(m, key)
     },
   }

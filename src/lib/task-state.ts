@@ -1,4 +1,5 @@
 import type { TaskInfo, TaskType } from '~/api/task'
+import { locale, type Locale } from '~/i18n'
 
 export type Category = 'all' | 'offline' | 'upload' | 'copy' | 'decompress'
 
@@ -54,7 +55,16 @@ export function runningCount(ts: Iterable<{ state: number }>): number {
   return n
 }
 
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+const collators = new Map<Locale, Intl.Collator>()
+function collator(): Intl.Collator {
+  const l = locale()
+  let c = collators.get(l)
+  if (!c) {
+    c = new Intl.Collator(l, { numeric: true, sensitivity: 'base' })
+    collators.set(l, c)
+  }
+  return c
+}
 
 function sortTier(state: number): number {
   if (state === 1) return 0
@@ -81,7 +91,7 @@ export function compareTasks(a: TaskInfo, b: TaskInfo): number {
   if (ta !== tb) return ta - tb
   const timeCmp = ta < 3 ? compareTimeDesc(a.start_time, b.start_time) : compareTimeDesc(a.end_time, b.end_time)
   if (timeCmp !== 0) return timeCmp
-  const nameCmp = collator.compare(a.name, b.name)
+  const nameCmp = collator().compare(a.name, b.name)
   if (nameCmp !== 0) return nameCmp
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
 }

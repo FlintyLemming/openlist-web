@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { TaskInfo } from '~/api/task'
+import { setLocale } from '~/i18n'
 import {
   ALL_TYPES,
   TYPES_OF,
@@ -106,4 +107,35 @@ describe('task-state', () => {
       ]),
     )
   })
+
+  it('uses and caches a locale-aware Intl.Collator matching locale()', async () => {
+    const OrigCollator = Intl.Collator
+    const seen: string[] = []
+    const SpyCollator = vi.fn(function (locales?: string | string[], options?: Intl.CollatorOptions) {
+      seen.push(String(locales))
+      return new OrigCollator(locales, options)
+    }) as unknown as typeof Intl.Collator
+    vi.spyOn(Intl, 'Collator').mockImplementation(SpyCollator as never)
+
+    try {
+      await setLocale('en')
+      compareTasks(tk('a', 1, 'x', null, 'alpha'), tk('b', 1, 'x', null, 'beta'))
+      compareTasks(tk('c', 1, 'x', null, 'alpha'), tk('d', 1, 'x', null, 'beta'))
+      expect(seen).toEqual(['en'])
+
+      await setLocale('zh-CN')
+      const zhPair = [tk('b', 1, 'x', null, '中'), tk('a', 1, 'x', null, '啊')]
+      const sorted = [...zhPair].sort(compareTasks)
+      expect(sorted.map((x) => x.name)).toEqual(
+        [...zhPair.map((x) => x.name)].sort(new OrigCollator('zh-CN', { numeric: true, sensitivity: 'base' }).compare),
+      )
+    } finally {
+      vi.restoreAllMocks()
+      await setLocale('zh-CN')
+    }
+  })
+})
+
+afterEach(async () => {
+  await setLocale('zh-CN')
 })

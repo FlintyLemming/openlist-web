@@ -4,7 +4,7 @@ import { fileKind } from '~/lib/filetype'
 import { formatSize } from '~/lib/format'
 import { prefs } from '~/state/prefs'
 import { route } from '~/state/router'
-import { isActive, uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
+import { isActive, uploadErrorText, uploadQueue, type UploadItem, type UploadStatus } from '~/state/uploads'
 import { Button, IconButton } from '~/ui/Button'
 import { ProgressBar } from '~/ui/Feedback'
 import { FileIcon } from '~/ui/FileIcon'
@@ -60,8 +60,8 @@ function Row(props: { item: UploadItem }) {
         </div>
         <div class="up-line">
           <Show when={it().status === 'error'} fallback={<ProgressBar value={it().progress} tone={tone()} label={it().name} />}>
-            <span class="up-err" title={it().error}>
-              {it().error}
+            <span class="up-err" title={uploadErrorText(it())}>
+              {uploadErrorText(it())}
             </span>
           </Show>
           <span class="up-meta" classList={{ err: it().status === 'error' }}>

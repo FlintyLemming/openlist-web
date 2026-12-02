@@ -73,3 +73,8 @@
 .auth-hint-error {
   color: var(--danger);
 }
+.auth-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}

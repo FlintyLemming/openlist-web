@@ -6,6 +6,19 @@ export interface ZipInput {
   open?: () => Promise<ReadableStream<Uint8Array>>
 }
 
+export type ZipErrorCode = 'missing_opener' | 'entry_too_large'
+
+/** Typed ZIP writer error so UI callers can localize user-facing failures without parsing messages. */
+export class ZipError extends Error {
+  override name = 'ZipError'
+  constructor(
+    readonly code: ZipErrorCode,
+    readonly entryName: string,
+  ) {
+    super(code === 'missing_opener' ? `Missing stream opener for ${entryName}` : `ZIP entry exceeds 4 GiB without ZIP64: ${entryName}`)
+  }
+}
+
 const MAX16 = 0xffff
 const MAX32 = 0xffffffff
 const MAX32N = BigInt(MAX32)
@@ -188,7 +201,7 @@ export function zipStream(
       let crc = 0
       let written = 0
       if (!dir) {
-        if (!input.open) throw new Error(`Missing stream opener for ${name}`)
+        if (!input.open) throw new ZipError('missing_opener', name)
         const stream = await input.open()
         const reader = stream.getReader()
         activeReader = reader
@@ -199,7 +212,7 @@ export function zipStream(
             if (!value.byteLength) continue
             crc = crc32(value, crc)
             written += value.byteLength
-            if (!entryZip64 && written >= MAX32) throw new Error(`ZIP entry exceeds 4 GiB without ZIP64: ${name}`)
+            if (!entryZip64 && written >= MAX32) throw new ZipError('entry_too_large', name)
             offset += BigInt(value.byteLength)
             o?.onBytes?.(value.byteLength)
             yield value

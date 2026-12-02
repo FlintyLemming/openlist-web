@@ -1,5 +1,6 @@
 import { Show } from 'solid-js'
 import { locale, setLocale, t, type Locale } from '~/i18n'
+import { LocaleToggle } from '~/i18n/LocaleToggle'
 import { loc, navigate, navigateGuarded, refOf } from '~/state/router'
 import { signOut } from './bootstate'
 import { isAdmin, isGuest, me, Perm, permBit } from '~/state/session'
@@ -76,12 +77,15 @@ export function UserMenu() {
       <Show
         when={!isGuest() && me()}
         fallback={
-          <Button
-            variant="primary"
-            onClick={() => navigate('/@login', { query: { redirect: refOf(loc()) } })}
-          >
-            {t('user.login')}
-          </Button>
+          <>
+            <LocaleToggle />
+            <Button
+              variant="primary"
+              onClick={() => navigate('/@login', { query: { redirect: refOf(loc()) } })}
+            >
+              {t('user.login')}
+            </Button>
+          </>
         }
       >
         {(u) => (

@@ -91,7 +91,9 @@ export const zhTransfer = {
   'offline.new': '新增下载',
   'tool_name.http': 'HTTP',
   'tool_name.115': '115 云盘',
+  'tool_name.115_open': '115 开放平台',
   'tool_name.123': '123 云盘',
+  'tool_name.123_open': '123 开放平台',
   'tool_name.thunder': '迅雷',
   'tool_name.thunderx': '迅雷 X',
   'tool_name.thunder_browser': '迅雷浏览器',
@@ -130,6 +132,8 @@ export const zhTransfer = {
   'pkg.refused': '{name}：存储不允许通过服务器读取（HTTP 403）',
   'pkg.http': '{name}：HTTP {status}',
   'pkg.net': '{name}：无法连接到服务器',
+  'pkg.zip_missing_opener': '{name}：无法打开文件流',
+  'pkg.zip_too_large': '{name}：文件大小超过 4 GiB（ZIP 限制）',
   'pkg.list_failed': '无法列出 {path}：{msg}',
   'pkg.leave': '正在打包下载，离开页面会中断下载。',
 } as const

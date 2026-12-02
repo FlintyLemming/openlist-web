@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/state/session', () => ({ token: () => 'tok-123' }))
 
-import { createMeter, streamUpload, type UploadHooks } from '~/api/upload'
+import { createMeter, streamUpload, UploadError, type UploadHooks } from '~/api/upload'
 
 class FakeXHR {
   static last: FakeXHR
@@ -73,6 +73,15 @@ describe('streamUpload', () => {
     expect(FakeXHR.last.headers['Content-Type']).toBe('application/octet-stream')
     FakeXHR.last.respond(200, '{"code":500,"message":"no space"}')
     await expect(p).rejects.toThrow('no space')
+  })
+
+  it('throws a typed UploadError with common.http_error when the response has no backend message', async () => {
+    const p = streamUpload(new File(['x'], 'x.bin'), '/d/x.bin', opts, hooks())
+    FakeXHR.last.respond(502, 'Bad Gateway')
+    const err = await p.catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(UploadError)
+    expect((err as UploadError).key).toBe('common.http_error')
+    expect((err as UploadError).params).toEqual({ status: 502 })
   })
 
   it('reports progress and switches to backending once the body is sent', async () => {

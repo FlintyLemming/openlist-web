@@ -1,6 +1,7 @@
 import { createSignal, createUniqueId, onMount, Show } from 'solid-js'
 import { initSetup, loginHash } from '~/api/auth'
 import { t } from '~/i18n'
+import { LocaleToggle } from '~/i18n/LocaleToggle'
 import { bootInfo, reboot } from '~/shell/bootstate'
 import { navigate } from '~/state/router'
 import { resetAccount, setToken, setting } from '~/state/session'
@@ -89,6 +90,9 @@ const valid = () => !!username() && password().length >= 4 && password() === con
           {t('init.submit')}
         </Button>
       </form>
+      <div class="auth-foot">
+        <LocaleToggle />
+      </div>
     </AuthCard>
   )
 }

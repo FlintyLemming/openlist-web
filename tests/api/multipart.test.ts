@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Resp } from '~/api/http'
 import { multipartUpload, type MpIo } from '~/api/multipart'
+import { UploadError } from '~/api/upload'
 
 const MB = 1024 * 1024
 const bigFile = () => new File([new Uint8Array(25 * MB)], 'big.bin')
@@ -145,5 +146,24 @@ describe('multipartUpload', () => {
     })
     await expect(multipartUpload(bigFile(), '/d/big.bin', opts, hooks(ac.signal), io, vi.fn())).rejects.toThrow()
     expect(posts.at(-1)).toEqual({ path: '/fs/multipart/abort', headers: { 'X-Upload-Id': 'u1' } })
+  })
+
+  it('throws UploadError("upload.failed") when a failed session has no server error text', async () => {
+    const { io } = fakeIo({
+      complete: () => undefined,
+      status: () => ok(snap({ state: 'failed_permanent', error: '' })),
+    })
+    const err = await multipartUpload(bigFile(), '/d/big.bin', opts, hooks(), io, vi.fn()).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(UploadError)
+    expect((err as UploadError).key).toBe('upload.failed')
+  })
+
+  it('throws UploadError("upload.stalled") after exceeding max flow retries', async () => {
+    const { io } = fakeIo({
+      chunk: () => ({ code: 429, message: 'window full', data: snap() }),
+    })
+    const err = await multipartUpload(bigFile(), '/d/big.bin', opts, hooks(), io, vi.fn()).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(UploadError)
+    expect((err as UploadError).key).toBe('upload.stalled')
   })
 })

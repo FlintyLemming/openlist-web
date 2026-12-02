@@ -95,6 +95,12 @@
 .topbar-sp {
   flex: 1;
 }
+.topbar-lang {
+  padding: 0 7px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t2);
+}
 .topbar-user {
   display: flex;
   align-items: center;

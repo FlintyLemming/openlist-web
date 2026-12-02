@@ -1,7 +1,7 @@
 import { createSignal, For, onMount, Show } from 'solid-js'
 import { fsGet } from '~/api/fs'
 import type { FsGetData } from '~/api/types'
-import { t, type DictKey } from '~/i18n'
+import { locale, t, type DictKey } from '~/i18n'
 import { fileKind, typeLabel } from '~/lib/filetype'
 import { formatDate, formatSize } from '~/lib/format'
 import { joinPath } from '~/lib/path'
@@ -18,7 +18,7 @@ function rowsOf(d: FsGetData, path: string, link: string): Row[] {
     [t('details.path'), path],
     [t('col.type'), typeLabel(d, (k) => t(k as DictKey))],
   ]
-  if (fileKind(d) !== 'folder') rows.push([t('col.size'), d.size < 1024 ? formatSize(d.size) : `${formatSize(d.size)} (${d.size.toLocaleString()} B)`])
+  if (fileKind(d) !== 'folder') rows.push([t('col.size'), d.size < 1024 ? formatSize(d.size) : `${formatSize(d.size)} (${d.size.toLocaleString(locale())} B)`])
   rows.push([t('col.modified'), formatDate(d.modified)], [t('col.created'), formatDate(d.created)])
   if (d.provider) rows.push([t('details.provider'), d.provider])
   for (const [k, v] of Object.entries(d.hash_info ?? {})) rows.push([`${t('details.hash')} ${k}`, v])

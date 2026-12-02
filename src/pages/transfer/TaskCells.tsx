@@ -5,7 +5,7 @@ import { formatClock, formatPair, formatSize } from '~/lib/format'
 import { etaParts } from '~/lib/speed'
 import { canCancel, canDelete, canRetry, phaseOf } from '~/lib/task-state'
 import { hrefFor, navigate } from '~/state/router'
-import type { UploadItem } from '~/state/uploads'
+import { uploadErrorText, type UploadItem } from '~/state/uploads'
 import { narrow } from '~/state/viewport'
 import { Button } from '~/ui/Button'
 import { ProgressBar } from '~/ui/Feedback'
@@ -263,8 +263,8 @@ export function LocalRowCells(props: {
             <Show
               when={it().status !== 'error'}
               fallback={
-                <span class="tt-err" title={it().error ?? ''}>
-                  {it().error || t('task.st_failed')}
+                <span class="tt-err" title={uploadErrorText(it())}>
+                  {uploadErrorText(it()) || t('task.st_failed')}
                 </span>
               }
             >

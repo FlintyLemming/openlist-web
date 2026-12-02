@@ -15,7 +15,7 @@ vi.mock('~/state/session', async (orig) => ({
   permBit: (p: number) => !!who.me && (((who.me.permission >> p) & 1) === 1),
 }))
 
-import { setLocale } from '~/i18n'
+import { locale, setLocale } from '~/i18n'
 import { setDirtyGuard } from '~/pages/manage/context'
 import { UserMenu } from '~/shell/UserMenu'
 import { initRouter, loc } from '~/state/router'
@@ -71,11 +71,21 @@ describe('UserMenu links', () => {
     expect(loc().path).toBe('/@manage/shares')
   })
 
-  it('shows only the login button for a guest', () => {
+  it('shows the login button and language switcher for a guest', async () => {
     who.me = { id: 2, username: 'guest', base_path: '/', role: 1, permission: 0, disabled: false }
     render(() => <UserMenu />)
     expect(document.querySelector('.topbar-user')).toBeNull()
     expect(screen.getByRole('button', { name: '登录' })).toBeTruthy()
+    const toggle = screen.getByRole('button', { name: '切换语言' })
+    expect(toggle.textContent).toBe('EN')
+    fireEvent.click(toggle)
+    await waitFor(() => expect(locale()).toBe('en'))
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('hides the standalone language button when signed in (language stays in user menu)', () => {
+    render(() => <UserMenu />)
+    expect(document.querySelector('.topbar-lang')).toBeNull()
   })
 
   it('respects setDirtyGuard before navigating via Profile and My Shares menu items', async () => {

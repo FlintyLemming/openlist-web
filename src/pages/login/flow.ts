@@ -34,6 +34,7 @@ export function ssoButton(platform: string): { icon: IconName; label: DictKey } 
     Microsoft: { icon: 'microsoft', label: 'login.sso_microsoft' },
     Google: { icon: 'google', label: 'login.sso_google' },
     Dingtalk: { icon: 'dingtalk', label: 'login.sso_dingtalk' },
+    Feishu: { icon: 'login', label: 'login.sso_feishu' },
     Casdoor: { icon: 'login', label: 'login.sso_casdoor' },
     OIDC: { icon: 'login', label: 'login.sso_oidc' },
   }

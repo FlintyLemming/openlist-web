@@ -37,6 +37,7 @@ vi.mock('~/pages/files/package/PackageDialog', async (orig) => ({
 }))
 
 import SharePage from '~/pages/share/SharePage'
+import { locale, setLocale } from '~/i18n'
 import { initRouter, loc, route } from '~/state/router'
 import { closeMenu } from '~/ui/Menu'
 
@@ -78,11 +79,12 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
 })
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   closeMenu()
   sessionStorage.clear()
   vi.restoreAllMocks()
+  await setLocale('zh-CN')
 })
 
 describe('SharePage', () => {
@@ -223,5 +225,15 @@ describe('SharePage', () => {
     await screen.findByText('a.txt')
     expect(screen.queryByText('这个分享需要提取码')).toBeNull()
     expect(JSON.parse(sessionStorage.getItem('olw.share') ?? '{}')).toEqual({ VBmIstNM: 'abc12' })
+  })
+
+  it('provides a language switcher in ShareTopBar for anonymous visitors', async () => {
+    mocks.fsGet.mockResolvedValue(ok(G(F('影视', true))))
+    mocks.fsList.mockResolvedValue(listResp([F('a.txt')]))
+    mount()
+    await screen.findByText('a.txt')
+    fireEvent.click(screen.getByRole('button', { name: '切换语言' }))
+    await waitFor(() => expect(locale()).toBe('en'))
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
   })
 })

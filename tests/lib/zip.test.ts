@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32 as nodeCrc } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { crc32, dosDateTime, zipStream, type ZipInput } from '~/lib/zip'
+import { crc32, dosDateTime, ZipError, zipStream, type ZipInput } from '~/lib/zip'
 import { readZip } from './zip-reader'
 
 const enc = (s: string) => new TextEncoder().encode(s)
@@ -81,6 +81,14 @@ describe('zip writer', () => {
   it('a source that fails aborts the whole archive', async () => {
     const bad: ZipInput[] = [inputs()[0]!, { name: 'x', size: 3, open: async () => { throw new Error('HTTP 403') } }]
     await expect(collect(zipStream(bad))).rejects.toThrow('HTTP 403')
+  })
+
+  it('throws a typed ZipError when a non-dir entry has no opener', async () => {
+    const bad: ZipInput[] = [{ name: 'dir/missing.txt', size: 3 }]
+    const err = await collect(zipStream(bad)).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ZipError)
+    expect((err as ZipError).code).toBe('missing_opener')
+    expect((err as ZipError).entryName).toBe('dir/missing.txt')
   })
 
   it('reports files and bytes as they go', async () => {
