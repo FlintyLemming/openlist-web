@@ -34,6 +34,8 @@ export const zh = {
   'nav.manage': '管理',
   'user.login': '登录',
   'user.logout': '退出登录',
+  'user.profile': '个人资料',
+  'user.shares': '我的分享',
   'user.language': '语言',
   'user.theme': '主题',
   'theme.system': '跟随系统',

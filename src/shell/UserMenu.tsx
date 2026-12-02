@@ -2,7 +2,7 @@ import { Show } from 'solid-js'
 import { locale, setLocale, t, type Locale } from '~/i18n'
 import { loc, navigate, refOf } from '~/state/router'
 import { signOut } from './bootstate'
-import { isGuest, me } from '~/state/session'
+import { isAdmin, isGuest, me, Perm, permBit } from '~/state/session'
 import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
 import { uploadQueue } from '~/state/uploads'
 import { Button, IconButton } from '~/ui/Button'
@@ -21,7 +21,15 @@ const THEMES: { id: ThemeMode; key: 'theme.system' | 'theme.light' | 'theme.dark
 ]
 
 function buildItems(): MenuItem[] {
+  const top: MenuItem[] = [
+    { id: 'profile', label: t('user.profile'), icon: 'user', onSelect: () => navigate('/@manage') },
+  ]
+  if (isAdmin() || permBit(Perm.Share)) {
+    top.push({ id: 'shares', label: t('user.shares'), icon: 'share', onSelect: () => navigate('/@manage/shares') })
+  }
   return [
+    ...top,
+    { separator: true },
     ...LOCALES.map<MenuItem>((l) => ({
       id: 'lang-' + l.id,
       label: `${t('user.language')} · ${l.label}`,

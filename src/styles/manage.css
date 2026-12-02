@@ -1,0 +1,145 @@
+/* Manage shell layout, sidebar navigation, narrow select bar, and base card containers (spec §13, §15). */
+.mg {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+}
+.mg-side {
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.mg-side .ti {
+  text-decoration: none;
+}
+.mg-side .ti .icon {
+  color: var(--t2);
+  flex-shrink: 0;
+}
+.mg-side .ti.on .icon {
+  color: var(--sel-text);
+}
+.mg-side .ti.mg-sub {
+  padding-left: 28px;
+}
+.mg-sep {
+  height: 1px;
+  margin: 6px 8px;
+  background: var(--line2);
+  flex-shrink: 0;
+}
+.mg-sh {
+  font-size: 12px;
+  color: var(--t3);
+  padding: 8px 8px 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.mg-sh .icon {
+  color: var(--t3);
+  flex-shrink: 0;
+}
+
+.mg-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--canvas);
+  outline: none;
+}
+.mg-nav-bar {
+  flex-shrink: 0;
+  padding: 8px 8px 4px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line2);
+}
+.mg-nav-bar .select,
+.mg-nav-bar .select select {
+  width: 100%;
+}
+
+.mg-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.mg-form {
+  max-width: 880px;
+  padding: 20px 24px 32px;
+  box-sizing: border-box;
+}
+.mg-wide {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mg-wide-pad {
+  padding: 20px 24px;
+}
+.mg-bar {
+  height: var(--h-tool);
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line2);
+}
+
+.mg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.mg-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.mg-card {
+  padding: 16px 18px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-lg);
+  background: var(--canvas);
+}
+.mg-card + .mg-card {
+  margin-top: 14px;
+}
+.mg-card-title {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--t1);
+}
+.mg-muted {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--t3);
+}
+
+@media (width < 768px) {
+  .mg-form,
+  .mg-wide-pad {
+    padding: 14px 12px 24px;
+  }
+  .mg-card {
+    padding: 14px 12px;
+  }
+  .mg-bar {
+    gap: 4px;
+    padding: 0 8px;
+  }
+}
+
+@media (width < 768px) and (pointer: coarse) {
+  .mg-textarea {
+    font-size: 16px;
+  }
+}

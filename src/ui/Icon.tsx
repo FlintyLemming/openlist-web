@@ -9,6 +9,7 @@ export type IconName =
   | 'broom' | 'gear' | 'link' | 'info' | 'folder-tree' | 'check' | 'warning' | 'play' | 'pause' | 'zoom-in' | 'zoom-out'
   | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock' | 'menu' | 'folder' | 'transfer' | 'archive'
   | 'login' | 'github' | 'microsoft' | 'google' | 'dingtalk'
+  | 'database' | 'users' | 'tag' | 'key' | 'eye' | 'eye-off'
 
 const ICONS: Record<IconName, string> = {
   back: '<path d="M10 3.5L5.5 8l4.5 4.5" stroke-width="1.6"/>',
@@ -72,6 +73,12 @@ const ICONS: Record<IconName, string> = {
   microsoft: '<path d="M2.5 2.5h5v5h-5zM8.5 2.5h5v5h-5zM2.5 8.5h5v5h-5zM8.5 8.5h5v5h-5z" stroke-width="1.2"/>',
   google: '<path d="M12.2 4.5A5.5 5.5 0 1 0 13.5 8H8.5"/>',
   dingtalk: '<path d="M2.5 4.3c3.4 1 6.6 1 10.6-.9-.6 2.3-1.8 3.7-3.4 4.2h2.4L7 12.8l1-3.1C5.4 9.5 3.4 7.4 2.5 4.3z" stroke-width="1.3"/>',
+  database: '<ellipse cx="8" cy="4" rx="5" ry="1.8"/><path d="M3 4v8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V4M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"/>',
+  users: '<circle cx="6" cy="5.5" r="2.3"/><path d="M2 13.2c.4-2.1 2-3.4 4-3.4s3.6 1.3 4 3.4"/><circle cx="11.2" cy="6.2" r="1.7"/><path d="M11.2 10.2c1.4 0 2.6.9 3 2.5"/>',
+  tag: '<path d="M2.5 8.2V3.5a1 1 0 0 1 1-1h4.7l5.3 5.3a1 1 0 0 1 0 1.4l-4.3 4.3a1 1 0 0 1-1.4 0z"/><circle cx="5.6" cy="5.6" r=".8" fill="currentColor" stroke="none"/>',
+  key: '<circle cx="5.5" cy="8" r="2.8"/><path d="M8.3 8H14M11.5 8v2.2M13.5 8v1.7"/>',
+  eye: '<path d="M1.8 8s2.4-4 6.2-4 6.2 4 6.2 4-2.4 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.8"/>',
+  'eye-off': '<path d="M2.5 2.5l11 11M6.6 6.7A1.8 1.8 0 0 0 9.3 9.4M4.3 4.8C2.8 5.9 1.8 8 1.8 8s2.4 4 6.2 4c1.3 0 2.5-.4 3.5-1M13.5 9.8c.4-.9.7-1.8.7-1.8s-2.4-4-6.2-4c-.6 0-1.2.1-1.8.3"/>',
 }
 
 export const iconNames = Object.keys(ICONS) as IconName[]

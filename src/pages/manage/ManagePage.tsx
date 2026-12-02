@@ -1,0 +1,79 @@
+import { createEffect, createMemo, onCleanup, Show } from 'solid-js'
+import { parseManageSub, type ManageRoute } from '~/shell/nav'
+import { narrow } from '~/state/viewport'
+import { setFocusHome } from '~/ui/focus'
+import { ensureManageDict, tm } from './i18n'
+import { ManageNavSelect, ManageSide, SETTING_KEY } from './ManageSide'
+
+const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
+
+function routeTitle(r: ManageRoute): string {
+  switch (r.page) {
+    case 'profile': return tm('manage.profile')
+    case 'shares': return tm('manage.shares')
+    case 'storages': return tm('manage.storages')
+    case 'storage-new': return tm('manage.storage_new')
+    case 'storage-edit': return tm('manage.storage_edit')
+    case 'users': return tm('manage.users')
+    case 'metas': return tm('manage.metas')
+    case 'settings': return `${tm('manage.settings')} · ${tm(SETTING_KEY[r.group])}`
+    case 'indexes': return tm('manage.indexes')
+    case 'backup': return tm('manage.backup')
+    case 'about': return tm('manage.about')
+  }
+}
+
+export function prepareManage(): Promise<void> {
+  return ensureManageDict()
+}
+
+function StubCard(props: { title: string }) {
+  return (
+    <div class="mg-card">
+      <h1 class="mg-title">{props.title}</h1>
+      <p class="mg-muted">{tm('manage.coming_soon')}</p>
+    </div>
+  )
+}
+
+export default function ManagePage(props: { sub: string }) {
+  const current = createMemo<ManageRoute>(() => parseManageSub(props.sub) ?? { page: 'profile' })
+  const isWide = () => WIDE_PAGES.has(current().page)
+
+  let mainEl: HTMLElement | undefined
+  let scrollEl: HTMLDivElement | undefined
+  onCleanup(setFocusHome(() => mainEl ?? null))
+  createEffect(() => {
+    void props.sub
+    if (scrollEl) scrollEl.scrollTop = 0
+  })
+
+  return (
+    <div class="mg">
+      <Show when={!narrow()}>
+        <ManageSide route={current()} sub={props.sub} />
+      </Show>
+      <section class="mg-main" tabindex="-1" ref={mainEl}>
+        <Show when={narrow()}>
+          <ManageNavSelect route={current()} sub={props.sub} />
+        </Show>
+        <Show
+          when={isWide()}
+          fallback={
+            <div class="mg-scroll" ref={scrollEl}>
+              <div class="mg-form">
+                <StubCard title={routeTitle(current())} />
+              </div>
+            </div>
+          }
+        >
+          <div class="mg-wide">
+            <div class="mg-wide-pad">
+              <StubCard title={routeTitle(current())} />
+            </div>
+          </div>
+        </Show>
+      </section>
+    </div>
+  )
+}

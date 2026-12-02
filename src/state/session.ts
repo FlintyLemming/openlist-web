@@ -137,12 +137,14 @@ const [relogin, setRelogin] = createSignal(false)
 export { unsavedWork, setUnsavedWork, relogin }
 
 /** The token was refused: go to the login page (except from the open pages), then drop the account's state. */
-export function signedOut(): void {
+export function signedOut(o?: { replace?: boolean; redirect?: string }): void {
   clearToken()
   setMe(null)
   setRelogin(false)
   const name = route().name
-  if (name !== 'login' && name !== 'init' && name !== 'share') navigate('/@login', { query: { redirect: refOf(loc()) } })
+  if (name !== 'login' && name !== 'init' && name !== 'share') {
+    navigate('/@login', { replace: o?.replace, query: { redirect: o?.redirect ?? refOf(loc()) } })
+  }
   resetAccount() // after leaving the page, so nothing on it re-fetches for nobody
 }
 
@@ -190,6 +192,24 @@ export async function boot(): Promise<{ initialized: boolean; meStatus: 'ok' | '
   if (m.code === 200 || m.code === 401) for (const fn of knownHooks) fn(accountOf(me())) // otherwise who it is is unknown
   if (s.code !== 200 && s.code !== 503) meStatus = 'error'
   return error === undefined ? { initialized, meStatus } : { initialized, meStatus, error }
+}
+
+export async function refreshMe(): Promise<User | null> {
+  const r = await fetchMe()
+  if (r.code === 200 && r.data) {
+    setMe(r.data)
+    return r.data
+  }
+  return null
+}
+
+export async function refreshPublicSettings(): Promise<boolean> {
+  const r = await fetchPublicSettings()
+  if (r.code === 200 && r.data) {
+    setSettings(r.data)
+    return true
+  }
+  return false
 }
 
 export async function logout(): Promise<void> {

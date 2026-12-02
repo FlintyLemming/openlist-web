@@ -35,6 +35,8 @@ export const en: Record<keyof typeof zh, string> = {
   'nav.manage': 'Admin',
   'user.login': 'Sign in',
   'user.logout': 'Sign out',
+  'user.profile': 'Profile',
+  'user.shares': 'My shares',
   'user.language': 'Language',
   'user.theme': 'Theme',
   'theme.system': 'System',
