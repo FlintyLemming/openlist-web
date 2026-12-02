@@ -1,0 +1,193 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing Git tag to build and release (e.g. v0.1.0)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Run checks, build, packaging, and release notes without publishing a GitHub Release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, Verify, and Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Vite 8 (^20.19 || >=22.12), Vitest 5 (^22.12 || ^24 || >=26), jsdom 31 (^22.22.2 || ^24.15 || >=26)
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Verify tag and package.json version
+        id: meta
+        env:
+          RAW_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$RAW_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag '${RAW_TAG}'. Expected semver tag starting with 'v' (e.g. v0.1.0 or v0.2.0-beta.1)."
+            exit 1
+          fi
+
+          if ! git rev-parse --verify --quiet "refs/tags/${RAW_TAG}^{commit}" >/dev/null; then
+            echo "::error::Git tag '${RAW_TAG}' does not exist in this repository."
+            exit 1
+          fi
+
+          TAG_VERSION="${RAW_TAG#v}"
+          PKG_VERSION="$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")"
+
+          if [[ "$TAG_VERSION" != "$PKG_VERSION" ]]; then
+            echo "::error::Tag version (${TAG_VERSION} from ${RAW_TAG}) does not match package.json version (${PKG_VERSION}). Update package.json before tagging."
+            exit 1
+          fi
+
+          IS_PRERELEASE="$(node --input-type=module -e "import { isPrereleaseTag } from './scripts/release-notes.mjs'; console.log(isPrereleaseTag(process.env.RAW_TAG) ? 'true' : 'false')")"
+
+          echo "Verified tag=${RAW_TAG} matches package.json version=${PKG_VERSION} (prerelease=${IS_PRERELEASE})"
+          echo "tag=${RAW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Package release assets
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          rm -rf release-staging release-assets
+          mkdir -p release-staging release-assets
+
+          # Copy dist/ contents to staging without modifying dist/, then drop .vite/
+          cp -R dist/. release-staging/
+          rm -rf release-staging/.vite
+          printf '%s\n' "$RELEASE_TAG" > release-staging/VERSION
+
+          # Package archive-root files (no wrapping dist/ folder)
+          (
+            cd release-staging
+            shopt -s dotglob nullglob
+            entries=(*)
+            tar -czf "../release-assets/openlist-web-dist.tar.gz" "${entries[@]}"
+            zip -rq "../release-assets/openlist-web-dist.zip" "${entries[@]}"
+          )
+
+          # Generate SHA256SUMS.txt with archive basenames
+          (
+            cd release-assets
+            sha256sum openlist-web-dist.tar.gz openlist-web-dist.zip > SHA256SUMS.txt
+          )
+
+          # Sanity-check both archives and checksums
+          verify_listing() {
+            local label="$1"
+            local listing="$2"
+
+            for required in '^index\.html$' '^VERSION$' '^assets/' '^images/' '^static/' '^streamer/'; do
+              if ! grep -Eq "$required" <<<"$listing"; then
+                echo "::error::${label} is missing required entry matching ${required}"
+                echo "$listing"
+                exit 1
+              fi
+            done
+
+            if grep -Eq '(^|/)\.vite(/|$)' <<<"$listing"; then
+              echo "::error::${label} must not contain .vite/"
+              echo "$listing"
+              exit 1
+            fi
+
+            if grep -Eq '^dist/' <<<"$listing"; then
+              echo "::error::${label} must place files at archive root, not inside dist/"
+              echo "$listing"
+              exit 1
+            fi
+          }
+
+          TAR_LISTING="$(tar -tzf release-assets/openlist-web-dist.tar.gz)"
+          ZIP_LISTING="$(unzip -Z1 release-assets/openlist-web-dist.zip)"
+
+          verify_listing "openlist-web-dist.tar.gz" "$TAR_LISTING"
+          verify_listing "openlist-web-dist.zip" "$ZIP_LISTING"
+
+          (
+            cd release-assets
+            sha256sum -c SHA256SUMS.txt
+          )
+
+          echo "Packaged assets:"
+          ls -lh release-assets/
+          cat release-assets/SHA256SUMS.txt
+
+      - name: Generate release notes
+        env:
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          node scripts/release-notes.mjs \
+            --tag "$RELEASE_TAG" \
+            --ref "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --checksums release-assets/SHA256SUMS.txt \
+            --output release-assets/RELEASE_NOTES.md
+
+          cat release-assets/RELEASE_NOTES.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload packaged assets artifact (dry-run)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-assets-${{ steps.meta.outputs.tag }}
+          path: release-assets/
+          retention-days: 7
+
+      - name: Publish GitHub Release
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.dry_run) }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          body_path: release-assets/RELEASE_NOTES.md
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          files: |
+            release-assets/openlist-web-dist.tar.gz
+            release-assets/openlist-web-dist.zip
+            release-assets/SHA256SUMS.txt
