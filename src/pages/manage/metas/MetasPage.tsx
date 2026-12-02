@@ -160,8 +160,8 @@ export default function MetasPage() {
                         .join(' · ')
                     return (
                       <tr>
-                        <td class="mg-mono" title={m.path}>{m.path}</td>
-                        <td>
+                        <td data-label={tm('metas.path')} class="mg-mono" title={m.path}>{m.path}</td>
+                        <td data-label={tm('metas.password')}>
                           <Show when={m.password} fallback={<span class="mg-dim">{tm('mg.none')}</span>}>
                             <span class="mg-m-cell">
                               <span>{tm('metas.set')}</span>
@@ -169,7 +169,7 @@ export default function MetasPage() {
                             </span>
                           </Show>
                         </td>
-                        <td>
+                        <td data-label={tm('metas.write')}>
                           <Show when={m.write} fallback={<span class="mg-dim">{tm('mg.no')}</span>}>
                             <span class="mg-m-cell">
                               <span>{tm('mg.yes')}</span>
@@ -177,7 +177,7 @@ export default function MetasPage() {
                             </span>
                           </Show>
                         </td>
-                        <td>
+                        <td data-label={tm('metas.hide')}>
                           <Show when={hideCount() > 0} fallback={<span class="mg-dim">{tm('mg.none')}</span>}>
                             <span class="mg-m-cell">
                               <span>{tm('metas.hide_count', { n: hideCount() })}</span>
@@ -185,7 +185,7 @@ export default function MetasPage() {
                             </span>
                           </Show>
                         </td>
-                        <td>
+                        <td data-label={tm('metas.docs')}>
                           <Show when={hasHeader() || hasReadme()} fallback={<span class="mg-dim">{tm('mg.none')}</span>}>
                             <span class="mg-m-cell">
                               <Show when={hasHeader()}>
@@ -199,7 +199,7 @@ export default function MetasPage() {
                             </span>
                           </Show>
                         </td>
-                        <td title={usersTitle() || undefined}>
+                        <td data-label={tm('metas.users')} title={usersTitle() || undefined}>
                           <Show
                             when={m.read_users.length > 0 || m.write_users.length > 0}
                             fallback={<span class="mg-dim">{tm('mg.none')}</span>}

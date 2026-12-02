@@ -107,12 +107,30 @@ export function ManageSide(props: { route: ManageRoute; sub: string }) {
 
 /** Narrow-screen top dropdown replacing ManageSide below 768px (spec §15). */
 export function ManageNavSelect(props: { route: ManageRoute; sub: string }) {
+  const selectValue = () => {
+    const r = props.route
+    if (r.page === 'storage-new') return '/@manage/storages/new'
+    if (r.page === 'storage-edit') return `/@manage/storages/${r.id}`
+    return activeHref(r)
+  }
+
   const options = createMemo(() => {
     const out: { value: string; label: string }[] = [{ value: '/@manage', label: tm('manage.profile') }]
     if (isAdmin() || permBit(Perm.Share)) out.push({ value: '/@manage/shares', label: tm('manage.shares') })
     if (isAdmin()) {
+      out.push({ value: '/@manage/storages', label: tm('manage.storages') })
+      if (props.route.page === 'storage-new') {
+        out.push({
+          value: '/@manage/storages/new',
+          label: `${tm('manage.storages')} · ${tm('manage.storage_new')}`,
+        })
+      } else if (props.route.page === 'storage-edit') {
+        out.push({
+          value: `/@manage/storages/${props.route.id}`,
+          label: `${tm('manage.storages')} · ${tm('manage.storage_edit')}`,
+        })
+      }
       out.push(
-        { value: '/@manage/storages', label: tm('manage.storages') },
         { value: '/@manage/users', label: tm('manage.users') },
         { value: '/@manage/metas', label: tm('manage.metas') },
       )
@@ -133,7 +151,7 @@ export function ManageNavSelect(props: { route: ManageRoute; sub: string }) {
     <div class="mg-nav-mobile">
       <Select
         aria-label={tm('manage.nav')}
-        value={activeHref(props.route)}
+        value={selectValue()}
         options={options()}
         onChange={(href) => void go(href, props.sub)}
       />

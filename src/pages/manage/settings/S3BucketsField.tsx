@@ -129,7 +129,7 @@ export function S3BucketsField(props: { value: string; onChange: (raw: string) =
                 <Index each={buckets()}>
                   {(row, idx) => (
                     <tr>
-                      <td>
+                      <td data-label={tm('settings.s3_bucket_name')}>
                         <TextInput
                           value={row().name}
                           placeholder={tm('settings.s3_bucket_name_ph')}
@@ -137,7 +137,7 @@ export function S3BucketsField(props: { value: string; onChange: (raw: string) =
                           onInput={(v) => updateRow(idx, { name: v })}
                         />
                       </td>
-                      <td>
+                      <td data-label={tm('settings.s3_bucket_path')}>
                         <div class="mg-row">
                           <TextInput
                             value={row().path}

@@ -1,5 +1,5 @@
-import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from 'solid-js'
-import { locale } from '~/i18n'
+import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js'
+import { locale, t } from '~/i18n'
 import { Button } from '~/ui/Button'
 import { TextInput } from '~/ui/Field'
 import { tm } from '../i18n'
@@ -18,6 +18,7 @@ export function DriverPicker(props: DriverPickerProps) {
   const [query, setQuery] = createSignal('')
   const [open, setOpen] = createSignal(false)
   const [active, setActive] = createSignal(0)
+  let rootEl: HTMLDivElement | undefined
   let listEl: HTMLDivElement | undefined
 
   const collator = createMemo(() => new Intl.Collator(locale(), { sensitivity: 'base', numeric: true }))
@@ -47,10 +48,29 @@ export function DriverPicker(props: DriverPickerProps) {
 
   const showList = () => !props.disabled && (!props.value || open() || query().trim() !== '')
 
-  const pick = (driver: string) => {
-    props.onSelect(driver)
+  const collapse = () => {
     setQuery('')
     setOpen(false)
+  }
+
+  createEffect(() => {
+    if (!showList() || !props.value) return
+    const onOutside = (e: Event) => {
+      const target = e.target
+      if (target instanceof Node && rootEl?.contains(target)) return
+      collapse()
+    }
+    document.addEventListener('pointerdown', onOutside)
+    document.addEventListener('mousedown', onOutside)
+    onCleanup(() => {
+      document.removeEventListener('pointerdown', onOutside)
+      document.removeEventListener('mousedown', onOutside)
+    })
+  })
+
+  const pick = (driver: string) => {
+    props.onSelect(driver)
+    collapse()
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -98,7 +118,7 @@ export function DriverPicker(props: DriverPickerProps) {
           />
         }
       >
-        <div class="mg-dp">
+        <div ref={rootEl} class="mg-dp">
           <div class="mg-row">
             <TextInput
               id={inputId}
@@ -115,6 +135,9 @@ export function DriverPicker(props: DriverPickerProps) {
             />
             <Show when={props.value && !showList()}>
               <Button onClick={() => setOpen(true)}>{tm('mg.edit')}</Button>
+            </Show>
+            <Show when={props.value && showList()}>
+              <Button onClick={collapse}>{t('common.cancel')}</Button>
             </Show>
           </div>
           <Show when={showList()}>

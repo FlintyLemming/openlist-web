@@ -92,6 +92,8 @@ describe('SettingsPage global & s3 specializations', () => {
     const nameInputs = screen.getAllByLabelText('桶名称') as HTMLInputElement[]
     const pathInputs = screen.getAllByLabelText('映射路径') as HTMLInputElement[]
     expect(nameInputs).toHaveLength(2)
+    expect(nameInputs[0]!.closest('td')?.getAttribute('data-label')).toBe('桶名称')
+    expect(pathInputs[0]!.closest('td')?.getAttribute('data-label')).toBe('映射路径')
     expect(nameInputs[0]!.value).toBe('media')
     expect(pathInputs[0]!.value).toBe('/team/media')
 

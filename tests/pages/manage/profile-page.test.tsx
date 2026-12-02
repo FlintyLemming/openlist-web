@@ -45,6 +45,7 @@ vi.mock('~/lib/copytext', () => ({ copyText: (...a: unknown[]) => mocks.copyText
 
 import { appConfig } from '~/config'
 import { setLocale } from '~/i18n'
+import { confirmLeave, setDirtyGuard } from '~/pages/manage/context'
 import { ensureManageDict } from '~/pages/manage/i18n'
 import ProfilePage, { acceptSsoBindMessage, passkeyRegisterSupported } from '~/pages/manage/profile/ProfilePage'
 import { initRouter, loc } from '~/state/router'
@@ -83,6 +84,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  setDirtyGuard(null)
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   document.querySelectorAll('.scrim').forEach((el) => el.parentElement?.remove())
@@ -109,6 +111,25 @@ describe('ProfilePage: account form', () => {
       expect(mocks.meUpdate).toHaveBeenCalledWith({ username: 'tester-new', password: 'secret123', sso_id: 'bound-sso-1' }),
     )
     await waitFor(() => expect(mocks.signedOut).toHaveBeenCalledWith({ replace: true, redirect: '/@manage' }))
+  })
+
+  it('registers setDirtyGuard when account inputs change and clears it on unmount', async () => {
+    const { unmount } = render(() => <ProfilePage />)
+    expect(await confirmLeave()).toBe(true)
+
+    fireEvent.input(screen.getByLabelText('新密码'), { target: { value: 'abc' } })
+    const p1 = confirmLeave()
+    const dlg1 = await screen.findByRole('dialog')
+    fireEvent.click(dlg1.querySelector<HTMLButtonElement>('.dlg-foot .btn:not(.danger)')!)
+    expect(await p1).toBe(false)
+
+    const p2 = confirmLeave()
+    const dlg2 = await screen.findByRole('dialog')
+    fireEvent.click(dlg2.querySelector<HTMLButtonElement>('.dlg-foot .btn.danger')!)
+    expect(await p2).toBe(true)
+
+    unmount()
+    expect(await confirmLeave()).toBe(true)
   })
 })
 

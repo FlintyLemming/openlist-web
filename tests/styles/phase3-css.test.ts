@@ -116,4 +116,73 @@ describe('Phase 3 style sheets (manage.css, manage-forms.css)', () => {
       expect(parseFloat(getComputedStyle(document.getElementById(id)!).minHeight), id).toBeGreaterThanOrEqual(36)
     }
   })
+
+  it('applies mobile card layout, touch targets, dialog/form layouts, and spacing on phone + coarse pointer', () => {
+    mountDeviceCss(PHONE)
+    document.body.innerHTML = `
+      <div class="mg">
+        <section class="mg-main">
+          <div class="mg-nav-mobile" id="mnav"></div>
+          <div class="mg-head"><button class="btn" id="hbtn">返回</button></div>
+          <div class="mg-card">
+            <p class="mg-muted" id="carddesc">desc</p>
+            <div class="mg-acts">
+              <button class="btn" id="abtn">保存</button>
+              <span class="mg-muted" id="acthint">hint</span>
+            </div>
+            <div class="mg-row"><button class="btn" id="rbtn">浏览</button></div>
+            <ul class="mg-list"><li class="mg-item" id="itemli"><button class="btn" id="itembtn">删除</button></li></ul>
+            <div class="mg-tok-row"><code class="mg-code mg-tok-val" id="tokval">tok</code></div>
+            <div class="mg-s3-bar"><button class="btn" id="s3barbtn">生成</button></div>
+            <div class="mg-s3-head"><button class="btn" id="s3hbtn">添加</button></div>
+            <table class="mg-s3-tbl"><tbody><tr><td><button class="btn" id="s3tbtn">删除</button></td></tr></tbody></table>
+            <div class="mg-idx-head-row"><button class="btn" id="idxbtn">选目录</button></div>
+            <ul class="mg-ab-links"><li><a class="mg-link" id="ablink" href="#">Repo</a></li></ul>
+          </div>
+          <div class="mg-table-wrap">
+            <table class="mg-table">
+              <thead id="mthead"><tr><th>A</th></tr></thead>
+              <tbody>
+                <tr id="mtr">
+                  <td data-label="路径" id="mtd" class="mg-u-perms">/a/b/c</td>
+                  <td class="mg-act-cell"><div class="mg-sh-acts" id="shacts"><button class="btn" id="shbtn">编辑</button></div></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="mg-m-users" id="musers"><label class="check" id="muserchk"><span>very-long-user</span></label></div>
+          <div class="mg-u-pgrp" id="upgrp"><label class="check" id="upchk"><span>perm</span></label></div>
+          <div class="mg-sticky-bar" id="sticky"></div>
+        </section>
+      </div>
+    `
+
+    // Wide tables switch to card layout on narrow screens
+    expect(getComputedStyle(document.getElementById('mthead')!).display).toBe('none')
+    expect(getComputedStyle(document.getElementById('mtr')!).flexDirection).toBe('column')
+    expect(getComputedStyle(document.getElementById('mtd')!).display).toBe('grid')
+    expect(getComputedStyle(document.getElementById('mtd')!).whiteSpace).toBe('normal')
+    expect(getComputedStyle(document.getElementById('mtd')!).maxWidth).toBe('none')
+    expect(getComputedStyle(document.getElementById('shacts')!).flexWrap).toBe('wrap')
+    expect(getComputedStyle(document.getElementById('shacts')!).gap).toBe('6px')
+
+    // Selector typo fixed: .mg-item .btn gets 36px, not .mg-item itself
+    expect(getComputedStyle(document.getElementById('itemli')!).minHeight).not.toBe('36px')
+    for (const id of ['hbtn', 'abtn', 'rbtn', 'itembtn', 'shbtn', 's3barbtn', 's3hbtn', 's3tbtn', 'idxbtn', 'upchk', 'ablink']) {
+      expect(parseFloat(getComputedStyle(document.getElementById(id)!).minHeight), id).toBeGreaterThanOrEqual(36)
+    }
+
+    // Dialog & form layout fixes
+    expect(getComputedStyle(document.getElementById('musers')!).gridTemplateColumns).toBe('minmax(0px, 1fr)')
+    expect(getComputedStyle(document.getElementById('muserchk')!).overflow).toBe('hidden')
+    expect(getComputedStyle(document.getElementById('upgrp')!).gap).toBe('8px')
+    expect(getComputedStyle(document.getElementById('tokval')!).flexBasis).toBe('100%')
+    expect(getComputedStyle(document.getElementById('sticky')!).marginLeft).toBe('-12px')
+    expect(getComputedStyle(document.getElementById('sticky')!).marginRight).toBe('-12px')
+
+    // Spacing polish
+    expect(getComputedStyle(document.getElementById('mnav')!).padding).toBe('8px')
+    expect(getComputedStyle(document.getElementById('acthint')!).marginTop).toBe('0px')
+    expect(getComputedStyle(document.getElementById('carddesc')!).marginBottom).toBe('10px')
+  })
 })

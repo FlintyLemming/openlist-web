@@ -55,7 +55,7 @@
 .mg-nav-mobile {
   display: none;
   flex-shrink: 0;
-  padding: 8px 8px 4px;
+  padding: 8px;
   background: var(--panel);
   border-bottom: 1px solid var(--line2);
 }
@@ -127,6 +127,8 @@
   font-size: 12.5px;
   color: var(--t3);
 }
+.mg-card > p.mg-muted { margin-bottom: 10px; }
+.mg-card > p.mg-muted:last-child { margin-bottom: 0; }
 .mg-card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .mg-card-head .mg-card-title { margin: 0; }
 .mg-fields { display: flex; flex-direction: column; gap: 10px; }
@@ -135,6 +137,7 @@
 .mg-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .mg-row > .input { flex: 1; min-width: 0; }
 .mg-acts { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mg-acts .mg-muted { margin-top: 0; }
 .mg-list { margin: 10px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--row-line); }
 .mg-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--row-line); }
 .mg-item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -165,6 +168,8 @@
 .mg-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .mg-table td.num, .mg-table .muted { color: var(--t2); font-variant-numeric: tabular-nums; }
 .mg-table .mono { font-family: var(--mono); }
+.mg-st-col { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 100%; min-width: 0; }
+.mg-st-col .mg-st-err { max-width: 100%; }
 .mg-st-err { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--danger); }
 .mg-st-empty { flex: 1; padding: 48px 16px; text-align: center; color: var(--t3); font-size: 13px; }
 .mg-wide > .tt-empty { flex: 1; }
@@ -190,21 +195,75 @@
   .mg-card { padding: 14px 12px; }
   .mg-bar { gap: 4px; padding: 0 8px; overflow-x: auto; scrollbar-width: none; }
   .mg-bar .btn { padding: 0 8px; }
-  .mg-table th { padding: 0 8px; }
-  .mg-table td { padding: 4px 8px; max-width: 180px; }
-  .mg-sh-acts { gap: 3px; }
-  .mg-sh-acts .btn { padding: 0 6px; font-size: 11.5px; }
+  .mg-table-wrap { padding: 10px 12px 16px; }
+  .mg-table { display: block; width: 100%; }
+  .mg-table thead { display: none; }
+  .mg-table tbody { display: flex; flex-direction: column; gap: 10px; }
+  .mg-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    border: 1px solid var(--line2);
+    border-radius: var(--radius-lg);
+    background: var(--canvas);
+  }
+  .mg-table tbody tr:hover { background: var(--canvas); }
+  .mg-table td {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: none;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--row-line);
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    box-sizing: border-box;
+  }
+  .mg-table td[data-label] {
+    display: grid;
+    grid-template-columns: 84px minmax(0, 1fr);
+    gap: 4px 10px;
+    align-items: baseline;
+    justify-items: start;
+  }
+  .mg-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--t3);
+    text-align: left;
+  }
+  .mg-table .num { text-align: left; }
+  .mg-table .mg-st-err { white-space: normal; overflow: visible; text-overflow: clip; word-break: break-word; }
+  .mg-table td.mg-act-cell {
+    display: block;
+    padding: 8px 0 2px;
+    border-bottom: 0;
+    overflow: visible;
+    max-width: none;
+  }
+  .mg-sh-acts { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
+  .mg-acts-end { justify-content: flex-start; }
+  .mg-sh-acts .btn { height: auto; padding: 4px 10px; font-size: 12px; }
   .mg-item { flex-wrap: wrap; }
 }
 
 @media (width < 768px) and (pointer: coarse) {
   .mg-textarea { font-size: 16px; }
   .mg-nav-mobile .select select,
+  .mg .btn:not(.icon-btn),
   .mg-bar .btn,
   .mg-acts .btn,
   .mg-card-head .btn,
-  .mg-item { min-height: 36px; }
+  .mg-item .btn,
+  .mg-row .btn,
+  .mg-head .btn,
+  .mg-sh-acts .btn { min-height: 36px; }
   .mg-nav-mobile .select select { height: 36px; }
-  .mg-table td { height: 36px; }
-  .mg-sh-acts .btn { min-height: 30px; height: auto; padding: 0 8px; }
+  .mg-table td { height: auto; }
+  .mg-sh-acts { gap: 6px; }
+  .mg-sh-acts .btn { height: auto; padding: 0 10px; }
 }

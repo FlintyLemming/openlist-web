@@ -38,6 +38,11 @@ export function SettingForm(props: SettingFormProps) {
   const [valErr, setValErr] = createSignal('')
 
   let loadSeq = 0
+  let alertEl: HTMLDivElement | undefined
+
+  const scrollAlertIntoView = () => {
+    queueMicrotask(() => alertEl?.scrollIntoView?.({ block: 'nearest' }))
+  }
 
   async function load(group: number): Promise<void> {
     const mine = ++loadSeq
@@ -124,6 +129,8 @@ export function SettingForm(props: SettingFormProps) {
       const msg = props.validate(ctx)
       if (msg) {
         setValErr(msg)
+        toast.error(msg)
+        scrollAlertIntoView()
         return
       }
     }
@@ -145,6 +152,7 @@ export function SettingForm(props: SettingFormProps) {
         props.onSaved?.(toSave)
       } else {
         setError(r.message || tm('mg.load_failed'))
+        scrollAlertIntoView()
       }
     } finally {
       if (account() === who) setSaving(false)
@@ -173,6 +181,7 @@ export function SettingForm(props: SettingFormProps) {
         toast.info(tm('settings.defaults_loaded'))
       } else {
         setError(r.message || tm('mg.load_failed'))
+        scrollAlertIntoView()
       }
     } finally {
       if (account() === who) setResetting(false)
@@ -216,7 +225,7 @@ export function SettingForm(props: SettingFormProps) {
     <form class="mg-sform" onSubmit={(e) => void onSubmit(e)} novalidate>
       <Show when={bannerErr()}>
         {(msg) => (
-          <div class="mg-alert-box mg-alert-danger">
+          <div ref={alertEl} class="mg-alert-box mg-alert-danger">
             <InfoBar role="alert">{msg()}</InfoBar>
           </div>
         )}

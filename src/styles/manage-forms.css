@@ -80,6 +80,8 @@
   border-radius: var(--radius);
   background: var(--canvas);
 }
+.mg-m-users .check { min-width: 0; max-width: 100%; overflow: hidden; }
+.mg-m-users .check > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mg-m-hint { font-size: 12px; color: var(--t3); }
 
 /* Users table & permissions dialog (Task 33, spec §13.3) */
@@ -208,18 +210,36 @@
 .mg-bk-msg { color: var(--t3); word-break: break-word; }
 
 @media (width < 768px) {
-  .mg-fgrid, .mg-u-pgrid, .mg-bk-grid { grid-template-columns: minmax(0, 1fr); }
+  .mg-fgrid, .mg-u-pgrid, .mg-bk-grid, .mg-m-users { grid-template-columns: minmax(0, 1fr); }
+  .mg-m-users { max-height: 160px; }
   .mg-m-row, .mg-m-foot { flex-direction: column; align-items: flex-start; }
-  .mg-m-row > .input { width: 100%; }
+  .mg-m-row > .input { flex: none; width: 100%; }
   .mg-m-foot > span:empty { display: none; }
+  .mg-m-cell { flex-wrap: wrap; }
+  .mg-table td.mg-u-perms { max-width: none; }
+  .mg-tok-val { flex: 1 0 100%; }
   .mg-s3-tbl thead { display: none; }
   .mg-s3-tbl, .mg-s3-tbl tbody, .mg-s3-tbl tr, .mg-s3-tbl td { display: block; width: 100%; }
   .mg-s3-tbl tr { padding: 8px; border-bottom: 1px solid var(--row-line); }
   .mg-s3-tbl tbody tr:last-child { border-bottom: 0; }
   .mg-s3-tbl td { padding: 4px 0; border-bottom: 0; }
+  .mg-s3-tbl td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--t2);
+  }
   .mg-set-dep-row, .mg-bk-row { flex-wrap: wrap; }
   .mg-idx-depth { max-width: none; }
-  .mg-sticky-bar { padding: 10px 0; }
+  .mg-sticky-bar {
+    max-width: none;
+    margin-inline: -12px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+  .mg-ab-links { gap: 2px; }
+  .mg-ab-links .mg-link { display: inline-block; padding: 8px 0; }
   .dlg-row > .dlg-label { flex: 1 1 100%; min-width: 0; }
 }
 
@@ -227,5 +247,13 @@
   .mg-dp-opt,
   .mg-set-dep-btn,
   .mg-set-dep-row .btn,
-  .mg-sticky-bar .btn { min-height: 36px; }
+  .mg-sticky-bar .btn,
+  .mg-m-row .btn,
+  .mg-s3-bar .btn,
+  .mg-s3-head .btn,
+  .mg-s3-tbl .btn,
+  .mg-idx-head-row .btn { min-height: 36px; }
+  .mg-u-pgrp { gap: 8px; }
+  .mg-u-pgrp .check { min-height: 36px; }
+  .mg-ab-links .mg-link { display: inline-flex; align-items: center; min-height: 36px; padding: 8px 0; }
 }

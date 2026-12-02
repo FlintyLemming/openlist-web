@@ -162,6 +162,23 @@ describe('StoragesPage', () => {
     expect(screen.getByText('CustomCloud')).toBeTruthy()
   })
 
+  it('still renders error summary when a storage is disabled and has a non-work status error', async () => {
+    api.storageList.mockResolvedValueOnce(
+      ok({
+        content: [
+          makeStorage({ id: 4, mount_path: '/停用异常盘', driver: 'Local', disabled: true, status: 'token expired' }),
+        ],
+        total: 1,
+      }),
+    )
+    render(() => <StoragesPage />)
+    await screen.findByText('/停用异常盘')
+    const row = screen.getAllByRole('row')[1]!
+    expect(within(row).getByText('已停用')).toBeTruthy()
+    const errEl = within(row).getByText('token expired')
+    expect(errEl.getAttribute('title')).toBe('token expired')
+  })
+
   it('navigates to /@manage/storages/new on Add Storage and /@manage/storages/{id} on Edit', async () => {
     render(() => <StoragesPage />)
     await screen.findByText('/本地存储')

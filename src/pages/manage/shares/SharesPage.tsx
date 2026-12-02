@@ -159,30 +159,30 @@ export default function SharesPage() {
                     const files = s.files ?? []
                     return (
                       <tr>
-                        <td>
+                        <td data-label={tm('shares.col_link')}>
                           <a class="mg-link" href={hrefFor(appConfig.basePath, '/@s/' + s.id)} target="_blank" rel="noopener noreferrer">
                             {s.id}
                           </a>
                         </td>
-                        <td title={files.join('\n')}>{summarizeFiles(files)}</td>
-                        <td class="mg-num">{exp()}</td>
-                        <td>
+                        <td data-label={tm('shares.col_files')} title={files.join('\n')}>{summarizeFiles(files)}</td>
+                        <td data-label={tm('shares.col_expires')} class="mg-num">{exp()}</td>
+                        <td data-label={tm('shares.col_pwd')}>
                           <Show when={s.pwd} fallback={<span class="mg-dim">—</span>}>
                             <code class="mg-code">{s.pwd}</code>
                           </Show>
                         </td>
-                        <td class="mg-num">
+                        <td data-label={tm('shares.col_accessed')} class="mg-num">
                           {s.accessed} / {s.max_accessed > 0 ? s.max_accessed : '∞'}
                         </td>
-                        <td>
+                        <td data-label={tm('mg.status')}>
                           <span class={`mg-st ${st() === 'ok' ? 'ok' : st() === 'disabled' ? 'off' : 'bad'}`}>
                             <StatusDot on={st() === 'ok'} hollow={st() === 'disabled'} />
                             <span>{tm(STATUS_KEY[st()])}</span>
                           </span>
                         </td>
-                        <td title={s.remark || undefined}>{s.remark || <span class="mg-dim">—</span>}</td>
+                        <td data-label={tm('mg.remark')} title={s.remark || undefined}>{s.remark || <span class="mg-dim">—</span>}</td>
                         <Show when={isAdmin()}>
-                          <td>{s.creator}</td>
+                          <td data-label={tm('shares.col_creator')}>{s.creator}</td>
                         </Show>
                         <td class="mg-act-cell">
                           <div class="mg-sh-acts">

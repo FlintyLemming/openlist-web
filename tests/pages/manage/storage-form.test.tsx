@@ -37,6 +37,7 @@ vi.mock('~/state/session', async (orig) => ({
 }))
 
 import { setLocale } from '~/i18n'
+import { confirmLeave, setDirtyGuard } from '~/pages/manage/context'
 import { ensureManageDict } from '~/pages/manage/i18n'
 import StorageFormPage from '~/pages/manage/storages/StorageFormPage'
 import { initRouter, loc, navigate } from '~/state/router'
@@ -119,6 +120,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   cleanup()
+  setDirtyGuard(null)
+  document.querySelectorAll('.scrim').forEach((el) => el.parentElement?.remove())
   resetAccount()
   await setLocale('zh-CN')
   history.replaceState(null, '', '/')
@@ -347,5 +350,41 @@ describe('StorageFormPage', () => {
     resolveCreate({ code: 500, message: 'slow fail', data: { id: 15 } })
     for (let i = 0; i < 6; i++) await Promise.resolve()
     expect(loc().path).toBe('/@manage/about')
+  })
+
+  it('collapses reopened DriverPicker via cancel button or outside click, uses .mg-sticky-bar, and guards unsaved changes', async () => {
+    const { container, unmount } = render(() => <StorageFormPage />)
+    expect(await confirmLeave()).toBe(true)
+
+    fireEvent.click(await screen.findByRole('option', { name: /Local/ }))
+    await waitFor(() => expect(api.driverInfo).toHaveBeenCalledWith('Local'))
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect(container.querySelector('.mg-sticky-bar')).not.toBeNull()
+
+    // Reopen picker -> explicit Cancel button collapses list
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }))
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    // Reopen picker -> outside pointerdown collapses list
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }))
+    expect(screen.getByRole('listbox')).toBeTruthy()
+    fireEvent.pointerDown(document.body)
+    expect(screen.queryByRole('listbox')).toBeNull()
+
+    // Dirty guard prompts when leaving with edits
+    const p1 = confirmLeave()
+    const dlg1 = await screen.findByRole('dialog')
+    fireEvent.click(dlg1.querySelector<HTMLButtonElement>('.dlg-foot .btn:not(.danger)')!)
+    expect(await p1).toBe(false)
+
+    const p2 = confirmLeave()
+    const dlg2 = await screen.findByRole('dialog')
+    fireEvent.click(dlg2.querySelector<HTMLButtonElement>('.dlg-foot .btn.danger')!)
+    expect(await p2).toBe(true)
+
+    unmount()
+    expect(await confirmLeave()).toBe(true)
   })
 })

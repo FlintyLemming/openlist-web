@@ -14,9 +14,11 @@ import { dir } from '~/state/files'
 import { navigate } from '~/state/router'
 import { account, onAccountReset } from '~/state/session'
 import { Button } from '~/ui/Button'
+import { confirmDialog } from '~/ui/Dialog'
 import { InfoBar, Spinner } from '~/ui/Feedback'
 import { resetTree } from '~/ui/FolderTree'
 import { toast } from '~/ui/Toast'
+import { confirmLeave, setDirtyGuard } from '../context'
 import { tm } from '../i18n'
 import { DriverPicker } from './DriverPicker'
 import { commonFieldHelp, commonFieldLabel, commonOptionLabel, DynamicField } from './DynamicField'
@@ -52,16 +54,44 @@ export default function StorageFormPage(props: { id?: number }) {
   const [loading, setLoading] = createSignal(true)
   const [loadingDriver, setLoadingDriver] = createSignal(false)
   const [saving, setSaving] = createSignal(false)
+  const [dirty, setDirty] = createSignal(false)
 
   let alive = true
   let loadSeq = 0
   let driverSeq = 0
-  onCleanup(() => { alive = false })
+
+  setDirtyGuard(async () => {
+    if (!dirty()) return true
+    return confirmDialog({
+      title: tm('mg.unsaved_title'),
+      message: tm('mg.unsaved_msg'),
+      okText: tm('mg.discard'),
+      danger: true,
+    })
+  })
+
+  const onBeforeUnload = (e: BeforeUnloadEvent) => {
+    if (!dirty()) return
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  window.addEventListener('beforeunload', onBeforeUnload)
+  onCleanup(() => {
+    alive = false
+    setDirtyGuard(null)
+    window.removeEventListener('beforeunload', onBeforeUnload)
+  })
+
+  async function goBack(): Promise<void> {
+    if (!(await confirmLeave())) return
+    navigate('/@manage/storages')
+  }
 
   async function initPage(id: number | undefined): Promise<void> {
     const mine = ++loadSeq
     const who = account()
     setLoading(true)
+    setDirty(false)
     setFieldErrors({})
     setInfo(null)
     setCommon(null)
@@ -115,6 +145,7 @@ export default function StorageFormPage(props: { id?: number }) {
     const mine = ++driverSeq
     const who = account()
     setDriver(name)
+    setDirty(true)
     setLoadingDriver(true)
     setFieldErrors({})
     setError('')
@@ -143,11 +174,13 @@ export default function StorageFormPage(props: { id?: number }) {
 
   const updateCommon = (name: string, val: string | number | boolean) => {
     setCommon((prev) => (prev ? ({ ...prev, [name]: val } as Storage) : prev))
+    setDirty(true)
     setFieldErrors((e) => (e[name] ? { ...e, [name]: '' } : e))
   }
 
   const updateAddition = (name: string, val: string | number | boolean) => {
     setAddition((prev) => ({ ...prev, [name]: val }))
+    setDirty(true)
     setFieldErrors((e) => (e[name] ? { ...e, [name]: '' } : e))
   }
 
@@ -173,6 +206,7 @@ export default function StorageFormPage(props: { id?: number }) {
         if (r.code === 200) {
           afterMutation()
           if (!alive) return
+          setDirty(false)
           toast.success(tm('mg.saved'))
           navigate('/@manage/storages')
         } else if (alive) {
@@ -184,6 +218,7 @@ export default function StorageFormPage(props: { id?: number }) {
         if (r.code === 200) {
           afterMutation()
           if (!alive) return
+          setDirty(false)
           toast.success(tm('storages.created_ok'))
           navigate('/@manage/storages')
         } else {
@@ -191,6 +226,7 @@ export default function StorageFormPage(props: { id?: number }) {
           const msg = r.message || tm('mg.load_failed')
           setError(msg)
           if (r.data?.id) {
+            setDirty(false)
             pendingCreateError = { id: r.data.id, message: msg, who }
             navigate(`/@manage/storages/${r.data.id}`, { replace: true })
           }
@@ -205,7 +241,7 @@ export default function StorageFormPage(props: { id?: number }) {
     <form class="mg-sform" onSubmit={(e) => void onSubmit(e)} novalidate>
       <div class="mg-head">
         <h1 class="mg-title">{isEdit() ? tm('manage.storage_edit') : tm('manage.storage_new')}</h1>
-        <Button onClick={() => navigate('/@manage/storages')}>{tm('storages.back')}</Button>
+        <Button onClick={() => void goBack()}>{tm('storages.back')}</Button>
       </div>
 
       <Show when={error()}>
@@ -279,11 +315,11 @@ export default function StorageFormPage(props: { id?: number }) {
             </div>
           </Show>
 
-          <div class="mg-acts">
+          <div class="mg-sticky-bar">
             <Button type="submit" variant="primary" disabled={saving()}>
               {isEdit() ? tm('mg.save') : tm('storages.create_btn')}
             </Button>
-            <Button onClick={() => navigate('/@manage/storages')}>{tm('storages.back')}</Button>
+            <Button onClick={() => void goBack()}>{tm('storages.back')}</Button>
           </div>
         </Show>
       </Show>

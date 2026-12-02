@@ -157,15 +157,22 @@ export default function StoragesPage() {
                 <For each={items()}>
                   {(s) => (
                     <tr>
-                      <td class="mono" title={s.mount_path}>{s.mount_path}</td>
-                      <td>{driversDict() ? driverDisplayName(driversDict(), s.driver) || s.driver : s.driver}</td>
-                      <td>
+                      <td data-label={tm('storages.mount_path')} class="mono" title={s.mount_path}>{s.mount_path}</td>
+                      <td data-label={tm('storages.driver')}>{driversDict() ? driverDisplayName(driversDict(), s.driver) || s.driver : s.driver}</td>
+                      <td data-label={tm('mg.status')}>
                         <Show
                           when={!s.disabled}
                           fallback={
-                            <span class="mg-st off">
-                              <StatusDot on={false} hollow />
-                              {tm('mg.disabled')}
+                            <span class="mg-st-col">
+                              <span class="mg-st off">
+                                <StatusDot on={false} hollow />
+                                {tm('mg.disabled')}
+                              </span>
+                              <Show when={s.status && s.status !== 'work' && s.status !== 'disabled'}>
+                                <span class="mg-st-err" title={s.status}>
+                                  {s.status}
+                                </span>
+                              </Show>
                             </span>
                           }
                         >
@@ -184,9 +191,9 @@ export default function StoragesPage() {
                           </Show>
                         </Show>
                       </td>
-                      <td class="num">{s.order}</td>
-                      <td class="muted" title={s.remark || undefined}>{s.remark}</td>
-                      <td class="muted">{formatDate(s.modified)}</td>
+                      <td data-label={tm('storages.order')} class="num">{s.order}</td>
+                      <td data-label={tm('mg.remark')} class="muted" title={s.remark || undefined}>{s.remark || <span class="mg-dim">—</span>}</td>
+                      <td data-label={tm('storages.modified')} class="muted">{formatDate(s.modified)}</td>
                       <td class="mg-act-cell">
                         <div class="mg-sh-acts mg-acts-end">
                           <Button onClick={() => navigate(`/@manage/storages/${s.id}`)}>{tm('mg.edit')}</Button>

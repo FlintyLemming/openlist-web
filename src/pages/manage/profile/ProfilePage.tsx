@@ -8,6 +8,7 @@ import { confirmDialog } from '~/ui/Dialog'
 import { InfoBar, StatusDot } from '~/ui/Feedback'
 import { TextInput } from '~/ui/Field'
 import { toast } from '~/ui/Toast'
+import { setDirtyGuard } from '../context'
 import { tm } from '../i18n'
 import { SecurityCards } from './SecurityCards'
 
@@ -72,6 +73,27 @@ export default function ProfilePage(props?: { openUrl?: (url: string) => void; g
 
   const changed = () => username().trim() !== (me()?.username ?? '') || password() !== '' || confirm() !== ''
   const canSave = () => !saving() && changed() && username().trim() !== ''
+
+  setDirtyGuard(async () => {
+    if (!changed()) return true
+    return confirmDialog({
+      title: tm('mg.unsaved_title'),
+      message: tm('mg.unsaved_msg'),
+      okText: tm('mg.discard'),
+      danger: true,
+    })
+  })
+
+  const onBeforeUnload = (e: BeforeUnloadEvent) => {
+    if (!changed()) return
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  window.addEventListener('beforeunload', onBeforeUnload)
+  onCleanup(() => {
+    setDirtyGuard(null)
+    window.removeEventListener('beforeunload', onBeforeUnload)
+  })
 
   const submitAccount = async (e: Event) => {
     e.preventDefault()

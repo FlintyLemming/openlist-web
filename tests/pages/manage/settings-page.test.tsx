@@ -243,10 +243,14 @@ describe('SettingsPage & SettingForm', () => {
     const saveBtn = screen.getByRole('button', { name: '保存更改' }) as HTMLButtonElement
     expect(saveBtn.disabled).toBe(false)
 
-    // First submit blocked by validate
+    // First submit blocked by validate: renders alert and scrolls it into view
+    const scrollSpy = vi.fn()
+    Element.prototype.scrollIntoView = scrollSpy
     fireEvent.click(saveBtn)
     expect((await screen.findByRole('alert')).textContent).toContain('Invalid buckets')
     expect(api.settingSave).not.toHaveBeenCalled()
+    await waitFor(() => expect(scrollSpy).toHaveBeenCalled())
+    delete (Element.prototype as Partial<Element>).scrollIntoView
 
     // Second submit succeeds
     fireEvent.click(saveBtn)

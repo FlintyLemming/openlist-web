@@ -175,11 +175,11 @@ export default function UsersPage() {
                     const busy = () => busyId() === u.id
                     return (
                       <tr>
-                        <td title={u.username}>{u.username}</td>
-                        <td>{roleLabel(u.role)}</td>
-                        <td class="mg-mono" title={u.base_path}>{u.base_path}</td>
-                        <td class="mg-u-perms" title={fullPermTitle(u)}>{permSummary(u)}</td>
-                        <td>
+                        <td data-label={tm('profile.username')} title={u.username}>{u.username}</td>
+                        <td data-label={tm('users.col_role')}>{roleLabel(u.role)}</td>
+                        <td data-label={tm('users.col_base_path')} class="mg-mono" title={u.base_path}>{u.base_path}</td>
+                        <td data-label={tm('users.col_perms')} class="mg-u-perms" title={fullPermTitle(u)}>{permSummary(u)}</td>
+                        <td data-label={tm('mg.status')}>
                           <span class={`mg-st ${u.disabled ? 'off' : 'ok'}`}>
                             <StatusDot on={!u.disabled} hollow={u.disabled} />
                             <span>{u.disabled ? tm('mg.disabled') : tm('mg.enabled')}</span>

@@ -223,6 +223,28 @@ describe('ManagePage narrow-screen navigation', () => {
     await waitFor(() => expect(loc().path).toBe('/@manage/shares'))
     r2.unmount()
   })
+
+  it('adds dynamic storage sub-page option on storage-new and storage-edit so selecting Storages returns to list', async () => {
+    history.replaceState(null, '', '/@manage/storages/new')
+    initRouter('/')
+    const rNew = render(() => <ManagePage sub="storages/new" />)
+    let select = screen.getByRole('combobox', { name: '管理导航' }) as HTMLSelectElement
+    expect(select.value).toBe('/@manage/storages/new')
+    expect([...select.options].some((o) => o.value === '/@manage/storages/new' && o.text === '存储 · 添加存储')).toBe(true)
+    fireEvent.change(select, { target: { value: '/@manage/storages' } })
+    await waitFor(() => expect(loc().path).toBe('/@manage/storages'))
+    rNew.unmount()
+
+    history.replaceState(null, '', '/@manage/storages/7')
+    initRouter('/')
+    const rEdit = render(() => <ManagePage sub="storages/7" />)
+    select = screen.getByRole('combobox', { name: '管理导航' }) as HTMLSelectElement
+    expect(select.value).toBe('/@manage/storages/7')
+    expect([...select.options].some((o) => o.value === '/@manage/storages/7' && o.text === '存储 · 编辑存储')).toBe(true)
+    fireEvent.change(select, { target: { value: '/@manage/storages' } })
+    await waitFor(() => expect(loc().path).toBe('/@manage/storages'))
+    rEdit.unmount()
+  })
 })
 
 describe('Manage table pages on narrow screens', () => {
@@ -253,10 +275,18 @@ describe('Manage table pages on narrow screens', () => {
       const table = wrap!.querySelector('table.mg-table')
       expect(table, `${c.name} must render table.mg-table inside .mg-table-wrap`).not.toBeNull()
       expect(table!.querySelectorAll('thead th').length).toBeGreaterThanOrEqual(5)
+      expect(getComputedStyle(table!.querySelector('thead')!).display).toBe('none')
+
+      const dataCells = [...table!.querySelectorAll('tbody tr:first-child td:not(.mg-act-cell)')]
+      expect(dataCells.length).toBeGreaterThanOrEqual(4)
+      for (const td of dataCells) {
+        expect(td.getAttribute('data-label'), `${c.name} td must have data-label`).toBeTruthy()
+      }
 
       const actionBtn = within(table! as HTMLElement).getAllByRole('button', { name: c.expectAction })[0]!
       const actGroup = actionBtn.closest('.mg-sh-acts') as HTMLElement | null
       expect(actGroup, `${c.name} row actions use compact .mg-sh-acts`).not.toBeNull()
+      expect(getComputedStyle(actGroup!).flexWrap).toBe('wrap')
 
       const actCell = actionBtn.closest('td') as HTMLElement | null
       expect(actCell).not.toBeNull()
