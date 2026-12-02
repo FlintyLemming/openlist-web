@@ -47,6 +47,38 @@
 .mg-dp-key { font-family: var(--mono); font-size: 11.5px; color: var(--t3); }
 .mg-dp-empty { padding: 12px 8px; text-align: center; font-size: 12.5px; color: var(--t3); }
 
+/* Metas table badges & dialog form (spec §13.4, Task 34). */
+.mg-m-cell { display: inline-flex; align-items: center; gap: 5px; }
+.mg-m-sub {
+  display: inline-block;
+  padding: 0 5px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--t2);
+  font-size: 11px;
+  line-height: 17px;
+}
+.mg-m-form { display: flex; flex-direction: column; gap: 10px; }
+.mg-m-sec { margin: 0; border: 0; border-top: 1px solid var(--row-line); padding: 8px 0 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.mg-m-lbl { padding: 0; margin-bottom: 4px; color: var(--t2); font-size: 12.5px; font-weight: 500; }
+.mg-m-row { display: flex; align-items: center; gap: 8px; }
+.mg-m-row > .input { flex: 1; min-width: 0; }
+.mg-m-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.mg-textarea.mg-m-ta { min-height: 60px; }
+.mg-m-users {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 6px 10px;
+  max-height: 112px;
+  overflow: auto;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--canvas);
+}
+.mg-m-hint { font-size: 12px; color: var(--t3); }
+
 @media (width < 768px) {
   .mg-fgrid { grid-template-columns: minmax(0, 1fr); }
 }
