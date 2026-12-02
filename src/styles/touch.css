@@ -6,6 +6,7 @@
   inset: 0;
   z-index: 110;
   background: var(--mask);
+  cursor: pointer;
 }
 .menu.sheet {
   left: 0;
@@ -28,18 +29,24 @@
   padding: 0 16px;
   font-size: 14px;
 }
+.menu.sheet .menu-item.menu-info {
+  height: auto;
+  min-height: 0;
+  padding: 8px 16px;
+}
 .menu.sheet .menu-key {
   display: none;
 }
 
 /* Touch multi-select: the bar that stands in for the status bar, and check boxes that stay visible. */
 .selbar {
-  height: 48px;
+  height: auto;
+  min-height: calc(48px + env(safe-area-inset-bottom));
   flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 4px 0 12px;
+  padding: 0 4px env(safe-area-inset-bottom) 12px;
   border-top: 1px solid var(--line2);
   background: var(--head);
   font-size: 12px;
@@ -65,8 +72,43 @@
   visibility: visible;
 }
 
-/* Touch screens: targets for fingers (spec §15: 图标按钮 40px). */
+/* Touch screens: targets for fingers (spec §15: 图标按钮 40px) and 16px fields (no iOS zoom on phones, landscape or iPad). */
 @media (pointer: coarse) {
+  .input,
+  input.input,
+  .input.mono,
+  .search input,
+  .vw-text,
+  .select select,
+  .vw-bar .select select,
+  .mg-textarea,
+  .dlg-links {
+    font-size: 16px;
+  }
+  .btn:not(.icon-btn),
+  .input,
+  .input.mono,
+  .select select,
+  .dlg-body .btn:not(.icon-btn),
+  .dlg-foot .btn:not(.icon-btn),
+  .dlg .input,
+  .dlg .select select {
+    height: 36px;
+    min-height: 36px;
+  }
+  .check {
+    min-width: 0;
+    min-height: 36px;
+  }
+  .ck,
+  .rd {
+    width: 18px;
+    height: 18px;
+  }
+  .ck:checked,
+  .ck:indeterminate {
+    background-size: 18px 18px;
+  }
   .icon-btn,
   .bar1 .nb {
     width: 40px;
@@ -84,6 +126,12 @@
     inset: -9px;
   }
   .topbar-user {
+    min-width: 40px;
+    height: 40px;
+    justify-content: center;
+  }
+  .btn.topbar-lang {
+    min-width: 40px;
     height: 40px;
   }
   .seg-item {
@@ -92,18 +140,25 @@
   .seg-icon {
     width: 40px;
   }
-  .menu-item {
+  .menu-item:not(.menu-info) {
     height: 40px;
   }
   .ti {
-    height: 36px;
+    height: 44px;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .ti .ar {
-    width: 24px;
+    width: 36px;
     align-self: stretch;
   }
   .up-head {
     height: 44px;
+  }
+  .toast-action {
+    padding: 6px 8px;
+    margin: -6px -8px;
   }
   .fg-ck {
     top: 0;

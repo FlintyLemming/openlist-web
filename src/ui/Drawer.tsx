@@ -11,7 +11,12 @@ import { cycleTab } from './focus'
 export function Drawer(props: ParentProps<{ label: string; onClose: () => void }>) {
   const opener = document.activeElement as HTMLElement | null
   let box!: HTMLDivElement
-  onMount(() => box.focus({ preventScroll: true }))
+  onMount(() => {
+    const dismiss = () => props.onClose()
+    window.addEventListener('popstate', dismiss)
+    onCleanup(() => window.removeEventListener('popstate', dismiss))
+    box.focus({ preventScroll: true })
+  })
   onCleanup(() => opener?.focus?.({ preventScroll: true }))
 
   const onKeyDown = (e: KeyboardEvent) => {

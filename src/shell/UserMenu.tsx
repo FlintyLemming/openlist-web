@@ -6,10 +6,11 @@ import { signOut } from './bootstate'
 import { isAdmin, isGuest, me, Perm, permBit } from '~/state/session'
 import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
 import { uploadQueue } from '~/state/uploads'
+import { narrow } from '~/state/viewport'
 import { Button, IconButton } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { Icon } from '~/ui/Icon'
-import { openMenuFrom, type MenuItem } from '~/ui/Menu'
+import { openMenuFrom, openSheet, type MenuItem } from '~/ui/Menu'
 
 const LOCALES: { id: Locale; label: string }[] = [
   { id: 'zh-CN', label: '中文' },
@@ -70,7 +71,12 @@ const isDark = (): boolean => themeMode() !== 'light' && (themeMode() === 'dark'
 const toggleTheme = (): void => setThemeMode(isDark() ? 'light' : 'dark')
 
 export function UserMenu() {
-  const openUser = (e: MouseEvent) => openMenuFrom(e, buildItems())
+  const openUser = (e: MouseEvent) => {
+    const items = buildItems()
+    const trigger = e.currentTarget as HTMLElement
+    if (narrow()) openSheet(items, trigger.getAttribute('aria-label') ?? undefined, trigger)
+    else openMenuFrom(e, items)
+  }
   return (
     <>
       <IconButton variant="ghost" class="topbar-theme" icon={isDark() ? 'sun' : 'moon'} label={t('theme.toggle')} onClick={toggleTheme} />

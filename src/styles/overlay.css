@@ -101,7 +101,10 @@
   position: fixed;
   z-index: 110;
   min-width: 168px;
-  max-width: 320px;
+  max-width: min(320px, calc(100vw - 8px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 0;
   background: var(--canvas);
   border: 1px solid var(--line);
@@ -113,20 +116,41 @@
 }
 
 .menu-item {
+  width: 100%;
   height: 28px;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 0 12px 0 8px;
+  border: 0;
+  background: transparent;
   color: var(--t1);
-  cursor: default;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .menu-item.active { background: var(--hover); }
 /* Moved there by a key: a ring the tint alone (1.09:1) cannot give, as the file list's cursor has (≥ 3:1 in both themes). */
 .menu.kbd .menu-item.active { box-shadow: inset 0 0 0 1px var(--blue); }
+.menu-item.menu-info {
+  height: auto;
+  min-height: 0;
+  padding: 6px 14px;
+  align-items: flex-start;
+  line-height: 1.45;
+  color: var(--t2);
+  cursor: text;
+  user-select: text;
+}
+.menu-item.menu-info .menu-label {
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: clip;
+}
 .menu-item.danger { color: var(--danger); }
-.menu-item.disabled { color: var(--off); }
+.menu-item.disabled { color: var(--off); cursor: default; }
 .menu-ico { width: 16px; display: inline-flex; flex-shrink: 0; color: var(--t2); }
 .menu-item.danger .menu-ico { color: inherit; }
 .menu-item.disabled .menu-ico { color: inherit; }
@@ -175,7 +199,10 @@
   cursor: pointer;
 }
 
-.toast-action:hover { text-decoration: underline; }
+@media (hover: hover) {
+  .toast-action:hover,
+  .relogin a.toast-action:hover { text-decoration: underline; }
+}
 
 /* The session ended while edits were unsaved (shell/Relogin): top centre, over the viewer, until it is resolved */
 .relogin {
@@ -191,7 +218,6 @@
 .relogin .toast { max-width: 560px; }
 .relogin .icon { flex-shrink: 0; }
 .relogin a.toast-action { text-decoration: none; }
-.relogin a.toast-action:hover { text-decoration: underline; }
 
 /* Virtual list */
 .vlist {

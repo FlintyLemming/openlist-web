@@ -2,7 +2,7 @@
 .up-panel {
   position: fixed;
   right: 16px;
-  bottom: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom));
   z-index: 90;
   width: 360px;
   max-width: calc(100vw - 32px);

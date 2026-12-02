@@ -3,6 +3,7 @@ import { appSheets, asDevice, type Device } from './sheets'
 
 // F46: spec §6.2 — 按钮、输入框 28px（对话框里 30px）; the mockup's dialog buttons are at least 76px wide.
 const desktop: Device = { hover: 'hover', pointer: 'fine', width: 1280 }
+const tablet: Device = { hover: 'none', pointer: 'coarse', width: 1024 }
 const phone: Device = { hover: 'none', pointer: 'coarse', width: 375 }
 
 function load(d: Device) {
@@ -16,6 +17,7 @@ function load(d: Device) {
       <div class="dlg-head"><span>T</span><button class="btn icon-btn ghost" id="close"></button></div>
       <div class="dlg-body">
         <input class="input" id="in">
+        <input class="input mono" id="mono">
         <span class="select"><select id="sel"></select></span>
         <button class="btn" id="pick">选择…</button>
       </div>
@@ -41,10 +43,18 @@ describe('controls inside dialogs (F46)', () => {
     for (const id of ['tool', 'search', 'close']) expect(css(id).height, id).not.toBe('30px')
   })
 
-  it('a phone keeps its 16px field text (no iOS zoom) and its 40px × in dialogs', () => {
+  it('a phone keeps its 16px field text (including .input.mono) and 36px touch controls, with 40px × in dialogs', () => {
     load(phone)
     expect(css('in').fontSize).toBe('16px')
-    expect(css('in').height).toBe('30px')
+    expect(css('mono').fontSize).toBe('16px')
+    for (const id of ['in', 'mono', 'sel', 'pick', 'cancel', 'ok', 'tool', 'search']) expect(css(id).height, id).toBe('36px')
     expect(css('close').height).toBe('40px')
+  })
+
+  it('a coarse-pointer tablet / landscape viewport also keeps 16px field text (including .input.mono) and 36px controls', () => {
+    load(tablet)
+    expect(css('in').fontSize).toBe('16px')
+    expect(css('mono').fontSize).toBe('16px')
+    expect(css('in').height).toBe('36px')
   })
 })

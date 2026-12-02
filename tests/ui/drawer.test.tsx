@@ -92,4 +92,13 @@ describe('Drawer', () => {
     unmount()
     expect(document.activeElement).toBe(opener)
   })
+
+  it('closes on browser popstate and stops listening after unmount', () => {
+    const { onClose, unmount } = open()
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+    unmount()
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(onClose).toHaveBeenCalledTimes(1)
+  })
 })

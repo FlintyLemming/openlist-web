@@ -25,8 +25,8 @@
 .btn .icon {
   color: var(--t2);
 }
-.btn:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .btn:hover:not(:disabled) { background: var(--hover); }
 }
 .btn:active:not(:disabled) {
   background: var(--sel);
@@ -44,9 +44,8 @@
   background: var(--blue-fill);
   border-color: var(--blue-fill);
 }
-.btn.primary:hover:not(:disabled) {
-  background: var(--blue-hover);
-  border-color: var(--blue-hover);
+@media (hover: hover) {
+  .btn.primary:hover:not(:disabled) { background: var(--blue-hover); border-color: var(--blue-hover); }
 }
 .btn.primary:active:not(:disabled) {
   background: var(--blue-active);
@@ -56,9 +55,8 @@
   background: var(--danger-fill);
   border-color: var(--danger-fill);
 }
-.btn.danger:hover:not(:disabled) {
-  background: var(--danger-hover);
-  border-color: var(--danger-hover);
+@media (hover: hover) {
+  .btn.danger:hover:not(:disabled) { background: var(--danger-hover); border-color: var(--danger-hover); }
 }
 .btn.danger:active:not(:disabled) {
   background: var(--danger-active);
@@ -118,8 +116,8 @@
 .seg-item:focus-visible {
   outline-offset: -2px;
 }
-.seg-item:hover:not(.on) {
-  background: var(--hover);
+@media (hover: hover) {
+  .seg-item:hover:not(.on) { background: var(--hover); }
 }
 .seg-item:not(.on) .icon {
   color: var(--t2);
@@ -190,6 +188,7 @@
 .check {
   display: inline-flex;
   align-items: center;
+  min-width: 0;
   gap: 6px;
   color: var(--t1);
   user-select: none;
@@ -211,9 +210,9 @@
 .sw:disabled {
   opacity: 0.5;
 }
-.ck:hover:not(:disabled),
-.rd:hover:not(:disabled) {
-  border-color: var(--blue);
+@media (hover: hover) {
+  .ck:hover:not(:disabled),
+  .rd:hover:not(:disabled) { border-color: var(--blue); }
 }
 .ck {
   width: 14px;

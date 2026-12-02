@@ -19,7 +19,9 @@ import { locale, setLocale } from '~/i18n'
 import { setDirtyGuard } from '~/pages/manage/context'
 import { UserMenu } from '~/shell/UserMenu'
 import { initRouter, loc } from '~/state/router'
+import { initViewport } from '~/state/viewport'
 import { closeMenu } from '~/ui/Menu'
+import { useNarrow } from '../viewport'
 
 beforeEach(async () => {
   await setLocale('zh-CN')
@@ -32,6 +34,7 @@ beforeEach(async () => {
 afterEach(() => {
   closeMenu()
   cleanup()
+  initViewport(undefined)
   setDirtyGuard(null)
   history.replaceState(null, '', '/')
   initRouter('/')
@@ -86,6 +89,15 @@ describe('UserMenu links', () => {
   it('hides the standalone language button when signed in (language stays in user menu)', () => {
     render(() => <UserMenu />)
     expect(document.querySelector('.topbar-lang')).toBeNull()
+  })
+
+  it('opens a bottom sheet on narrow viewports', async () => {
+    useNarrow()
+    render(() => <UserMenu />)
+    fireEvent.click(document.querySelector('.topbar-user')!)
+    const menu = await screen.findByRole('menu')
+    expect(menu.classList.contains('sheet')).toBe(true)
+    expect(document.querySelector('.sheet-scrim')).not.toBeNull()
   })
 
   it('respects setDirtyGuard before navigating via Profile and My Shares menu items', async () => {

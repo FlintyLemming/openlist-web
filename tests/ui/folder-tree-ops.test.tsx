@@ -118,4 +118,23 @@ describe('folder tree nodes have the folder menu (F13, spec §8.2)', () => {
     await waitFor(() => expect(fsRemove).toHaveBeenCalledWith('/a', ['X']))
     await waitFor(() => expect(onSelect).toHaveBeenCalledWith('/a'))
   })
+
+  it('touch long-press opens a bottom sheet and swallows the trailing click', async () => {
+    tree = { '/': ['a'], '/a': ['X'], '/a/X': [] }
+    const onSelect = await mountPane('/')
+    vi.useFakeTimers()
+    try {
+      const target = node('X')
+      fireEvent.pointerDown(target, { pointerType: 'touch', pointerId: 1, clientX: 20, clientY: 30 })
+      vi.advanceTimersByTime(500)
+      const menu = document.querySelector('[role=menu]')!
+      expect(menu).not.toBeNull()
+      expect(menu.classList.contains('sheet')).toBe(true)
+      fireEvent.pointerUp(target, { pointerType: 'touch', pointerId: 1, clientX: 20, clientY: 30 })
+      fireEvent.click(target)
+      expect(onSelect).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

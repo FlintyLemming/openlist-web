@@ -12,6 +12,7 @@
   inset: 0;
   z-index: 95; /* over the viewer (91 on phones) and the upload panel (90), under dialogs (100), menus (110) and toasts (120) */
   background: var(--mask);
+  cursor: pointer;
 }
 .drawer {
   position: absolute;
@@ -21,6 +22,7 @@
   width: min(300px, 85vw);
   display: flex;
   flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
   background: var(--panel);
   color: var(--t1);
   box-shadow: var(--shadow-dlg);
@@ -142,10 +144,16 @@
     padding: 0 8px;
   }
   .stat {
+    height: auto;
+    min-height: calc(var(--h-row) + env(safe-area-inset-bottom));
     gap: 10px;
-    padding: 0 8px;
+    padding: 0 8px env(safe-area-inset-bottom);
     white-space: nowrap;
+  }
+  .stat > span:not(.pager):not(.stat-sp) {
+    min-width: 0;
     overflow: hidden;
+    text-overflow: ellipsis;
   }
   .stat-space,
   .stat .meter {
@@ -156,9 +164,10 @@
     padding: 12px;
   }
   .toasts {
+    top: calc(var(--h-top) + 8px);
     left: 8px;
     right: 8px;
-    bottom: 8px;
+    bottom: auto;
   }
   .toast {
     max-width: none;
@@ -166,7 +175,7 @@
   .up-panel {
     left: 8px;
     right: 8px;
-    bottom: 8px;
+    bottom: calc(56px + env(safe-area-inset-bottom));
     width: auto;
     max-width: none;
   }

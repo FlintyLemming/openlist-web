@@ -1,7 +1,8 @@
-import { createEffect, createMemo, createSignal, For, on, Show, untrack } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, untrack } from 'solid-js'
 import { createStore, reconcile } from 'solid-js/store'
 import { fsDirs } from '~/api/fs'
 import { t } from '~/i18n'
+import { createLongPress } from '~/lib/longpress'
 import { joinPath, normalizePath } from '~/lib/path'
 import { pwdVersion, storedPasswordFor } from '~/state/files'
 import { prefs, setPref } from '~/state/prefs'
@@ -81,8 +82,81 @@ type Props = {
   /** Right click (or a long press) on a folder node; the root node keeps the browser's menu. */
   onContextMenu?: (e: MouseEvent, path: string) => void
 }
-/** What every node needs from the tree around it: the one Tab stop, and where focus is. */
-type Roving = { stop: string; onFocusPath: (path: string) => void }
+type TreePress = {
+  start(e: PointerEvent, path: string): void
+  contextMenu(e: MouseEvent): boolean
+  takeClick(): boolean
+  reset(): void
+}
+
+/** Long-press tracking for tree nodes: 500 ms held still fires `onContextMenu` as a touch event (opening a bottom sheet). */
+function createTreePress(fire: (e: MouseEvent, path: string) => void): TreePress {
+  let swallow = false
+  let lastX = 0
+  let lastY = 0
+  const lp = createLongPress((path) => {
+    swallow = true
+    const ev = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: lastX, clientY: lastY })
+    Object.defineProperty(ev, 'pointerType', { value: 'touch' })
+    fire(ev, path)
+  })
+  const move = (e: PointerEvent) => lp.move(e.pointerId, e.clientX, e.clientY)
+  const up = (e: PointerEvent) => {
+    lp.up(e.pointerId)
+    if (!lp.active) unwatch()
+  }
+  const drop = () => {
+    lp.end()
+    unwatch()
+  }
+  const other = () => lp.cancel()
+  const scrolled = () => lp.cancel()
+  const opts = { capture: true } as const
+  const watch = () => {
+    window.addEventListener('pointermove', move, opts)
+    window.addEventListener('pointerup', up, opts)
+    window.addEventListener('pointercancel', drop, opts)
+    window.addEventListener('pointerdown', other, opts)
+    document.addEventListener('scroll', scrolled, opts)
+  }
+  function unwatch() {
+    window.removeEventListener('pointermove', move, opts)
+    window.removeEventListener('pointerup', up, opts)
+    window.removeEventListener('pointercancel', drop, opts)
+    window.removeEventListener('pointerdown', other, opts)
+    document.removeEventListener('scroll', scrolled, opts)
+  }
+  onCleanup(drop)
+
+  return {
+    start(e, path) {
+      if ((e.target as Element | null)?.closest('.ar')) return
+      swallow = false
+      lastX = e.clientX
+      lastY = e.clientY
+      lp.down(e.pointerId, path, e.clientX, e.clientY)
+      watch()
+    },
+    contextMenu(e) {
+      if (lp.active) {
+        lp.fire()
+        return true
+      }
+      return (e as PointerEvent).pointerType === 'touch' && swallow
+    },
+    takeClick() {
+      const s = swallow
+      swallow = false
+      return s
+    },
+    reset() {
+      swallow = false
+    },
+  }
+}
+
+/** What every node needs from the tree around it: the one Tab stop, where focus is, and touch long-press tracking. */
+type Roving = { stop: string; onFocusPath: (path: string) => void; press: TreePress }
 
 const setOpen = (path: string, open: boolean) => {
   if (open !== prefs.expanded.includes(path)) setPref('expanded', open ? [...prefs.expanded, path] : prefs.expanded.filter((p) => p !== path))
@@ -125,11 +199,19 @@ function TreeNode(props: Props & Roving & { path: string; name: string; depth: n
         aria-selected={props.current === props.path}
         aria-expanded={leaf() ? undefined : open()}
         onFocus={() => props.onFocusPath(props.path)}
-        onClick={() => props.onSelect(props.path)}
+        onPointerDown={(e) => {
+          if (!props.onContextMenu) return
+          if (e.pointerType === 'touch') props.press.start(e, props.path)
+          else props.press.reset()
+        }}
+        onClick={() => {
+          if (props.press.takeClick()) return
+          props.onSelect(props.path)
+        }}
         onContextMenu={(e) => {
           if (!props.onContextMenu) return
           e.preventDefault()
-          props.onContextMenu(e, props.path)
+          if (!props.press.contextMenu(e)) props.onContextMenu(e, props.path)
         }}
       >
         <span class="ar" onClick={toggle}>
@@ -211,6 +293,7 @@ export function FolderTree(props: Props) {
   const [focused, setFocused] = createSignal(props.current)
   createEffect(on(() => props.current, (c) => setFocused(c), { defer: true }))
   const stop = createMemo(() => (shown(focused()) ? focused() : shown(props.current) ? props.current : '/'))
+  const press = createTreePress((e, path) => props.onContextMenu?.(e, path))
   return (
     <div class="tree" role="tree" aria-label={t('files.tree')} onKeyDown={treeKeys((p) => props.onSelect(p))}>
       <div
@@ -244,6 +327,7 @@ export function FolderTree(props: Props) {
               {...props}
               stop={stop()}
               onFocusPath={setFocused}
+              press={press}
               path={'/' + n}
               name={n}
               depth={1}

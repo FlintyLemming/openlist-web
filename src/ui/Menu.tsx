@@ -1,6 +1,7 @@
 import { createSignal, createUniqueId, For, onCleanup, onMount, Show } from 'solid-js'
 import { render } from 'solid-js/web'
 import { clampMenuPosition } from '~/lib/menu-position'
+import { narrow } from '~/state/viewport'
 import { Icon, type IconName } from './Icon'
 
 export type MenuItem =
@@ -10,6 +11,8 @@ export type MenuItem =
       icon?: IconName
       shortcut?: string
       disabled?: boolean
+      /** Read-only multi-line info row (e.g. full task name or error in a bottom sheet). */
+      info?: boolean
       danger?: boolean
       /** An option that is on or off (menuitemcheckbox), or one of a set when `radio` (menuitemradio); on shows a check. */
       checked?: boolean
@@ -65,7 +68,7 @@ function swallowTapClick(): void {
 function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; opener: HTMLElement | null }) {
   const uid = createUniqueId()
   const [pos, setPos] = createSignal({ x: props.x, y: props.y })
-  const enabled = () => props.items.flatMap((it, i) => ('separator' in it || it.disabled ? [] : [i]))
+  const enabled = () => props.items.flatMap((it, i) => ('separator' in it || it.disabled || it.info ? [] : [i]))
   const [active, setActive] = createSignal(props.keyboard ? (enabled()[0] ?? -1) : -1)
   // Keys drive the highlight: it gets a ring the mouse's hover tint does not need.
   const [kbd, setKbd] = createSignal(!!props.keyboard)
@@ -80,9 +83,9 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
     setActive(idx[next]!)
   }
   const select = (it: Entry) => {
-    if (it.disabled) return
+    if (it.disabled || it.info) return
     closeMenu()
-    it.onSelect()
+    it.onSelect?.()
   }
 
   onMount(() => {
@@ -101,16 +104,20 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
     const scroll = (e: Event) => {
       if (!el.contains(e.target as Node)) closeMenu()
     }
+    const startW = window.innerWidth
+    const onResize = () => {
+      if (window.innerWidth !== startW) closeMenu()
+    }
     document.addEventListener('pointerdown', outside, true)
     document.addEventListener('scroll', scroll, true)
     window.addEventListener('blur', closeMenu)
-    window.addEventListener('resize', closeMenu)
+    window.addEventListener('resize', onResize)
     window.addEventListener('popstate', closeMenu) // Back / Forward: the items were made for the page being left
     onCleanup(() => {
       document.removeEventListener('pointerdown', outside, true)
       document.removeEventListener('scroll', scroll, true)
       window.removeEventListener('blur', closeMenu)
-      window.removeEventListener('resize', closeMenu)
+      window.removeEventListener('resize', onResize)
       window.removeEventListener('popstate', closeMenu)
       props.opener?.focus?.({ preventScroll: true })
     })
@@ -155,16 +162,35 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
         {(it, i) =>
           'separator' in it ? (
             <div class="menu-sep" role="separator" />
-          ) : (
+          ) : it.info ? (
             <div
+              id={`${uid}-${i()}`}
+              class="menu-item menu-info"
+              classList={{ danger: it.danger }}
+              role="menuitem"
+              aria-disabled="true"
+            >
+              <Show when={it.icon}>
+                {(n) => (
+                  <span class="menu-ico">
+                    <Icon name={n()} size={14} />
+                  </span>
+                )}
+              </Show>
+              <span class="menu-label">{it.label}</span>
+            </div>
+          ) : (
+            <button
+              type="button"
+              tabindex="-1"
               id={`${uid}-${i()}`}
               class="menu-item"
               classList={{ active: active() === i(), danger: it.danger, disabled: it.disabled }}
               role={it.checked === undefined ? 'menuitem' : it.radio ? 'menuitemradio' : 'menuitemcheckbox'}
               aria-checked={it.checked}
               aria-disabled={it.disabled ? 'true' : undefined}
-              onMouseEnter={() => {
-                if (it.disabled) return
+              onPointerEnter={(e) => {
+                if (e.pointerType !== 'mouse' || it.disabled) return
                 setKbd(false)
                 setActive(i())
               }}
@@ -177,7 +203,7 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
               <Show when={it.shortcut}>
                 <span class="menu-key">{it.shortcut}</span>
               </Show>
-            </div>
+            </button>
           )
         }
       </For>
@@ -215,6 +241,11 @@ export function openMenu(anchor: { x: number; y: number } | DOMRect, items: Menu
  */
 export function openMenuFrom(e: MouseEvent, items: MenuItem[]): void {
   const trigger = e.currentTarget as HTMLElement
+  if (narrow()) {
+    const label = trigger.getAttribute('aria-label') || trigger.textContent?.trim() || undefined
+    openSheet(items, label, trigger)
+    return
+  }
   openMenu(trigger.getBoundingClientRect(), items, { trigger, keyboard: e.detail === 0 })
 }
 

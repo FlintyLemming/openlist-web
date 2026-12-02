@@ -29,4 +29,16 @@ describe('mobile.css and touch.css (phones and touch screens only)', () => {
       .filter((s) => !own.test(s))
     expect(bad).toEqual([])
   })
+
+  it('sets cursor: pointer on sheet and drawer scrims for iOS delegated click compatibility', () => {
+    expect(files['touch.css']).toMatch(/\.sheet-scrim\s*\{[^}]*\bcursor:\s*pointer;/)
+    expect(files['mobile.css']).toMatch(/\.drawer-scrim\s*\{[^}]*\bcursor:\s*pointer;/)
+  })
+
+  it('keeps safe-area bottom insets and avoids bottom bar overlap on phones', () => {
+    expect(files['mobile.css']).toMatch(/\.toasts\s*\{[^}]*\btop:\s*calc\(var\(--h-top\)\s*\+\s*8px\);[^}]*\bbottom:\s*auto;/)
+    expect(files['mobile.css']).toMatch(/\.up-panel\s*\{[^}]*\bbottom:\s*calc\(56px\s*\+\s*env\(safe-area-inset-bottom\)\);/)
+    expect(files['mobile.css']).toMatch(/\.drawer\s*\{[^}]*\bpadding-bottom:\s*env\(safe-area-inset-bottom\);/)
+    expect(files['mobile.css']).not.toMatch(/\.stat\s*\{[^}]*\boverflow:\s*hidden;/)
+  })
 })

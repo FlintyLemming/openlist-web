@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, screen } from '@solidjs/testing-library'
-import { afterEach, describe, expect, it } from 'vitest'
-import { confirmDialog } from '~/ui/Dialog'
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Dialog, confirmDialog, promptDialog } from '~/ui/Dialog'
+import { TextInput } from '~/ui/Field'
 import { setFocusHome } from '~/ui/focus'
 
 let undo: (() => void) | null = null
@@ -111,5 +112,30 @@ describe('an opener that is still there but cannot take focus (T15 carry-over)',
     await p
     await tick()
     expect(document.activeElement).toBe(list)
+  })
+})
+
+describe('coarse-pointer dialog focus (avoid popping mobile virtual keyboard on open)', () => {
+  it('focuses the dialog container instead of the first input when (pointer: coarse) matches', async () => {
+    const origMM = globalThis.matchMedia
+    globalThis.matchMedia = vi.fn((q: string) => ({ matches: q === '(pointer: coarse)' }) as MediaQueryList)
+    try {
+      render(() => (
+        <Dialog open title="Input" onClose={() => {}}>
+          <TextInput value="" onInput={() => {}} />
+        </Dialog>
+      ))
+      const dlg = screen.getByRole('dialog')
+      expect(document.activeElement).toBe(dlg)
+
+      const p = promptDialog({ title: 'Rename', initial: 'a.txt' })
+      await tick()
+      const promptDlg = screen.getByRole('dialog', { name: 'Rename' })
+      expect(document.activeElement).toBe(promptDlg)
+      fireEvent.keyDown(promptDlg, { key: 'Escape' })
+      expect(await p).toBeNull()
+    } finally {
+      globalThis.matchMedia = origMM
+    }
   })
 })

@@ -19,6 +19,8 @@ type DialogProps = {
   children?: JSX.Element
 }
 
+const isCoarsePointer = () => globalThis.matchMedia?.('(pointer: coarse)').matches ?? false
+
 function DialogBody(props: DialogProps) {
   const titleId = createUniqueId()
   const opener = document.activeElement as HTMLElement | null
@@ -32,10 +34,11 @@ function DialogBody(props: DialogProps) {
     window.addEventListener('popstate', dismiss)
     onCleanup(() => window.removeEventListener('popstate', dismiss))
     if (box.contains(document.activeElement)) return
-    const target =
-      box.querySelector<HTMLElement>('.dlg-body input, .dlg-body textarea, .dlg-body select') ??
-      box.querySelector<HTMLElement>('.dlg-foot .btn.primary, .dlg-foot .btn.danger') ??
-      box
+    const target = isCoarsePointer()
+      ? box
+      : (box.querySelector<HTMLElement>('.dlg-body input, .dlg-body textarea, .dlg-body select') ??
+          box.querySelector<HTMLElement>('.dlg-foot .btn.primary, .dlg-foot .btn.danger') ??
+          box)
     target.focus()
   })
   onCleanup(() => returnFocus(opener))
@@ -155,6 +158,7 @@ export function promptDialog(o: {
             aria-invalid={error() ? 'true' : undefined}
             ref={(el) => {
               onMount(() => {
+                if (isCoarsePointer()) return
                 el.focus()
                 const dot = (o.initial ?? '').lastIndexOf('.')
                 if (o.selectBase && dot > 0) el.setSelectionRange(0, dot)

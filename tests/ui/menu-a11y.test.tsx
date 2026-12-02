@@ -17,14 +17,17 @@ import { UserMenu } from '~/shell/UserMenu'
 import { dir } from '~/state/files'
 import { setPref } from '~/state/prefs'
 import { initRouter } from '~/state/router'
+import { initViewport } from '~/state/viewport'
 import { closeMenu, openMenu, openMenuFrom, type MenuItem } from '~/ui/Menu'
 import { readSheet, statements } from '../styles/sheets'
+import { useNarrow } from '../viewport'
 
 const obj = (name: string, is_dir = false): Obj => ({ name, size: 5, is_dir, modified: '', created: '', sign: '', thumb: '', type: 0 })
 
 afterEach(() => {
   cleanup()
   closeMenu()
+  initViewport(undefined)
   document.body.innerHTML = ''
 })
 
@@ -93,16 +96,63 @@ describe('the highlighted item (F39)', () => {
     expect(document.getElementById(m.getAttribute('aria-activedescendant')!)!.textContent).toBe('C')
   })
 
-  it('opened with the mouse nothing is highlighted until a key or the pointer picks an item; the pointer is not keyboard mode', () => {
+  it('opened with the mouse nothing is highlighted until a key or a mouse pointer picks an item; touch pointerenter does not highlight', () => {
     openMenu({ x: 0, y: 0 }, items())
     const m = menu()!
     expect(m.querySelector('.menu-item.active')).toBeNull()
     expect(m.hasAttribute('aria-activedescendant')).toBe(false)
+    expect(screen.getByText('C').closest('.menu-item')!.tagName).toBe('BUTTON')
+    fireEvent.pointerEnter(screen.getByText('C').closest('.menu-item')!, { pointerType: 'touch' })
+    expect(m.querySelector('.menu-item.active')).toBeNull()
     fireEvent.keyDown(m, { key: 'ArrowDown' })
     expect(m.classList.contains('kbd')).toBe(true)
-    fireEvent.mouseEnter(screen.getByText('C').closest('.menu-item')!)
+    fireEvent.pointerEnter(screen.getByText('C').closest('.menu-item')!, { pointerType: 'mouse' })
     expect(m.classList.contains('kbd')).toBe(false)
     expect(m.querySelector('.menu-item.active')!.textContent).toBe('C')
+  })
+
+  it('resize closes a menu only when innerWidth changes (ignores mobile address-bar height shifts)', () => {
+    const origW = window.innerWidth
+    try {
+      Object.defineProperty(window, 'innerWidth', { value: 390, configurable: true })
+      openMenu({ x: 0, y: 0 }, items())
+      fireEvent(window, new Event('resize'))
+      expect(menu()).not.toBeNull()
+      Object.defineProperty(window, 'innerWidth', { value: 844, configurable: true })
+      fireEvent(window, new Event('resize'))
+      expect(menu()).toBeNull()
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { value: origW, configurable: true })
+    }
+  })
+
+  it('supports read-only multi-line info items and skips them in keyboard navigation', () => {
+    const run = vi.fn()
+    openMenu({ x: 0, y: 0 }, [
+      { id: 'info', label: 'Long error message details', info: true, onSelect: run },
+      { separator: true },
+      { id: 'a', label: 'Retry', onSelect: run },
+    ])
+    const m = menu()!
+    const infoEl = screen.getByText('Long error message details').closest('.menu-item')!
+    expect(infoEl.classList.contains('menu-info')).toBe(true)
+    expect(infoEl.getAttribute('aria-disabled')).toBe('true')
+    fireEvent.click(infoEl)
+    expect(run).not.toHaveBeenCalled()
+    expect(menu()).not.toBeNull()
+    fireEvent.keyDown(m, { key: 'ArrowDown' })
+    expect(m.querySelector('.menu-item.active')!.textContent).toBe('Retry')
+  })
+
+  it('openMenuFrom opens a bottom sheet on narrow viewports', () => {
+    useNarrow()
+    render(() => <Opener items={items} />)
+    const btn = screen.getByRole('button', { name: 'open' })
+    fireEvent.click(btn)
+    const m = menu()!
+    expect(m.classList.contains('sheet')).toBe(true)
+    expect(document.querySelector('.sheet-scrim')).not.toBeNull()
+    expect(btn.getAttribute('aria-expanded')).toBe('true')
   })
 
   it('the keyboard highlight is a blue ring (≥ 3:1 in both themes); the mouse keeps the hover tint', () => {
