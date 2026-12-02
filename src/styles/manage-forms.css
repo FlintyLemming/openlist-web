@@ -129,6 +129,23 @@
   background: var(--canvas); border-top: 1px solid var(--line2);
 }
 
+/* Global API token card & S3 buckets editor (Task 36, spec §13.5). */
+.mg-tok-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mg-tok-val { flex: 1; min-width: 0; }
+.mg-s3-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.mg-s3-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mg-s3-wrap { overflow-x: auto; border: 1px solid var(--line2); border-radius: var(--radius-md); }
+.mg-s3-tbl { width: 100%; border-collapse: collapse; }
+.mg-s3-tbl th {
+  height: var(--h-row); padding: 0 8px; background: var(--head);
+  border-bottom: 1px solid var(--line2); font-size: 12px; font-weight: 500;
+  color: var(--t2); text-align: left; white-space: nowrap;
+}
+.mg-s3-tbl td { padding: 6px 8px; border-bottom: 1px solid var(--row-line); vertical-align: middle; }
+.mg-s3-tbl tbody tr:last-child td { border-bottom: 0; }
+.mg-s3-tbl .input { width: 100%; }
+.mg-s3-empty { padding: 14px 8px; text-align: center; font-size: 12.5px; color: var(--t3); }
+
 @media (width < 768px) {
   .mg-fgrid, .mg-u-pgrid { grid-template-columns: minmax(0, 1fr); }
 }
