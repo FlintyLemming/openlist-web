@@ -96,25 +96,26 @@ beforeEach(() => {
   initRouter('/')
 })
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   document.querySelectorAll('.scrim').forEach((el) => el.parentElement?.remove())
+  await setLocale('zh-CN')
   history.replaceState(null, '', '/')
   initRouter('/')
 })
 
 describe('StoragesPage', () => {
-  it('renders mount path, driver, work/disabled/error status, order, remark, and modified time', async () => {
+  it('renders mount path, localized driver name, work/disabled/error status, order, remark, modified time, and updates live on locale switch', async () => {
     render(() => <StoragesPage />)
     await screen.findByText('/本地存储')
 
     const rows = screen.getAllByRole('row').slice(1)
     expect(rows).toHaveLength(3)
 
-    // Row 1: work -> green solid dot + 正常
+    // Row 1: work -> green solid dot + 正常, localized zh-CN driver name
     const r1 = rows[0]!
     expect(within(r1).getByText('/本地存储')).toBeTruthy()
-    expect(within(r1).getByText('Local')).toBeTruthy()
+    expect(within(r1).getByText('本地存储')).toBeTruthy()
     expect(within(r1).getByText('正常')).toBeTruthy()
     expect(within(r1).getByText('默认盘')).toBeTruthy()
     expect(within(r1).getByText(formatDate('2026-12-01T10:30:00Z'))).toBeTruthy()
@@ -123,10 +124,10 @@ describe('StoragesPage', () => {
     expect(dot1.classList.contains('off')).toBe(false)
     expect(dot1.classList.contains('hollow')).toBe(false)
 
-    // Row 2: disabled -> hollow dot + 已停用
+    // Row 2: disabled -> hollow dot + 已停用, localized zh-CN driver name
     const r2 = rows[1]!
     expect(within(r2).getByText('/云盘')).toBeTruthy()
-    expect(within(r2).getByText('AliyundriveOpen')).toBeTruthy()
+    expect(within(r2).getByText('阿里云盘 Open')).toBeTruthy()
     expect(within(r2).getByText('已停用')).toBeTruthy()
     const dot2 = r2.querySelector('.dot')!
     expect(dot2).not.toBeNull()
@@ -136,6 +137,29 @@ describe('StoragesPage', () => {
     const r3 = rows[2]!
     const errEl = within(r3).getByText(LONG_ERR)
     expect(errEl.getAttribute('title')).toBe(LONG_ERR)
+
+    // Live switch to English immediately updates rendered driver names
+    await setLocale('en')
+    await waitFor(() => {
+      expect(within(r1).getByText('Local')).toBeTruthy()
+      expect(within(r2).getByText('AliyundriveOpen')).toBeTruthy()
+    })
+
+    // Switch back to zh-CN
+    await setLocale('zh-CN')
+    await waitFor(() => {
+      expect(within(r1).getByText('本地存储')).toBeTruthy()
+      expect(within(r2).getByText('阿里云盘 Open')).toBeTruthy()
+    })
+  })
+
+  it('falls back cleanly for unknown driver names in the table', async () => {
+    api.storageList.mockResolvedValueOnce(
+      ok({ content: [makeStorage({ id: 99, mount_path: '/custom', driver: 'CustomCloud' })], total: 1 }),
+    )
+    render(() => <StoragesPage />)
+    await screen.findByText('/custom')
+    expect(screen.getByText('CustomCloud')).toBeTruthy()
   })
 
   it('navigates to /@manage/storages/new on Add Storage and /@manage/storages/{id} on Edit', async () => {

@@ -1,3 +1,6 @@
+import { createSignal } from 'solid-js'
+import { createLazyDict, locale, type Locale } from '~/i18n'
+
 export type DriversDict = Record<string, unknown>
 
 type AlertLevel = 'info' | 'success' | 'warning' | 'danger'
@@ -7,24 +10,63 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 const asString = (v: unknown): string => (typeof v === 'string' ? v : '')
 const isAlertLevel = (v: string): v is AlertLevel => ALERT_LEVELS.has(v)
 
-let dictPromise: Promise<DriversDict> | null = null
+const cache: Partial<Record<Locale, DriversDict>> = {}
+const [loadedDicts, setLoadedDicts] = createSignal<Partial<Record<Locale, DriversDict>>>({})
+const inflight = new Map<Locale, Promise<DriversDict>>()
+
+function importLocaleDict(l: Locale): Promise<DriversDict> {
+  const mod = l === 'zh-CN' ? import('./drivers-zh-CN.json') : import('./drivers-en.json')
+  return mod.then((m) => (m.default ?? m) as DriversDict)
+}
+
+function fetchLocaleDict(l: Locale): Promise<DriversDict> {
+  const cached = cache[l]
+  if (cached) return Promise.resolve(cached)
+  let p = inflight.get(l)
+  if (!p) {
+    p = importLocaleDict(l)
+      .then((d) => {
+        cache[l] = d
+        setLoadedDicts((prev) => ({ ...prev, [l]: d }))
+        return d
+      })
+      .finally(() => {
+        inflight.delete(l)
+      })
+    inflight.set(l, p)
+  }
+  return p
+}
+
+// Register with src/i18n so `setLocale()` preloads the target locale's driver
+// dictionary before switching the reactive `locale()` signal.
+const localeHook = createLazyDict<never>({
+  'zh-CN': () => fetchLocaleDict('zh-CN').then(() => ({}) as Record<never, string>),
+  en: () => fetchLocaleDict('en').then(() => ({}) as Record<never, string>),
+})
 
 export function humanizeField(name: string): string {
   const s = name.replace(/[_-]+/g, ' ').trim()
   return s ? s[0]!.toUpperCase() + s.slice(1) : ''
 }
 
-/** Lazily loads the ported OpenList-Frontend English driver dictionary into its own dynamic chunk. */
-export function loadDriversDict(): Promise<DriversDict> {
-  if (!dictPromise) {
-    dictPromise = import('./drivers-en.json')
-      .then((m) => (m.default ?? m) as DriversDict)
-      .catch((err) => {
-        dictPromise = null
-        throw err
-      })
-  }
-  return dictPromise
+/** Reactive accessor for the active locale's driver dictionary, falling back to the other loaded locale if unavailable. */
+export function driversDict(): DriversDict | null {
+  const m = loadedDicts()
+  const l = locale()
+  return m[l] ?? m[l === 'zh-CN' ? 'en' : 'zh-CN'] ?? null
+}
+
+/** Preloads the driver dictionary for `l` (or the current/desired locale) and keeps it synced across `setLocale()` calls. */
+export function ensureDriversDict(l?: Locale): Promise<void> {
+  return localeHook.ensure(l)
+}
+
+/** Lazily loads and caches the driver dictionary for `l` (defaulting to the current locale) into its own dynamic chunk. */
+export async function loadDriversDict(l?: Locale): Promise<DriversDict> {
+  await localeHook.ensure(l)
+  const target = l ?? locale()
+  return cache[target] ?? fetchLocaleDict(target)
 }
 
 export function driverDisplayName(dict: DriversDict | null, driver: string): string {
@@ -64,7 +106,7 @@ export function parseDriverAlert(
     const head = raw.slice(0, sep).trim()
     const tail = raw.slice(sep + 1).trim()
     if (isAlertLevel(head)) {
-      const message = tail || dictAlert
+      const message = dictAlert || tail
       return message ? { level: head, message } : null
     }
     return { level: 'info', message: raw }

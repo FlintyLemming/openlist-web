@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, createUniqueId, For, Show } from 'solid-js'
+import { locale } from '~/i18n'
 import { Button } from '~/ui/Button'
 import { TextInput } from '~/ui/Field'
 import { tm } from '../i18n'
@@ -12,8 +13,6 @@ export interface DriverPickerProps {
   onSelect: (driver: string) => void
 }
 
-const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
-
 export function DriverPicker(props: DriverPickerProps) {
   const inputId = createUniqueId()
   const [query, setQuery] = createSignal('')
@@ -21,7 +20,16 @@ export function DriverPicker(props: DriverPickerProps) {
   const [active, setActive] = createSignal(0)
   let listEl: HTMLDivElement | undefined
 
-  const sorted = createMemo(() => [...props.drivers].sort((a, b) => collator.compare(a, b)))
+  const collator = createMemo(() => new Intl.Collator(locale(), { sensitivity: 'base', numeric: true }))
+
+  const sorted = createMemo(() => {
+    const cmp = collator()
+    const dict = props.dict
+    return [...props.drivers].sort((a, b) => {
+      const byName = cmp.compare(driverDisplayName(dict, a), driverDisplayName(dict, b))
+      return byName !== 0 ? byName : cmp.compare(a, b)
+    })
+  })
 
   const filtered = createMemo(() => {
     const q = query().trim().toLowerCase()

@@ -18,6 +18,7 @@ import { InfoBar, Spinner, StatusDot } from '~/ui/Feedback'
 import { resetTree } from '~/ui/FolderTree'
 import { toast } from '~/ui/Toast'
 import { tm } from '../i18n'
+import { driverDisplayName, driversDict, ensureDriversDict } from './driverLabels'
 
 function afterStorageMutation(): void {
   dir.invalidateTree('/')
@@ -37,7 +38,7 @@ export default function StoragesPage() {
     const who = account()
     setLoading(true)
     setLoadError(null)
-    const r = await storageList()
+    const [r] = await Promise.all([storageList(), ensureDriversDict().catch(() => {})])
     if (mine !== seq || account() !== who) return
     setLoading(false)
     if (r.code === 200 && r.data) {
@@ -157,7 +158,7 @@ export default function StoragesPage() {
                   {(s) => (
                     <tr>
                       <td class="mono" title={s.mount_path}>{s.mount_path}</td>
-                      <td>{s.driver}</td>
+                      <td>{driversDict() ? driverDisplayName(driversDict(), s.driver) || s.driver : s.driver}</td>
                       <td>
                         <Show
                           when={!s.disabled}

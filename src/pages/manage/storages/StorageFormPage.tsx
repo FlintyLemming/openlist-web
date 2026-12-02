@@ -19,14 +19,14 @@ import { resetTree } from '~/ui/FolderTree'
 import { toast } from '~/ui/Toast'
 import { tm } from '../i18n'
 import { DriverPicker } from './DriverPicker'
-import { commonFieldLabel, commonOptionLabel, DynamicField } from './DynamicField'
+import { commonFieldHelp, commonFieldLabel, commonOptionLabel, DynamicField } from './DynamicField'
 import {
   driverFieldHelp,
   driverFieldLabel,
   driverOptionLabel,
-  loadDriversDict,
+  driversDict,
+  ensureDriversDict,
   parseDriverAlert,
-  type DriversDict,
 } from './driverLabels'
 
 let pendingCreateError: { id: number; message: string; who: string } | null = null
@@ -43,7 +43,6 @@ function afterMutation(): void {
 export default function StorageFormPage(props: { id?: number }) {
   const isEdit = () => props.id !== undefined
   const [drivers, setDrivers] = createSignal<string[]>([])
-  const [dict, setDict] = createSignal<DriversDict | null>(null)
   const [driver, setDriver] = createSignal('')
   const [info, setInfo] = createSignal<DriverInfo | null>(null)
   const [common, setCommon] = createSignal<Storage | null>(null)
@@ -77,18 +76,16 @@ export default function StorageFormPage(props: { id?: number }) {
 
     if (id === undefined) {
       setDriver('')
-      const [namesResp, loadedDict] = await Promise.all([driverNames(), loadDriversDict().catch(() => null)])
+      const [namesResp] = await Promise.all([driverNames(), ensureDriversDict().catch(() => {})])
       if (!alive || mine !== loadSeq || account() !== who) return
-      setDict(loadedDict)
       setLoading(false)
       if (namesResp.code === 200 && namesResp.data) setDrivers(namesResp.data)
       else setError(namesResp.message || tm('mg.load_failed'))
       return
     }
 
-    const [stResp, loadedDict] = await Promise.all([storageGet(id), loadDriversDict().catch(() => null)])
+    const [stResp] = await Promise.all([storageGet(id), ensureDriversDict().catch(() => {})])
     if (!alive || mine !== loadSeq || account() !== who) return
-    setDict(loadedDict)
     if (stResp.code !== 200 || !stResp.data) {
       setLoading(false)
       setError(stResp.message || tm('mg.load_failed'))
@@ -138,7 +135,7 @@ export default function StorageFormPage(props: { id?: number }) {
 
   const driverAlert = createMemo(() => {
     const cur = info()
-    return cur ? parseDriverAlert(dict(), driver(), cur.config.alert) : null
+    return cur ? parseDriverAlert(driversDict(), driver(), cur.config.alert) : null
   })
 
   const errorText = (code: string | undefined): string | undefined =>
@@ -223,7 +220,7 @@ export default function StorageFormPage(props: { id?: number }) {
         <div class="mg-card">
           <DriverPicker
             drivers={drivers()}
-            dict={dict()}
+            dict={driversDict()}
             value={driver()}
             disabled={isEdit()}
             onSelect={(d) => void selectDriver(d)}
@@ -250,7 +247,7 @@ export default function StorageFormPage(props: { id?: number }) {
                   <DynamicField
                     item={it}
                     label={commonFieldLabel(it.name)}
-                    help={it.help}
+                    help={commonFieldHelp(it.name, it.help)}
                     optionLabel={(opt) => commonOptionLabel(it.name, opt)}
                     value={(common() as unknown as Record<string, unknown>)[it.name]}
                     error={errorText(fieldErrors()[it.name])}
@@ -269,9 +266,9 @@ export default function StorageFormPage(props: { id?: number }) {
                   {(it) => (
                     <DynamicField
                       item={it}
-                      label={driverFieldLabel(dict(), driver(), it.name)}
-                      help={driverFieldHelp(dict(), driver(), it.name, it.help)}
-                      optionLabel={(opt) => driverOptionLabel(dict(), driver(), it.name, opt)}
+                      label={driverFieldLabel(driversDict(), driver(), it.name)}
+                      help={driverFieldHelp(driversDict(), driver(), it.name, it.help)}
+                      optionLabel={(opt) => driverOptionLabel(driversDict(), driver(), it.name, opt)}
                       value={addition()[it.name]}
                       error={errorText(fieldErrors()[it.name])}
                       onChange={(v) => updateAddition(it.name, v)}

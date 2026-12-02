@@ -117,53 +117,113 @@ beforeEach(() => {
   initRouter('/')
 })
 
-afterEach(() => {
+afterEach(async () => {
   cleanup()
   resetAccount()
+  await setLocale('zh-CN')
   history.replaceState(null, '', '/')
   initRouter('/')
 })
 
 describe('StorageFormPage', () => {
-  it('loads drivers sorted alphabetically, filters by key or English display name, renders alert, localized common fields, English additional fields, and password toggle', async () => {
+  it('loads drivers sorted by localized name, filters by key or display name, renders alert, localized common & driver fields/helps, and password toggle', async () => {
     render(() => <StorageFormPage />)
 
-    // Alphabetical order: Local, Mega_nz (Mega nz), S3
+    // Sorted by localized zh-CN display name: 本地存储 (Local), MEGA (Mega_nz), S3 对象存储 (S3)
     const options = await screen.findAllByRole('option')
     expect(options.map((o) => o.dataset.driver)).toEqual(['Local', 'Mega_nz', 'S3'])
+    expect(options[0]!.textContent).toContain('本地存储')
 
-    // Filter by English display name ("Mega nz")
+    // Filter by localized display name ("MEGA")
     const search = screen.getByRole('textbox', { name: '选择驱动' })
-    fireEvent.input(search, { target: { value: 'Mega nz' } })
+    fireEvent.input(search, { target: { value: 'MEGA' } })
     expect(screen.getAllByRole('option').map((o) => o.dataset.driver)).toEqual(['Mega_nz'])
 
     // Filter by key ("local") and select Local
     fireEvent.input(search, { target: { value: 'local' } })
-    fireEvent.click(screen.getByRole('option', { name: /Local/ }))
+    fireEvent.click(screen.getByRole('option', { name: /本地存储/ }))
 
     await waitFor(() => expect(api.driverInfo).toHaveBeenCalledWith('Local'))
 
-    // Config alert banner
+    // Config alert banner (Local has no dict alert -> falls back to backend tail)
     expect(await screen.findByText('Check disk permissions before mounting')).toBeTruthy()
 
-    // Localized common fields in zh-CN
+    // Localized common fields & localized common field helps in zh-CN
     expect(screen.getByLabelText(/挂载路径/)).toBeTruthy()
+    expect(screen.getByText('要挂载到的路径，必须唯一且不可重复')).toBeTruthy()
     expect(screen.getByLabelText(/排序号/)).toBeTruthy()
+    expect(screen.getByText('用于排序')).toBeTruthy()
     expect(screen.getByLabelText(/缓存过期时间/)).toBeTruthy()
+    expect(screen.getByText('此存储的缓存过期时间（分钟）')).toBeTruthy()
 
-    // Additional fields keep English labels even in zh-CN
-    const rootInput = screen.getByLabelText(/Root folder path/)
+    // Additional fields use localized zh-CN labels and tips from drivers-zh-CN.json
+    const rootInput = screen.getByLabelText(/根文件夹路径/)
     expect(rootInput).toBeTruthy()
     // Required indicator '*' shown on required labels
     expect(rootInput.closest('.mg-field')?.textContent).toContain('*')
+    expect(screen.getByText('缩略图 *')).toBeTruthy()
+    expect(screen.getByText('启用缩略图生成')).toBeTruthy()
 
-    // Password field renders type="password" with eye toggle
+    // Password field (not in Local dict -> falls back to humanized label & backend help) renders type="password" with eye toggle
     const pwdInput = screen.getByLabelText(/Password/) as HTMLInputElement
     expect(pwdInput.type).toBe('password')
+    expect(screen.getByText('secret hint')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: '显示' }))
     expect(pwdInput.type).toBe('text')
     fireEvent.click(screen.getByRole('button', { name: '隐藏' }))
     expect(pwdInput.type).toBe('password')
+  })
+
+  it('re-sorts DriverPicker by localized display name and updates fields, helps, options, and alerts live on setLocale', async () => {
+    const ALIYUN_INFO: DriverInfo = {
+      common: [
+        { name: 'mount_path', type: 'string', default: '', options: '', required: true, help: 'raw backend mount help' },
+      ],
+      additional: [
+        { name: 'root_folder_id', type: 'string', default: 'root', options: '', required: true, help: '' },
+        { name: 'order_by', type: 'select', default: 'name', options: 'name,size,created_at', required: false, help: '' },
+      ],
+      config: {
+        ...LOCAL_INFO.config,
+        name: 'Aliyundrive',
+        alert: 'warning|raw backend english warning',
+      },
+    }
+    api.driverNames.mockResolvedValueOnce(ok(['Local', 'Thunder', 'Alias', 'Aliyundrive']))
+    api.driverInfo.mockResolvedValueOnce(ok(ALIYUN_INFO))
+
+    render(() => <StorageFormPage />)
+
+    // zh-CN collator sorts by Chinese display name: 阿里云盘, 本地存储, 别名, 迅雷云盘
+    const zhOpts = await screen.findAllByRole('option')
+    expect(zhOpts.map((o) => o.dataset.driver)).toEqual(['Aliyundrive', 'Local', 'Alias', 'Thunder'])
+
+    // Live switch to English re-sorts DriverPicker by English display name: Alias, Aliyundrive, Local, Thunder
+    await setLocale('en')
+    await waitFor(() => {
+      expect(screen.getAllByRole('option').map((o) => o.dataset.driver)).toEqual(['Alias', 'Aliyundrive', 'Local', 'Thunder'])
+    })
+
+    // Switch back to zh-CN and select Aliyundrive
+    await setLocale('zh-CN')
+    await waitFor(() => {
+      expect(screen.getAllByRole('option').map((o) => o.dataset.driver)).toEqual(['Aliyundrive', 'Local', 'Alias', 'Thunder'])
+    })
+    fireEvent.click(screen.getByRole('option', { name: /阿里云盘/ }))
+    await waitFor(() => expect(api.driverInfo).toHaveBeenCalledWith('Aliyundrive'))
+
+    // Verify zh-CN alert (prefers dictAlert over raw backend tail), common help, driver label, and select option
+    expect(await screen.findByText(/建议改用官方接口驱动「阿里云盘 Open」/)).toBeTruthy()
+    expect(screen.getByText('要挂载到的路径，必须唯一且不可重复')).toBeTruthy()
+    expect(screen.getByLabelText(/根文件夹 ID/)).toBeTruthy()
+    expect(screen.getByRole('option', { name: '创建时间' })).toBeTruthy()
+
+    // Switch live to English while form is open — everything updates immediately
+    await setLocale('en')
+    expect(await screen.findByText(/AliyundriveOpen/)).toBeTruthy()
+    expect(screen.getByText('The path you want to mount to, it is unique and cannot be repeated')).toBeTruthy()
+    expect(screen.getByLabelText(/Root folder id/)).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Created at' })).toBeTruthy()
   })
 
   it('handles half-failed create (code 500 with data.id) by replacing URL to edit and showing error banner across both views', async () => {
@@ -202,9 +262,10 @@ describe('StorageFormPage', () => {
     await waitFor(() => expect(api.storageGet).toHaveBeenCalledWith(3))
     await waitFor(() => expect(api.driverInfo).toHaveBeenCalledWith('Local'))
 
-    // Driver is locked (disabled input)
+    // Driver is locked (disabled input) and shows localized display name
     const driverInput = screen.getByLabelText(/驱动/) as HTMLInputElement
     expect(driverInput.disabled).toBe(true)
+    expect(driverInput.value).toBe('本地存储')
 
     // Non-work status shown in top alert banner
     expect((await screen.findByRole('alert')).textContent).toContain('failed init: access denied')
