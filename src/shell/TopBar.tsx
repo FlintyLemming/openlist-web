@@ -4,6 +4,7 @@ import { hrefFor, navigateGuarded } from '~/state/router'
 import { setting } from '~/state/session'
 import { Badge } from '~/ui/Feedback'
 import { Icon, type IconName } from '~/ui/Icon'
+import { BrandLogo } from './BrandLogo'
 
 export interface TopBarItem {
   id: 'files' | 'transfer' | 'manage'
@@ -23,7 +24,7 @@ export function TopBar(props: { items: TopBarItem[]; active: TopBarItem['id'] | 
   return (
     <header class="topbar">
       <div class="topbar-logo">
-        <b aria-hidden="true">O</b>
+        <BrandLogo />
         <span>{setting('site_title') || 'OpenList'}</span>
       </div>
       <nav class="topbar-nav">

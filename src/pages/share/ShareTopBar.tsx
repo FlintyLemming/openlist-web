@@ -1,6 +1,7 @@
 import { appConfig } from '~/config'
 import { hrefFor, navigate } from '~/state/router'
 import { setting } from '~/state/session'
+import { BrandLogo } from '~/shell/BrandLogo'
 import { UserMenu } from '~/shell/UserMenu'
 
 /** Simplified top bar for anonymous share browsing (spec §11.1): site title, share name, theme toggle & UserMenu. */
@@ -13,7 +14,7 @@ export function ShareTopBar(props: { title: string }) {
   return (
     <header class="topbar shp-top">
       <a class="topbar-logo shp-home" href={hrefFor(appConfig.basePath, '/')} onClick={goHome}>
-        <b aria-hidden="true">O</b>
+        <BrandLogo />
         <span>{setting('site_title') || 'OpenList'}</span>
       </a>
       <span class="shp-sep" aria-hidden="true">/</span>

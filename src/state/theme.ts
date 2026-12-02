@@ -10,13 +10,17 @@ export function resolveTheme(mode: ThemeMode, prefersDark: boolean): 'light' | '
 
 const prefersDark = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-color-scheme: dark)').matches
 
-function apply(mode: ThemeMode): void {
-  if (typeof document !== 'undefined') document.documentElement.dataset.theme = resolveTheme(mode, prefersDark())
-}
-
 const saved = readJSON<string>(KEY, 'system')
-const [themeMode, setMode] = createSignal<ThemeMode>(saved === 'light' || saved === 'dark' ? saved : 'system')
-export { themeMode }
+const initialMode: ThemeMode = saved === 'light' || saved === 'dark' ? saved : 'system'
+const [themeMode, setMode] = createSignal<ThemeMode>(initialMode)
+const [resolvedTheme, setResolvedTheme] = createSignal<'light' | 'dark'>(resolveTheme(initialMode, prefersDark()))
+export { themeMode, resolvedTheme }
+
+function apply(mode: ThemeMode): void {
+  const next = resolveTheme(mode, prefersDark())
+  setResolvedTheme(next)
+  if (typeof document !== 'undefined') document.documentElement.dataset.theme = next
+}
 
 export function setThemeMode(m: ThemeMode): void {
   setMode(m)

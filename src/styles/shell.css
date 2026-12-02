@@ -49,16 +49,20 @@
   font-weight: 600;
   letter-spacing: -0.1px;
 }
-.topbar-logo b,
-.auth-brand b {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: linear-gradient(180deg, #2b95f5, #057feb);
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 13px;
+.brand-logo {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: block;
+}
+.brand-logo-img {
+  object-fit: contain;
+}
+.brand-logo-bar {
+  fill: var(--brand-bar);
+}
+.brand-logo-arc {
+  fill: var(--brand-arc);
 }
 .topbar-nav {
   display: flex;

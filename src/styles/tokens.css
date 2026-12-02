@@ -22,6 +22,8 @@
   --danger: #e5484d;
   --warn: #f29b16;
   --teal: #0f9f9a;
+  --brand-bar: #38bdf8; /* official OpenList logo (sky-400) */
+  --brand-arc: #99f6e4; /* official OpenList logo (teal-200) */
 
   /* Derived from the approved mockup (synology.html). */
   --blue-fill: #057feb; /* filled blue under white text: primary button, badge, checked box */
@@ -97,4 +99,11 @@
   --shadow-dlg: 0 0 0 1px var(--line), 0 10px 36px rgba(0, 0, 0, 0.55); /* a dark shadow is invisible on a dark page */
   --panel-ring: 0 0 0 1px var(--line); /* the dark panel on the dark viewer stage measured 1.13:1 */
   --mask: rgba(0, 0, 0, 0.55);
+}
+
+@supports (color: oklch(0% 0 0)) {
+  :root {
+    --brand-bar: oklch(74.6% 0.16 232.661);
+    --brand-arc: oklch(91% 0.096 180.426);
+  }
 }
