@@ -51,4 +51,39 @@ describe('DetailsDialog', () => {
     fireEvent.click(document.querySelector('.dlg-foot .btn.primary')!)
     await done
   })
+
+  it('localizes known provider names in zh-CN and updates reactively when switching to en', async () => {
+    mocks.fsGet.mockResolvedValue({ code: 200, message: '', data: { ...sample, provider: 'AliyundriveOpen' } })
+    const done = detailsDialog({ dir: '/', name: 'archive.tar', linkOf: () => '' })
+
+    expect(await screen.findByText('阿里云盘 Open')).toBeTruthy()
+
+    await setLocale('en')
+    expect(await screen.findByText('AliyundriveOpen')).toBeTruthy()
+    expect(screen.queryByText('阿里云盘 Open')).toBeNull()
+
+    await setLocale('zh-CN')
+    expect(await screen.findByText('阿里云盘 Open')).toBeTruthy()
+
+    fireEvent.click(document.querySelector('.dlg-foot .btn.primary')!)
+    await done
+  })
+
+  it('falls back to raw provider string for unknown providers', async () => {
+    mocks.fsGet.mockResolvedValue({ code: 200, message: '', data: { ...sample, provider: 'custom_unknown_driver' } })
+    const done = detailsDialog({ dir: '/', name: 'archive.tar', linkOf: () => '' })
+
+    expect(await screen.findByText('custom_unknown_driver')).toBeTruthy()
+    await (await import('~/pages/manage/storages/driverLabels')).ensureDriversDict()
+    expect(screen.getByText('custom_unknown_driver')).toBeTruthy()
+    expect(screen.queryByText('Custom unknown driver')).toBeNull()
+
+    await setLocale('en')
+    expect(await screen.findByText('Storage driver')).toBeTruthy()
+    expect(screen.getByText('custom_unknown_driver')).toBeTruthy()
+    expect(screen.queryByText('Custom unknown driver')).toBeNull()
+
+    fireEvent.click(document.querySelector('.dlg-foot .btn.primary')!)
+    await done
+  })
 })
