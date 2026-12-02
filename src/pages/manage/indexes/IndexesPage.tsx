@@ -180,7 +180,7 @@ export default function IndexesPage() {
     const maxDepth = raw === '' ? -1 : Number(raw)
     if (!Number.isInteger(maxDepth) || maxDepth < -1) { setUpdateErr(tm('indexes.depth_invalid')); return }
     setUpdateErr('')
-    await runAction('update', () => indexUpdate(paths, maxDepth), 'indexes.update_started', () => startPoll(false))
+    await runAction('update', () => indexUpdate(paths, maxDepth), 'indexes.update_started', () => startPoll(true))
   }
 
   return (

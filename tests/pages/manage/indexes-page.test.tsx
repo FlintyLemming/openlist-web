@@ -6,21 +6,10 @@ import type { IndexProgress } from '~/api/index'
 import type { User } from '~/api/types'
 
 const mocks = vi.hoisted(() => ({
-  settingList: vi.fn(),
-  settingSave: vi.fn(),
-  settingDefault: vi.fn(),
-  settingDelete: vi.fn(),
-  refreshPublicSettings: vi.fn(),
-  indexProgress: vi.fn(),
-  indexBuild: vi.fn(),
-  indexUpdate: vi.fn(),
-  indexStop: vi.fn(),
-  indexClear: vi.fn(),
-  pickFolder: vi.fn(),
-  toastSuccess: vi.fn(),
-  toastError: vi.fn(),
-  toastInfo: vi.fn(),
-  pollAllowed: true,
+  settingList: vi.fn(), settingSave: vi.fn(), settingDefault: vi.fn(), settingDelete: vi.fn(),
+  refreshPublicSettings: vi.fn(), indexProgress: vi.fn(), indexBuild: vi.fn(), indexUpdate: vi.fn(),
+  indexStop: vi.fn(), indexClear: vi.fn(), pickFolder: vi.fn(),
+  toastSuccess: vi.fn(), toastError: vi.fn(), toastInfo: vi.fn(), pollAllowed: true,
 }))
 
 const [mockMe, setMockMe] = createSignal<User | null>({
@@ -29,41 +18,25 @@ const [mockMe, setMockMe] = createSignal<User | null>({
 
 vi.mock('~/api/admin', async (orig) => ({
   ...(await orig<object>()),
-  settingList: (...a: unknown[]) => mocks.settingList(...a),
-  settingSave: (...a: unknown[]) => mocks.settingSave(...a),
-  settingDefault: (...a: unknown[]) => mocks.settingDefault(...a),
-  settingDelete: (...a: unknown[]) => mocks.settingDelete(...a),
+  settingList: (...a: unknown[]) => mocks.settingList(...a), settingSave: (...a: unknown[]) => mocks.settingSave(...a),
+  settingDefault: (...a: unknown[]) => mocks.settingDefault(...a), settingDelete: (...a: unknown[]) => mocks.settingDelete(...a),
 }))
 vi.mock('~/api/index', () => ({
-  indexProgress: (...a: unknown[]) => mocks.indexProgress(...a),
-  indexBuild: (...a: unknown[]) => mocks.indexBuild(...a),
-  indexUpdate: (...a: unknown[]) => mocks.indexUpdate(...a),
-  indexStop: (...a: unknown[]) => mocks.indexStop(...a),
+  indexProgress: (...a: unknown[]) => mocks.indexProgress(...a), indexBuild: (...a: unknown[]) => mocks.indexBuild(...a),
+  indexUpdate: (...a: unknown[]) => mocks.indexUpdate(...a), indexStop: (...a: unknown[]) => mocks.indexStop(...a),
   indexClear: (...a: unknown[]) => mocks.indexClear(...a),
 }))
 vi.mock('~/ui/FolderPicker', () => ({ pickFolder: (...a: unknown[]) => mocks.pickFolder(...a) }))
 vi.mock('~/ui/Toast', () => ({
-  toast: {
-    success: (...a: unknown[]) => mocks.toastSuccess(...a),
-    error: (...a: unknown[]) => mocks.toastError(...a),
-    info: (...a: unknown[]) => mocks.toastInfo(...a),
-  },
+  toast: { success: (...a: unknown[]) => mocks.toastSuccess(...a), error: (...a: unknown[]) => mocks.toastError(...a), info: (...a: unknown[]) => mocks.toastInfo(...a) },
 }))
 vi.mock('~/state/session', async (orig) => ({
   ...(await orig<object>()),
-  me: () => mockMe(),
-  isAdmin: () => mockMe()?.role === 2,
-  isGuest: () => mockMe()?.role === 1,
-  account: () => {
-    const u = mockMe()
-    return u ? `${u.id}\n${u.username}\n${u.base_path}` : ''
-  },
+  me: () => mockMe(), isAdmin: () => mockMe()?.role === 2, isGuest: () => mockMe()?.role === 1,
+  account: () => { const u = mockMe(); return u ? `${u.id}\n${u.username}\n${u.base_path}` : '' },
   refreshPublicSettings: (...a: unknown[]) => mocks.refreshPublicSettings(...a),
 }))
-vi.mock('~/state/tasks', async (orig) => ({
-  ...(await orig<object>()),
-  pollAllowed: () => mocks.pollAllowed,
-}))
+vi.mock('~/state/tasks', async (orig) => ({ ...(await orig<object>()), pollAllowed: () => mocks.pollAllowed }))
 
 import { setLocale } from '~/i18n'
 import { setDirtyGuard } from '~/pages/manage/context'
@@ -252,21 +225,39 @@ describe('IndexesPage', () => {
     expect(screen.queryByText('999')).toBeNull()
   })
 
-  it('supports incremental update with multi-line paths, pickServerFolder using me.base_path, and max_depth', async () => {
+  it('supports incremental update with base_path folder picker, enters building immediately, and waits 2s before polling', async () => {
+    vi.useFakeTimers()
     setMockMe({ id: 1, username: 'admin', base_path: '/team', role: 2, permission: 0x71ff, disabled: false })
+    mocks.indexProgress
+      .mockResolvedValueOnce(ok<IndexProgress>({ obj_count: 10, is_done: true, last_done_time: '2026-12-02T01:00:00Z', error: '' }))
+      .mockResolvedValueOnce(ok<IndexProgress>({ obj_count: 12, is_done: true, last_done_time: '2026-12-02T02:00:00Z', error: '' }))
 
     render(() => <IndexesPage />)
-    await waitFor(() => expect(mocks.indexProgress).toHaveBeenCalledTimes(1))
+    await flush()
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(1)
 
     const pathsInput = screen.getByLabelText('更新路径') as HTMLTextAreaElement
     fireEvent.input(pathsInput, { target: { value: '/team/a' } })
     fireEvent.click(btn('选择文件夹'))
-    await waitFor(() => expect(mocks.pickFolder).toHaveBeenCalledWith({ title: '选择文件夹', initial: '/a' }))
-    await waitFor(() => expect(pathsInput.value).toBe('/team/a\n/team/docs'))
+    await flush()
+    expect(mocks.pickFolder).toHaveBeenCalledWith({ title: '选择文件夹', initial: '/a' })
+    expect(pathsInput.value).toBe('/team/a\n/team/docs')
 
     fireEvent.input(screen.getByLabelText('最大深度'), { target: { value: '5' } })
     fireEvent.click(btn('更新索引'))
-    await waitFor(() => expect(mocks.indexUpdate).toHaveBeenCalledWith(['/team/a', '/team/docs'], 5))
+    await flush()
+    expect(mocks.indexUpdate).toHaveBeenCalledWith(['/team/a', '/team/docs'], 5)
+    expect(btn('停止').disabled).toBe(false)
+    expect(btn('清空索引').disabled).toBe(true)
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(1)
+
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await flush()
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('2026-12-02 02:00')).toBeTruthy()
+    expect(btn('停止').disabled).toBe(true)
   })
 
   it('enables Stop only while building and requires danger confirmation before Clear', async () => {
