@@ -73,6 +73,8 @@ export function ImageView(props: { ctx: ViewCtx }) {
     return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }
   }
 
+  const toggleZoom = (pt: { clientX: number; clientY: number }) => (zoom() === null ? zoomTo(1, fromCentre(pt)) : fitted())
+
   const onWheel = (e: WheelEvent) => {
     if (!nat()) return
     e.preventDefault()
@@ -86,6 +88,9 @@ export function ImageView(props: { ctx: ViewCtx }) {
   const touches = new Map<number, Pt>()
   let drag: { id: number; from: Pt; p: Pt } | null = null
   let pinch: { d: number; mid: Pt } | null = null
+  let tapDown: { id: number; x: number; y: number; moved: boolean } | null = null
+  let lastTap: { t: number; x: number; y: number } | null = null
+  let lastTouchDbl = Number.NEGATIVE_INFINITY
   const spread = () => {
     const [a, b] = [...touches.values()] as [Pt, Pt]
     return { d: Math.hypot(b.x - a.x, b.y - a.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
@@ -94,10 +99,24 @@ export function ImageView(props: { ctx: ViewCtx }) {
     drag = draggable() ? { id, from: at, p: pan() } : null
     setDragging(!!drag)
   }
+  const resetPointers = () => {
+    touches.clear()
+    pinch = null
+    drag = null
+    tapDown = null
+    setDragging(false)
+  }
   const onPointerDown = (e: PointerEvent & { currentTarget: HTMLDivElement }) => {
     if (e.button !== 0) return
     const at = { x: e.clientX, y: e.clientY }
-    if (e.pointerType === 'touch') touches.set(e.pointerId, at)
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, at)
+      if (touches.size === 1) tapDown = { id: e.pointerId, x: at.x, y: at.y, moved: false }
+      else {
+        tapDown = null
+        lastTap = null
+      }
+    }
     const second = touches.size === 2 && !!nat()
     if (!second && (drag || pinch || !draggable())) return
     e.preventDefault()
@@ -109,6 +128,7 @@ export function ImageView(props: { ctx: ViewCtx }) {
   }
   const onPointerMove = (e: PointerEvent) => {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (tapDown && e.pointerId === tapDown.id && Math.hypot(e.clientX - tapDown.x, e.clientY - tapDown.y) >= 12) tapDown.moved = true
     if (pinch && touches.size === 2) {
       const now = spread()
       // Zoom by how far the fingers spread around the point between them, which follows them as they move.
@@ -120,6 +140,20 @@ export function ImageView(props: { ctx: ViewCtx }) {
     }
   }
   const onPointerEnd = (e: PointerEvent) => {
+    const singleTouchTap =
+      e.type === 'pointerup' &&
+      e.pointerType === 'touch' &&
+      touches.size === 1 &&
+      !pinch &&
+      tapDown?.id === e.pointerId &&
+      !tapDown.moved &&
+      !!nat()
+    if (e.type === 'pointercancel') {
+      tapDown = null
+      lastTap = null
+    } else if (tapDown?.id === e.pointerId) {
+      tapDown = null
+    }
     touches.delete(e.pointerId)
     if (pinch) {
       pinch = touches.size === 2 ? spread() : null
@@ -129,6 +163,16 @@ export function ImageView(props: { ctx: ViewCtx }) {
       drag = null
       setDragging(false)
     }
+    if (singleTouchTap) {
+      const now = Date.now()
+      if (lastTap && now - lastTap.t < 300 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 24) {
+        lastTap = null
+        lastTouchDbl = now
+        toggleZoom(e)
+      } else {
+        lastTap = { t: now, x: e.clientX, y: e.clientY }
+      }
+    }
   }
 
   onMount(() => {
@@ -137,9 +181,23 @@ export function ImageView(props: { ctx: ViewCtx }) {
     const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     ro?.observe(box)
     box.addEventListener('wheel', onWheel, { passive: false })
+    const onWinEnd = (e: PointerEvent) => {
+      if (touches.has(e.pointerId) || drag?.id === e.pointerId) onPointerEnd(e)
+    }
+    const onVis = () => {
+      if (document.hidden) resetPointers()
+    }
+    window.addEventListener('pointerup', onWinEnd)
+    window.addEventListener('pointercancel', onWinEnd)
+    window.addEventListener('blur', resetPointers)
+    document.addEventListener('visibilitychange', onVis)
     onCleanup(() => {
       ro?.disconnect()
       box.removeEventListener('wheel', onWheel)
+      window.removeEventListener('pointerup', onWinEnd)
+      window.removeEventListener('pointercancel', onWinEnd)
+      window.removeEventListener('blur', resetPointers)
+      document.removeEventListener('visibilitychange', onVis)
     })
   })
   ctx.onKey((e, typing) => {
@@ -167,7 +225,10 @@ export function ImageView(props: { ctx: ViewCtx }) {
         onPointerMove={onPointerMove}
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
-        onDblClick={(e) => (zoom() === null ? zoomTo(1, fromCentre(e)) : fitted())}
+        onDblClick={(e) => {
+          if (Date.now() - lastTouchDbl < 400) return
+          toggleZoom(e)
+        }}
       >
         <Show when={!broken()} fallback={<Failed title={t('viewer.image_failed')} download={ctx.download} />}>
           <img

@@ -1,7 +1,8 @@
 import { For } from 'solid-js'
 import { t } from '~/i18n'
 import { currentPlatform, playersFor, playerUrl, type ExternalPlayer } from '~/lib/players'
-import { openMenuFrom } from '~/ui/Menu'
+import { narrow } from '~/state/viewport'
+import { openMenuFrom, openSheet } from '~/ui/Menu'
 import type { ViewCtx } from './context'
 
 const playerName = (p: ExternalPlayer) => (p.nameKey ? t(p.nameKey) : p.name)
@@ -14,20 +15,19 @@ export function PlayerLinks(props: { ctx: ViewCtx }) {
 
 /** The 用其他播放器打开 menu: the same list. `before` runs first (the page's own player is paused). */
 export function openPlayersMenu(e: MouseEvent, ctx: ViewCtx, before: () => void): void {
-  openMenuFrom(
-    e,
-    playersFor(currentPlatform()).map((p) => ({
-      id: p.id,
-      label: playerName(p),
-      onSelect: () => {
-        before()
-        const a = document.createElement('a')
-        a.href = urlOf(p, ctx)
-        a.rel = 'noopener'
-        document.body.append(a)
-        a.click()
-        a.remove()
-      },
-    })),
-  )
+  const items = playersFor(currentPlatform()).map((p) => ({
+    id: p.id,
+    label: playerName(p),
+    onSelect: () => {
+      before()
+      const a = document.createElement('a')
+      a.href = urlOf(p, ctx)
+      a.rel = 'noopener'
+      document.body.append(a)
+      a.click()
+      a.remove()
+    },
+  }))
+  if (narrow()) openSheet(items, t('viewer.players'), e.currentTarget as HTMLElement)
+  else openMenuFrom(e, items)
 }

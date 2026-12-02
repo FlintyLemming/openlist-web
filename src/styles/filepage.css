@@ -232,3 +232,14 @@
   font: inherit;
   cursor: pointer;
 }
+.empty-pwd {
+  width: min(300px, calc(100% - 32px));
+}
+.empty-pwd .input {
+  width: 100%;
+}
+@media (pointer: coarse) {
+  .bar1 .path {
+    height: 36px;
+  }
+}

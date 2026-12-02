@@ -20,7 +20,11 @@ export function SearchBox(props: { path: string; q: string }) {
 
   const run = () => {
     const q = text().trim()
-    if (!q || !indexed()) return
+    if (!q) {
+      if (searching()) clear()
+      return
+    }
+    if (!indexed()) return
     setOpen(false)
     navigate(props.path, { query: { q } })
   }
@@ -59,13 +63,35 @@ export function SearchBox(props: { path: string; q: string }) {
           else if (e.key === 'Escape') clear()
         }}
       />
+      <Show when={text() || searching()}>
+        <button
+          type="button"
+          class="search-clear"
+          title={t('search.clear')}
+          aria-label={t('search.clear')}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => clear()}
+        >
+          <Icon name="close" size={13} />
+        </button>
+      </Show>
       <Show when={open() && indexed() && text().trim()}>
         <div class="search-menu" role="listbox">
-          {/* mousedown fires before the input's blur closes the menu */}
-          <div class="search-opt" role="option" aria-selected="true" onMouseDown={(e) => { e.preventDefault(); run() }}>
+          {/* pointerdown fires before the input's blur closes the menu on both mouse and iOS touch */}
+          <button
+            type="button"
+            class="search-opt"
+            role="option"
+            aria-selected="true"
+            onPointerDown={(e) => {
+              e.preventDefault()
+              run()
+            }}
+            onMouseDown={(e) => e.preventDefault()}
+          >
             <Icon name="search" />
             <span>{t('search.in_folder', { dir: dirName() })}</span>
-          </div>
+          </button>
         </div>
       </Show>
     </div>

@@ -10,12 +10,15 @@ import { narrow } from '~/state/viewport'
 import { FileIcon } from '~/ui/FileIcon'
 import { openMenu } from '~/ui/Menu'
 import { VirtualList, type VirtualListApi } from '~/ui/VirtualList'
-import { touchSelecting } from './touch'
+import { isCoarsePointer, touchSelecting } from './touch'
 import { createViewEvents, observeNearEnd, type FileViewProps } from './view'
 
 type Col = keyof Prefs['colWidths']
 const HEAD_H = 28
+const NARROW_HEAD_H = 36
 const CHECK_W = 32
+const NARROW_CHECK_W = 40
+const NARROW_ROW_MIN = 44
 const NAME_MIN = 120
 const WHERE_W = 220
 /** The phone's size column: a width set on a desktop (up to 480px) must not push the names off a phone. */
@@ -41,9 +44,11 @@ export function FileTable(props: FileViewProps) {
   const uid = createUniqueId()
   const ev = createViewEvents(props, () => root, '.ft-row')
   const isCursor = createSelector(() => props.sel.cursor)
-  const rh = () => prefs.rowHeight
+  const rh = () => (narrow() || isCoarsePointer() ? Math.max(prefs.rowHeight, NARROW_ROW_MIN) : prefs.rowHeight)
 
   const wide = () => !narrow()
+  const checkW = () => (wide() ? CHECK_W : NARROW_CHECK_W)
+  const headH = () => (wide() ? HEAD_H : NARROW_HEAD_H)
   // Search hits have no dates, so their view swaps the date columns for the location (not on a phone, where the names
   // keep their path below the searched folder instead).
   const where = () => (wide() ? props.where : undefined)
@@ -51,8 +56,8 @@ export function FileTable(props: FileViewProps) {
     !wide() ? ['size'] : props.where ? ['size', 'type'] : prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified']
   const [drag, setDrag] = createSignal<{ col: Col; w: number } | null>(null)
   const width = (c: Col) => (!wide() ? NARROW_SIZE_W : drag()?.col === c ? drag()!.w : prefs.colWidths[c])
-  const tracks = () => `${CHECK_W}px minmax(${NAME_MIN}px, 1fr) ${where() ? `${WHERE_W}px ` : ''}${cols().map((c) => `${width(c)}px`).join(' ')}`
-  const minWidth = () => CHECK_W + NAME_MIN + (where() ? WHERE_W : 0) + cols().reduce((s, c) => s + width(c), 0)
+  const tracks = () => `${checkW()}px minmax(${NAME_MIN}px, 1fr) ${where() ? `${WHERE_W}px ` : ''}${cols().map((c) => `${width(c)}px`).join(' ')}`
+  const minWidth = () => checkW() + NAME_MIN + (where() ? WHERE_W : 0) + cols().reduce((s, c) => s + width(c), 0)
 
   const startResize = (c: Col, e: PointerEvent & { currentTarget: HTMLElement }) => {
     e.preventDefault()
@@ -248,7 +253,7 @@ export function FileTable(props: FileViewProps) {
         class="ft-body"
         count={props.objs.length}
         rowHeight={rh()}
-        stickyTop={HEAD_H}
+        stickyTop={headH()}
         before={props.before}
         wrap={grid}
         after={
@@ -269,7 +274,7 @@ export function FileTable(props: FileViewProps) {
             },
             metrics: () => {
               const h = box.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0
-              return { page: Math.max(1, Math.floor((h - HEAD_H) / rh()) - 1) }
+              return { page: Math.max(1, Math.floor((h - headH()) / rh()) - 1) }
             },
             focus: ev.focus,
           })

@@ -120,12 +120,16 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
       },
     }
   }
-  const sheet = (e: MouseEvent) =>
-    openSheet(
-      groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(sheetItem), viewItems({ dates: false })),
-      t('tool.more'),
-      e.currentTarget as HTMLElement,
-    )
+  const openToolbarMenu = (e: MouseEvent, items: MenuItem[], label: string) =>
+    narrow() ? openSheet(items, label, e.currentTarget as HTMLElement) : openMenuFrom(e, items)
+  const sheet = (e: MouseEvent) => {
+    const hasSel = selectedObjs().length > 0
+    const folderIds: ActionId[] = ['refresh', 'selectAll', 'paste', 'removeEmptyDirs']
+    const items = hasSel
+      ? groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(sheetItem), viewItems({ dates: false }))
+      : groups(viewItems({ dates: false, rows: false }), folderIds.filter((id) => visible(id) && isLive(id)).map(sheetItem))
+    openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
+  }
   const hasMore = () => overflow().length > 0 || MORE.some(visible)
 
   return (
@@ -139,7 +143,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           aria-haspopup="menu"
           disabled={!live('upload')}
           onMouseDown={keepFocus}
-          onClick={(e) => openMenuFrom(e, uploadMenu(buildCtx(props.open, 'blank')))}
+          onClick={(e) => openToolbarMenu(e, uploadMenu(buildCtx(props.open, 'blank')), t('tool.upload'))}
         >
           {t('tool.upload')}
         </Button>
@@ -151,7 +155,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
           aria-haspopup="menu"
           disabled={!live('mkdir') && !live('newFile') && !live('offlineDownload')}
           onMouseDown={keepFocus}
-          onClick={(e) => openMenuFrom(e, menuItems(['mkdir', 'newFile', 'offlineDownload'], buildCtx(props.open, 'blank'), true))}
+          onClick={(e) => openToolbarMenu(e, menuItems(['mkdir', 'newFile', 'offlineDownload'], buildCtx(props.open, 'blank'), true), t('tool.new'))}
         >
           {t('tool.new')}
         </Button>

@@ -80,3 +80,13 @@
 .vw-card a.btn {
   text-decoration: none;
 }
+@media (pointer: coarse) {
+  .vw-note {
+    bottom: 84px;
+  }
+  .vw-note button {
+    min-height: 36px;
+    padding: 0 8px;
+    margin: -6px -4px -6px 0;
+  }
+}

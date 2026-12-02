@@ -1,11 +1,29 @@
 import { createSignal, onCleanup } from 'solid-js'
 import { createLongPress } from '~/lib/longpress'
+import { narrow } from '~/state/viewport'
 
 /**
  * Touch multi-select mode (spec §8.4: 长按进入多选模式): check boxes stay visible and taps toggle instead of opening. It
  * lives at module level so switching between list and grid keeps it; it ends when the selection empties.
  */
 export const [touchSelecting, setTouchSelecting] = createSignal(false)
+
+/** Last seen pointerType from pointerdown; used as fallback when contextmenu omits pointerType (iOS/Firefox/WeChat). */
+let lastPointer: string | null = null
+export function recordPointer(e: PointerEvent): void {
+  if (e.pointerType) lastPointer = e.pointerType
+}
+export const isCoarsePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+/** Touch always uses touch rules; pen follows touch rules on narrow or coarse-pointer screens. */
+export const isTouchPointer = (p: string | null | undefined): boolean =>
+  p === 'touch' || (p === 'pen' && (narrow() || isCoarsePointer()))
+/** Whether a contextmenu event originated from touch (handles browsers where e.pointerType is empty). */
+export function isTouchContextMenu(e: MouseEvent): boolean {
+  const p = (e as PointerEvent).pointerType
+  if (p) return isTouchPointer(p)
+  if (lastPointer) return isTouchPointer(lastPointer)
+  return isCoarsePointer()
+}
 
 /**
  * Long-press tracking for the items of one list view: `start` on a touch press of an item; `onLong(name)` runs after
@@ -61,7 +79,7 @@ export function createTouchPress(onLong: (name: string) => void) {
         lp.fire()
         return true
       }
-      return (e as PointerEvent).pointerType === 'touch'
+      return isTouchContextMenu(e)
     },
     /** True once after a long press fired: the click some browsers send when the finger lifts is not a tap. */
     takeClick(): boolean {
@@ -94,7 +112,8 @@ export function secondTap(t: number): boolean {
 export function tapOpened(t: number): void {
   openedAt = t
 }
-/** Forgets the last opening tap (tests start afresh). */
+/** Forgets the last opening tap and recorded pointer (tests start afresh). */
 export function forgetTaps(): void {
   openedAt = Number.NEGATIVE_INFINITY
+  lastPointer = null
 }

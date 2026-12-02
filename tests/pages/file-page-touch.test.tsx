@@ -110,6 +110,15 @@ describe('the selection bar and the blank-area sheet (spec §8.4)', () => {
     expect(labels()).not.toContain('显示创建日期')
   })
 
+  it('a blank-area contextmenu with empty pointerType after touch pointerdown still opens a sheet (iOS/Firefox/WeChat)', async () => {
+    await page()
+    const body = document.querySelector('.ft-body')!
+    fireEvent.pointerDown(body, touch)
+    const ev = createEvent.contextMenu(body)
+    fireEvent(body, ev)
+    expect(screen.getByRole('menu').classList.contains('sheet')).toBe(true)
+  })
+
   it('a right click there on the desktop keeps the anchored menu with the date column switch', async () => {
     await page(false)
     fireEvent.contextMenu(document.querySelector('.ft-body')!)
@@ -144,8 +153,17 @@ describe('menus and the page underneath on touch', () => {
     expect(document.querySelector('.vw')).toBeNull()
   })
 
-  it('the tap that dismisses the 新增 dropdown does not also open the row under it', async () => {
+  it('新增 opens a sheet on narrow screens whose scrim dismisses without opening a row; on wide touch an outside tap dismisses the dropdown', async () => {
     await page()
+    fireEvent.click(screen.getByRole('button', { name: '新增' }))
+    expect(screen.getByRole('menu').classList.contains('sheet')).toBe(true)
+    fireEvent.click(document.querySelector('.sheet-scrim')!)
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(location.pathname).toBe('/a')
+    expect(selected()).toEqual([])
+    cleanup()
+    initViewport(undefined)
+    await page(false)
     fireEvent.click(screen.getByRole('button', { name: '新增' }))
     expect(screen.getByRole('menu').classList.contains('sheet')).toBe(false)
     tap(row('x.txt'))

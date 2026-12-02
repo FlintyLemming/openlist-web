@@ -30,3 +30,8 @@
   padding: 8px 14px;
   color: var(--t3);
 }
+@media (pointer: coarse) {
+  .rm-bar {
+    height: 40px;
+  }
+}

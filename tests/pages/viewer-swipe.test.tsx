@@ -68,12 +68,13 @@ describe('noSwipe: touches that belong to something else', () => {
     expect(noSwipe(s.querySelector('audio')!, { clientY: 0 }, s)).toBe(true)
   })
 
-  it("a video's control band at the bottom, not its picture", () => {
+  it("a video's top and bottom 80px control bands block swipe, not its middle picture", () => {
     const s = stage()
     s.innerHTML = '<video controls></video>'
     const v = s.querySelector('video')!
     vi.spyOn(v, 'getBoundingClientRect').mockReturnValue({ top: 0, bottom: 500, left: 0, right: 300, width: 300, height: 500 } as DOMRect)
-    expect(noSwipe(v, { clientY: 480 }, s)).toBe(true)
+    expect(noSwipe(v, { clientY: 40 }, s)).toBe(true)
+    expect(noSwipe(v, { clientY: 430 }, s)).toBe(true)
     expect(noSwipe(v, { clientY: 200 }, s)).toBe(false)
   })
 
@@ -197,6 +198,18 @@ describe('Viewer swipe guards', () => {
     await waitFor(() => expect(onSwitch).toHaveBeenCalledWith('/a/c.bin'))
   })
 
+  it('a video in iOS webkitDisplayingFullscreen keeps its touches too', async () => {
+    const { onSwitch, stage } = await show(['a.bin', 'b.bin', 'c.bin'], 'b.bin')
+    const v = document.createElement('video')
+    Object.defineProperty(v, 'webkitDisplayingFullscreen', { configurable: true, value: true })
+    stage().append(v)
+    swipe(v, 300, 100)
+    await settle()
+    expect(onSwitch).not.toHaveBeenCalled()
+    Object.defineProperty(v, 'webkitDisplayingFullscreen', { configurable: true, value: false })
+    v.remove()
+  })
+
   it('a second finger pinches instead of starting a second drag; the finger left drags on, and no other pointer moves the image', async () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300)
@@ -237,7 +250,7 @@ describe('Viewer swipe guards', () => {
 
 describe('Viewer bar on a phone', () => {
   const bar = () => within(document.querySelector<HTMLElement>('.vw-bar')!) // the "no preview" card has its own buttons
-  it('keeps its room for the name: 复制直链 and 下载 move into ⋯', async () => {
+  it('keeps its room for the name: 复制直链 and 下载 move into ⋯ as a bottom sheet, and TextView moves encoding there too', async () => {
     useNarrow()
     await show(['a.bin', 'b.bin'], 'a.bin')
     await waitFor(() => expect(screen.getByRole('button', { name: '更多' })).toBeTruthy())
@@ -245,7 +258,17 @@ describe('Viewer bar on a phone', () => {
     expect(bar().queryByRole('button', { name: '下载' })).toBeNull()
     await waitFor(() => expect(document.querySelector('.vw-wait')).toBeNull()) // the file's data is in
     fireEvent.click(screen.getByRole('button', { name: '更多' }))
+    expect(screen.getByRole('menu').classList.contains('sheet')).toBe(true)
     expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual(['复制直链', '下载', '详细信息', '在新标签页打开'])
+
+    cleanup()
+    closeMenu()
+    await show(['a.txt', 'b.txt'], 'a.txt')
+    await screen.findByRole('textbox')
+    expect(bar().queryByRole('combobox', { name: '编码' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '更多' }))
+    expect(screen.getByRole('menu').classList.contains('sheet')).toBe(true)
+    expect(screen.getAllByRole('menuitemradio').map((m) => m.textContent)).toContain('编码: UTF-8')
   })
 
   it('a desktop bar keeps both buttons and its short menu', async () => {

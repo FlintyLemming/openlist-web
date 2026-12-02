@@ -31,7 +31,7 @@ import { SearchResults } from './SearchResults'
 import { SelectBar } from './SelectBar'
 import { StatusBar } from './StatusBar'
 import { Toolbar } from './Toolbar'
-import { setTouchSelecting, touchSelecting } from './touch'
+import { isTouchContextMenu, setTouchSelecting, touchSelecting } from './touch'
 import { TreePane } from './TreePane'
 import { DropZone } from './upload/DropZone'
 import type { FileViewApi, FileViewProps } from './view'
@@ -118,8 +118,8 @@ export function FilePage() {
       if (!sel().selected.has(o.name)) dispatchSel({ t: 'click', name: o.name })
     } else dispatchSel({ t: 'clear' })
     const items = contextMenu(buildCtx(open))
-    // A touch long press on the blank area (Android) gets the bottom sheet, as touch menus do (spec §8.4).
-    if (items.length && (e as PointerEvent).pointerType === 'touch') openSheet(items)
+    // A touch long press on the blank area gets the bottom sheet, as touch menus do (spec §8.4).
+    if (items.length && !at && isTouchContextMenu(e)) openSheet(items)
     else if (items.length) openMenu(at ?? { x: e.clientX, y: e.clientY }, items, { keyboard: !!at })
   }
 
@@ -238,7 +238,7 @@ export function FilePage() {
               {failCard(`${t('files.load_failed')}: ${(dir.state() as { message: string }).message}`, () => void dir.retry())}
             </Match>
             <Match when={searching()}>
-              <SearchResults view={viewProps} />
+              <SearchResults view={viewProps} q={q()} onExit={() => navigate(path())} />
             </Match>
             <Match when={dir.state().kind === 'loading'}>
               <div class="fp-center"><Spinner /></div>

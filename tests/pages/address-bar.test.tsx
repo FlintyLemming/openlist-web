@@ -1,9 +1,19 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AddressBar } from '~/pages/files/AddressBar'
+import { PasswordPrompt } from '~/pages/files/PasswordPrompt'
+import { SearchBox } from '~/pages/files/SearchBox'
+import { SearchResults } from '~/pages/files/SearchResults'
+import { emptySel } from '~/lib/selection'
 import { initRouter } from '~/state/router'
+import { setFilterText } from '~/state/search'
 import { initViewport } from '~/state/viewport'
 import { useNarrow } from '../viewport'
+
+vi.mock('~/state/session', async (orig) => ({
+  ...(await orig<object>()),
+  setting: (k: string) => (k === 'search_index' ? 'database' : ''),
+}))
 
 beforeEach(() => {
   history.replaceState(null, '', '/a/b/c')
@@ -11,6 +21,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  setFilterText('')
   initViewport(undefined)
 })
 
@@ -85,5 +96,65 @@ describe('AddressBar on a phone (spec §15)', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     expect(go).toHaveBeenLastCalledWith('/other')
     expect(location.pathname).toBe('/a/b/c')
+  })
+
+  it('exits search mode when committing the current path', () => {
+    history.replaceState(null, '', '/a/b/c?q=hello')
+    initRouter('/')
+    useNarrow()
+    mount('/a/b/c')
+    fireEvent.click(tap())
+    const input = screen.getByRole('textbox', { name: '路径' }) as HTMLInputElement
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(location.search).toBe('')
+  })
+})
+
+describe('SearchBox, SearchResults and PasswordPrompt on mobile', () => {
+  it('shows a clear button, triggers search on pointerDown of the option button, and exits search on empty Enter', () => {
+    render(() => <SearchBox path="/a" q="" />)
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    expect(screen.queryByRole('button', { name: '清除搜索' })).toBeNull()
+    fireEvent.focus(input)
+    fireEvent.input(input, { target: { value: 'foo' } })
+    expect(screen.getByRole('button', { name: '清除搜索' })).toBeTruthy()
+    const opt = screen.getByRole('option')
+    expect(opt.tagName).toBe('BUTTON')
+    fireEvent.pointerDown(opt)
+    expect(location.pathname).toBe('/a')
+    expect(location.search).toBe('?q=foo')
+
+    cleanup()
+    render(() => <SearchBox path="/a" q="foo" />)
+    const input2 = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.input(input2, { target: { value: '' } })
+    fireEvent.keyDown(input2, { key: 'Enter' })
+    expect(location.search).toBe('')
+  })
+
+  it('SearchResults renders a narrow banner with an exit button', () => {
+    useNarrow()
+    const onExit = vi.fn()
+    render(() => (
+      <SearchResults
+        q="aurora"
+        onExit={onExit}
+        view={{ objs: [], sel: emptySel, dispatch: vi.fn(), hrefOf: () => '#', onOpen: vi.fn() }}
+      />
+    ))
+    expect(screen.getByText('搜索“aurora”')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: '退出搜索' }))
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it('PasswordPrompt includes placeholder and clears old error when re-typing', async () => {
+    const onSubmit = vi.fn(async () => {})
+    render(() => <PasswordPrompt onSubmit={onSubmit} />)
+    const input = screen.getByPlaceholderText('密码') as HTMLInputElement
+    fireEvent.input(input, { target: { value: 'wrong' } })
+    fireEvent.submit(input.closest('form')!)
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    fireEvent.input(input, { target: { value: '1' } })
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

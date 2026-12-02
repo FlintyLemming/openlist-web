@@ -13,7 +13,7 @@ import { narrow } from '~/state/viewport'
 import { Spinner } from '~/ui/Feedback'
 import { Select } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
-import { openMenuFrom } from '~/ui/Menu'
+import { openMenuFrom, openSheet, type MenuItem } from '~/ui/Menu'
 import { attachSwipe } from './gestures'
 import { inField, inMedia, viewerKey } from './keys'
 import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from './kind'
@@ -100,6 +100,7 @@ export function Viewer(props: ViewerProps) {
 
   let guard: LeaveGuard | null = null
   let viewKey: ((e: KeyboardEvent, typing: boolean) => boolean) | null = null
+  let viewMore: (() => MenuItem[]) | null = null
   const canLeave: LeaveGuard = () => (guard ? guard() : true)
   const leave = async () => {
     const ok = canLeave()
@@ -167,7 +168,7 @@ export function Viewer(props: ViewerProps) {
     playNext = ''
     return buildViewCtx({
       source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
-      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), iframes: iframes(),
+      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn), iframes: iframes(),
       showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
     })
   }
@@ -182,12 +183,16 @@ export function Viewer(props: ViewerProps) {
     // The details dialog is its own root and outlives the viewer (Back closes both): it gets plain values.
     const dirNow = folder()
     const tabHref = frameSrc() ?? (s.href ? s.href(props.path) : hrefFor(appConfig.basePath, props.path))
-    openMenuFrom(e, [
+    const extraItems = viewMore?.() ?? []
+    const items: MenuItem[] = [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
       ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
       ...(d && s.details ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
       { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(tabHref, '_blank', 'noopener') },
-    ])
+      ...(extraItems.length ? [{ separator: true } as const, ...extraItems] : []),
+    ]
+    if (narrow()) openSheet(items, t('tool.more'), e.currentTarget)
+    else openMenuFrom(e, items)
   }
   const selectOpts = () => [
     ...(kind() === 'iframe' ? [] : [{ value: BUILTIN, label: t('viewer.builtin') }]),

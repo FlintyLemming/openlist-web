@@ -7,6 +7,8 @@ import { FileGrid } from '~/pages/files/FileGrid'
 import { FileTable } from '~/pages/files/FileTable'
 import { forgetTaps, setTouchSelecting, touchSelecting } from '~/pages/files/touch'
 import type { FileViewProps } from '~/pages/files/view'
+import { initViewport } from '~/state/viewport'
+import { useNarrow } from '../viewport'
 
 const mk = (name: string): Obj => ({ name, size: 2048, is_dir: false, modified: '', created: '', sign: '', thumb: '', type: 0 })
 
@@ -48,6 +50,7 @@ afterEach(() => {
   cleanup()
   setTouchSelecting(false)
   forgetTaps() // each test starts without a double tap in progress
+  initViewport(undefined)
   vi.useRealTimers()
   vi.restoreAllMocks()
 })
@@ -257,5 +260,17 @@ describe('touch on the grid', () => {
     fireEvent(item('b'), ev)
     expect(ev.defaultPrevented).toBe(true)
     expect(onContextMenu).toHaveBeenCalledWith(ev, expect.objectContaining({ name: 'b' }))
+  })
+
+  it('fills 3 equal columns on narrow screens and scales row height dynamically; pen opens on narrow', () => {
+    useNarrow()
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(390)
+    const { root, item, onOpen } = mount(FileGrid)
+    expect(root().style.getPropertyValue('--fg-cols')).toBe('3')
+    expect(parseInt(root().style.getPropertyValue('--fg-rh'), 10)).toBeGreaterThanOrEqual(130)
+    fireEvent.pointerDown(item('a'), { pointerType: 'pen', pointerId: 4, clientX: 5, clientY: 5 })
+    fireEvent.pointerUp(item('a'), { pointerType: 'pen', pointerId: 4, clientX: 5, clientY: 5 })
+    fireEvent.click(item('a'))
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'a' }))
   })
 })

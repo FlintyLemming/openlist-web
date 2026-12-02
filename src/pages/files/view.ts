@@ -3,7 +3,7 @@ import type { Obj } from '~/api/types'
 import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
 import type { SortState } from '~/lib/sort'
 import type { KeyView } from './keyboard'
-import { createTouchPress, secondTap, setTouchSelecting, tapOpened, touchSelecting } from './touch'
+import { createTouchPress, isTouchPointer, recordPointer, secondTap, setTouchSelecting, tapOpened, touchSelecting } from './touch'
 
 /** What FileTable and FileGrid take: the listing in display order plus selection plumbing. */
 export interface FileViewProps {
@@ -92,7 +92,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
   let pointer = 'mouse'
   const touched = (e: MouseEvent) => {
     const p = (e as PointerEvent).pointerType
-    return p ? p === 'touch' : pointer === 'touch'
+    return isTouchPointer(p || pointer)
   }
   /** The mode follows the selection: set after every change it makes, and off once nothing is selected. */
   const toggle = (name: string) => {
@@ -150,7 +150,8 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
     onPointerDown(e: PointerEvent) {
       pointer = e.pointerType || 'mouse'
-      if (pointer !== 'touch') press.reset()
+      recordPointer(e)
+      if (!isTouchPointer(pointer)) press.reset()
       if (!pressing) {
         pressing = true
         window.addEventListener('pointerup', pressOver, true)
@@ -178,7 +179,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
 
   const itemEvents = (o: () => Obj) => ({
     onPointerDown(e: PointerEvent) {
-      if (e.pointerType === 'touch') press.start(e, o().name)
+      if (isTouchPointer(e.pointerType)) press.start(e, o().name)
     },
     onMouseDown(e: MouseEvent) {
       if (e.button === 1) return // middle click opens the link in a new tab

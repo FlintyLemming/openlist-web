@@ -90,4 +90,27 @@ describe('pinch zoom on a touch screen', () => {
     fireEvent.pointerMove(pane, { pointerId: 10, pointerType: 'mouse', button: 0, clientX: 300, clientY: 100 })
     expect(scale()).toBe(s)
   })
+
+  it('single-finger double-tap toggles between 1:1 and fitted, and window blur clears stale touches', async () => {
+    const { pane, scale } = await photo()
+    expect(scale()).toBeCloseTo(0.125, 3)
+    fireEvent.pointerDown(pane, finger(1, 180, 250))
+    fireEvent.pointerUp(pane, finger(1, 180, 250))
+    fireEvent.pointerDown(pane, finger(2, 185, 252))
+    fireEvent.pointerUp(pane, finger(2, 185, 252))
+    expect(scale()).toBeCloseTo(1, 3)
+    fireEvent.pointerDown(pane, finger(3, 180, 250))
+    fireEvent.pointerUp(pane, finger(3, 180, 250))
+    fireEvent.pointerDown(pane, finger(4, 182, 250))
+    fireEvent.pointerUp(pane, finger(4, 182, 250))
+    expect(scale()).toBeCloseTo(0.125, 3)
+
+    // A stale finger left down when the window blurs must not pair into a ghost pinch later.
+    fireEvent.pointerDown(pane, finger(5, 100, 250))
+    window.dispatchEvent(new Event('blur'))
+    fireEvent.pointerDown(pane, finger(6, 200, 250))
+    fireEvent.pointerMove(pane, finger(6, 350, 250))
+    expect(scale()).toBeCloseTo(0.125, 3)
+    fireEvent.pointerUp(pane, finger(6, 350, 250))
+  })
 })

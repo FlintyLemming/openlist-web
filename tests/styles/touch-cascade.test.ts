@@ -32,11 +32,16 @@ describe('check boxes in touch multi-select (spec §8.4: 长按进入多选模�
     expect(shown()).toEqual(['visible', 'visible'])
   })
 
-  it('outside the mode a mouse desktop shows them on hover only; a phone always', () => {
+  it('outside the mode a mouse desktop hides both until hover; a phone shows list rows only and hides tile corner boxes until selecting or checked', () => {
     load(desktop, ROWS(false))
     expect(shown()).toEqual(['hidden', 'hidden'])
     document.head.querySelectorAll('style').forEach((s) => s.remove())
     load(phone, ROWS(false))
+    expect(shown()).toEqual(['visible', 'hidden'])
+    document.getElementById('tile')!.setAttribute('checked', '')
+    expect(shown()).toEqual(['visible', 'visible'])
+    document.head.querySelectorAll('style').forEach((s) => s.remove())
+    load(phone, ROWS(true))
     expect(shown()).toEqual(['visible', 'visible'])
   })
 })

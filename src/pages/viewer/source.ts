@@ -6,6 +6,7 @@ import { copyLines, linkOf, saveLink } from '~/pages/files/fileOps'
 import type { LeaveGuard } from '~/pages/files/location'
 import { dir, storedPasswordFor } from '~/state/files'
 import { visibleObjs } from '~/state/selection'
+import type { MenuItem } from '~/ui/Menu'
 import { fetchBytes, type ViewCtx } from './context'
 import type { IframePreview } from './kind'
 
@@ -49,6 +50,7 @@ export interface BuildViewCtxOpts {
   tools: HTMLElement
   setGuard: (fn: LeaveGuard | null) => void
   onKey: (fn: ((e: KeyboardEvent, typing: boolean) => boolean) | null) => void
+  setMore?: (fn: (() => MenuItem[]) | null) => void
   iframes: IframePreview[]
   showIframe: (i: number) => void
   switchTo: (o: Obj, play?: boolean) => void
@@ -72,6 +74,7 @@ export function buildViewCtx(o: BuildViewCtxOpts): ViewCtx {
     copyLink: () => void copyLines([link]),
     setGuard: o.setGuard,
     onKey: o.onKey,
+    setMore: o.setMore,
     iframes: o.iframes,
     showIframe: o.showIframe,
     listing: () => source.listing(),

@@ -1,8 +1,9 @@
 import { createMemo, createSignal, For, type JSX, Show } from 'solid-js'
 import { t } from '~/i18n'
 import { lastSegments, normalizePath } from '~/lib/path'
-import { back, navigate } from '~/state/router'
+import { back, loc, navigate } from '~/state/router'
 import { prefs, setPref } from '~/state/prefs'
+import { setFilterText } from '~/state/search'
 import { narrow } from '~/state/viewport'
 import { IconButton } from '~/ui/Button'
 import { TextInput } from '~/ui/Field'
@@ -40,7 +41,11 @@ export function AddressBar(props: Props) {
   const pathOf = (i: number) => '/' + segs().slice(0, i + 1).join('/')
   const tail = createMemo(() => lastSegments(props.path, 2))
 
-  const nav = (p: string) => (props.go ? props.go(p) : navigate(p))
+  const nav = (p: string) => {
+    if (p === props.path) setFilterText('')
+    if (props.go) props.go(p)
+    else navigate(p)
+  }
   const rootName = () => props.rootLabel || t('files.root')
 
   const startEdit = () => {
@@ -50,7 +55,7 @@ export function AddressBar(props: Props) {
   const commit = () => {
     setEditing(false)
     const p = parseTypedPath(text())
-    if (p !== props.path) nav(p)
+    if (p !== props.path || loc().query.has('q')) nav(p)
   }
 
   const Crumbs = () => (

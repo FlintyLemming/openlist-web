@@ -1,8 +1,8 @@
 import { createSwipeTracker, type SwipeDir, type SwipePoint } from '~/lib/swipe'
 import { inField } from './keys'
 
-/** The height of a video's native control bar (seek bar, buttons); the same band the resume note keeps clear. */
-export const MEDIA_BAR_PX = 64
+/** The safe band at top and bottom of a video's native controls (seek bar, overlay buttons). */
+export const MEDIA_BAR_PX = 80
 
 /** True when an element between `target` and `stage` scrolls sideways (a wide table or code block in a document). */
 function scrollsAcross(target: Element, stage: Element): boolean {
@@ -30,14 +30,22 @@ function keepsTouch(target: Element): boolean {
 export function noSwipe(target: Element, at: { clientY: number }, stage: Element): boolean {
   if (keepsTouch(target) || target.closest('.vw-img.grab, audio')) return true
   const video = target.closest('video')
-  if (video && at.clientY > video.getBoundingClientRect().bottom - MEDIA_BAR_PX) return true
+  if (video) {
+    const r = video.getBoundingClientRect()
+    if (at.clientY < r.top + MEDIA_BAR_PX || at.clientY > r.bottom - MEDIA_BAR_PX) return true
+  }
   return scrollsAcross(target, stage)
 }
 
 /** The page itself is pinch-zoomed: one finger pans it. */
 const pageZoomed = () => (window.visualViewport?.scale ?? 1) > 1.01
-/** A video in native fullscreen (Android Chrome) still passes its touches up here: a switch would replace it and leave fullscreen. */
-const fullscreen = () => !!document.fullscreenElement
+/** A video in native fullscreen (Android Chrome or iOS Safari) still passes its touches up here. */
+const fullscreen = (target?: EventTarget | null) => {
+  if (document.fullscreenElement) return true
+  const el = target instanceof Element ? target.closest('video') : null
+  const v = (el ?? document.querySelector('.vw video')) as (HTMLVideoElement & { webkitDisplayingFullscreen?: boolean }) | null
+  return !!v?.webkitDisplayingFullscreen
+}
 
 /**
  * Left and right swipes on `el` (spec §15: hand-written touch handling, 60px). Passive Touch Events: scrolling, pinching
@@ -51,7 +59,7 @@ export function attachSwipe(el: HTMLElement, onSwipe: (d: SwipeDir) => void): ()
   }
   const start = (e: TouchEvent) => {
     const p = point(e)
-    if (p) tr.start(p, e.touches.length, pageZoomed() || fullscreen() || noSwipe(e.target as Element, { clientY: p.y }, el))
+    if (p) tr.start(p, e.touches.length, pageZoomed() || fullscreen(e.target) || noSwipe(e.target as Element, { clientY: p.y }, el))
   }
   const end = (e: TouchEvent) => {
     const p = point(e)

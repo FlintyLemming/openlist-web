@@ -4,6 +4,7 @@ import { appConfig } from '~/config'
 import { proxyUrl } from '~/lib/links'
 import type { LeaveGuard } from '~/pages/files/location'
 import { me, token } from '~/state/session'
+import type { MenuItem } from '~/ui/Menu'
 import type { IframePreview } from './kind'
 
 export { HttpError }
@@ -29,6 +30,8 @@ export interface ViewCtx {
   setGuard(fn: LeaveGuard | null): void
   /** Sees keys pressed in the viewer before its own ←, →, Esc; returns true when it handled one. */
   onKey(fn: ((e: KeyboardEvent, typing: boolean) => boolean) | null): void
+  /** Extra items appended to the viewer's ⋯ menu / bottom sheet (e.g. text encoding on narrow screens). */
+  setMore?(fn: (() => MenuItem[]) | null): void
   iframes: IframePreview[]
   showIframe(i: number): void
   /** The files of the list underneath, in its order (folders included), for views that move on by themselves. */

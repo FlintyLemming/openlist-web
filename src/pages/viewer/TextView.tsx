@@ -6,6 +6,7 @@ import { formatSize } from '~/lib/format'
 import { failed, refreshDirs } from '~/pages/files/ops'
 import { storedPasswordFor } from '~/state/files'
 import { setUnsavedWork } from '~/state/session'
+import { narrow } from '~/state/viewport'
 import { Button } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { Spinner } from '~/ui/Feedback'
@@ -108,11 +109,24 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
       return ok
     })
   })
+  ctx.setMore?.(() =>
+    narrow() && agreed() && status() !== 'failed'
+      ? ENCODINGS.map((enc) => ({
+          id: `enc-${enc.value}`,
+          label: `${t('viewer.encoding')}: ${enc.label}`,
+          checked: encoding() === enc.value,
+          radio: true,
+          disabled: status() !== 'ready',
+          onSelect: () => void reread(enc.value),
+        }))
+      : [],
+  )
   // A session that ends meanwhile must not take the edits with it (a 401 keeps the page while this is set).
   createEffect(() => setUnsavedWork(dirty()))
   onCleanup(() => {
     ctx.onKey(null)
     ctx.setGuard(null)
+    ctx.setMore?.(null)
     setUnsavedWork(false)
   })
   // Reloading or closing the tab with unsaved edits asks first.
@@ -147,9 +161,11 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
               onClick={() => setEditing(!editing())}
             />
           </Show>
-          <span class="vw-enc" title={t('viewer.encoding')}>
-            <Select aria-label={t('viewer.encoding')} value={encoding()} options={ENCODINGS.map((e) => ({ value: e.value, label: e.label }))} disabled={status() !== 'ready'} onChange={(v) => void reread(v)} />
-          </span>
+          <Show when={!narrow()}>
+            <span class="vw-enc" title={t('viewer.encoding')}>
+              <Select aria-label={t('viewer.encoding')} value={encoding()} options={ENCODINGS.map((e) => ({ value: e.value, label: e.label }))} disabled={status() !== 'ready'} onChange={(v) => void reread(v)} />
+            </span>
+          </Show>
           <Show when={ctx.writable() && editing()}>
             <ToolButton icon="check" label={t('viewer.save')} text disabled={!dirty() || busy()} onClick={() => void save()} />
           </Show>

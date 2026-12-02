@@ -1,6 +1,7 @@
 import { createEffect, createSelector, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
+import { narrow } from '~/state/viewport'
 import { FileIcon } from '~/ui/FileIcon'
 import { VirtualList, type VirtualListApi } from '~/ui/VirtualList'
 import { touchSelecting } from './touch'
@@ -9,10 +10,12 @@ import { createViewEvents, observeNearEnd, type FileViewProps } from './view'
 const TILE_W = 120
 const GAP = 8
 const PAD = 12
-/** A 132px tile plus the gap above it. */
-const ROW_H = 140
+/** Two lines of label (2×17px) plus its 6px top margin. */
+const LABEL_H = 40
+/** Fallback row height before the container width is measured. */
+const DEFAULT_ROW_H = 140
 
-/** Thumbnail view (spec §8.3): fixed 120×132 tiles, virtualized by row; same selection rules as the table. */
+/** Thumbnail view (spec §8.3): full-width responsive grid (3 columns on narrow screens), virtualized by row. */
 export function FileGrid(props: FileViewProps) {
   let root!: HTMLDivElement
   let box!: HTMLDivElement
@@ -22,7 +25,21 @@ export function FileGrid(props: FileViewProps) {
   const ev = createViewEvents(props, () => root, '.fg-tile')
   const isCursor = createSelector(() => props.sel.cursor)
   const [width, setWidth] = createSignal(0)
-  const cols = () => Math.max(1, Math.floor((width() - 2 * PAD + GAP) / (TILE_W + GAP)))
+  const cols = () => {
+    const w = width()
+    if (narrow() || w < 768) return 3
+    return Math.max(3, Math.floor((w - 2 * PAD + GAP) / (TILE_W + GAP)))
+  }
+  const rowHeight = () => {
+    const w = width()
+    if (w <= 0) return DEFAULT_ROW_H
+    const c = cols()
+    const tileW = Math.max(60, (w - 2 * PAD - GAP * (c - 1)) / c)
+    const padX = narrow() ? 8 : 12
+    const padY = narrow() ? 10 : 12
+    const thumbH = Math.max(40, ((tileW - padX) * 3) / 4)
+    return Math.ceil(thumbH + LABEL_H + padY) + GAP
+  }
   const rows = () => Math.ceil(props.objs.length / cols())
   const rowItems = (r: number) => {
     const c = cols()
@@ -72,7 +89,7 @@ export function FileGrid(props: FileViewProps) {
     const cb = props.onNearEnd
     if (!cb) return
     void props.objs // re-observe on every change so the next report is fresh, never a stale "still near"
-    onCleanup(observeNearEnd(box.querySelector('.fg-body')!, end, 5 * ROW_H, cb))
+    onCleanup(observeNearEnd(box.querySelector('.fg-body')!, end, 5 * rowHeight(), cb))
   })
 
   const cursorAt = () => ev.indexOf(props.sel.cursor)
@@ -90,7 +107,7 @@ export function FileGrid(props: FileViewProps) {
     reveal(cursorAt())
     props.ref?.({
       reveal: (name) => reveal(ev.indexOf(name)),
-      metrics: () => ({ cols: cols(), page: cols() * Math.max(1, Math.floor(body!.clientHeight / ROW_H) - 1) }),
+      metrics: () => ({ cols: cols(), page: cols() * Math.max(1, Math.floor(body!.clientHeight / rowHeight()) - 1) }),
       focus: ev.focus,
     })
   }
@@ -107,6 +124,7 @@ export function FileGrid(props: FileViewProps) {
       aria-rowcount={rows()}
       aria-activedescendant={cursorAt() >= 0 ? `${uid}-${cursorAt()}` : undefined}
       tabindex="0"
+      style={{ '--fg-cols': String(cols()), '--fg-rh': `${rowHeight()}px` }}
       onKeyDown={ev.gridEvents.onKeyDown}
       onFocus={ev.gridEvents.onFocus}
     >
@@ -127,7 +145,7 @@ export function FileGrid(props: FileViewProps) {
       <VirtualList
         class="fg-body"
         count={rows()}
-        rowHeight={ROW_H}
+        rowHeight={rowHeight()}
         before={props.before}
         wrap={grid}
         after={

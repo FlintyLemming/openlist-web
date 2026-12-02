@@ -10,6 +10,7 @@ import { FolderTree, treeHas } from '~/ui/FolderTree'
 import { openMenu, openSheet } from '~/ui/Menu'
 import { buildCtx, contextMenu } from './menus'
 import { useRootIcons } from './rootIcons'
+import { isTouchContextMenu, recordPointer } from './touch'
 
 type Props = { current: string; onSelect: (path: string) => void; drawer: boolean; onDrawer: (open: boolean) => void }
 
@@ -71,7 +72,7 @@ export function TreePane(props: Props) {
     }
     const items = contextMenu(c, after)
     if (!items.length) return
-    if ((e as PointerEvent).pointerType === 'touch') openSheet(items)
+    if (isTouchContextMenu(e)) openSheet(items)
     else openMenu({ x: e.clientX, y: e.clientY }, items)
   }
 
@@ -84,7 +85,7 @@ export function TreePane(props: Props) {
   return (
     <>
       <Show when={!narrow() && !prefs.treeCollapsed}>
-        <aside class="side" style={{ width: `${treeW()}px` }}>
+        <aside class="side" style={{ width: `${treeW()}px` }} onPointerDown={recordPointer}>
           <FolderTree current={props.current} onSelect={(p) => props.onSelect(p)} rootIconFor={rootIconFor} onContextMenu={nodeMenu} />
         </aside>
         <div
@@ -102,16 +103,18 @@ export function TreePane(props: Props) {
       </Show>
       <Show when={narrow() && props.drawer}>
         <Drawer label={t('files.tree')} onClose={() => props.onDrawer(false)}>
-          <FolderTree
-            current={props.current}
-            onSelect={(p) => {
-              // Closed first: the focus is back on the menu button before the page moves on.
-              props.onDrawer(false)
-              props.onSelect(p)
-            }}
-            rootIconFor={rootIconFor}
-            onContextMenu={nodeMenu}
-          />
+          <div onPointerDown={recordPointer}>
+            <FolderTree
+              current={props.current}
+              onSelect={(p) => {
+                // Closed first: the focus is back on the menu button before the page moves on.
+                props.onDrawer(false)
+                props.onSelect(p)
+              }}
+              rootIconFor={rootIconFor}
+              onContextMenu={nodeMenu}
+            />
+          </div>
         </Drawer>
       </Show>
     </>

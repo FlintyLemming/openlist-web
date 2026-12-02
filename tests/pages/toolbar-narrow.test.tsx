@@ -59,16 +59,25 @@ describe('Toolbar on a phone (spec §15)', () => {
     expect(document.querySelector('.bar2 .vsep')).toBeNull()
   })
 
-  it('⋯ opens the rest as a bottom sheet: the selection actions, the folder actions, then the view', () => {
+  it('⋯ with nothing selected hides disabled selection actions and puts view, sort, refresh and selectAll first', () => {
     useNarrow()
     render(() => <Toolbar open={vi.fn()} />)
     expect(sheet()).toEqual([
-      '下载(off)', '重命名(off)', '复制到(off)', '移动到(off)', '删除(off)', '分享(off)', '|',
-      '解压(off)', '批量重命名(off)', '复制直链(off)', '删除空文件夹', '详细信息(off)', '|',
-      '全选', '刷新', '|',
-      '列表', '网格', '|', '紧凑行高', '标准行高', '宽松行高',
+      '列表', '网格', '|',
+      '按名称排序 ↑', '按大小排序', '按修改日期排序', '|',
+      '刷新', '全选', '删除空文件夹',
     ])
     expect(screen.getByRole('menu').getAttribute('aria-label')).toBe('更多')
+  })
+
+  it('上传 and 新增 open bottom sheets on narrow screens', () => {
+    useNarrow()
+    render(() => <Toolbar open={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: '上传' }))
+    expect(screen.getByRole('menu').classList.contains('sheet')).toBe(true)
+    closeMenu()
+    fireEvent.click(screen.getByRole('button', { name: '新增' }))
+    expect(screen.getByRole('menu').classList.contains('sheet')).toBe(true)
   })
 
   it('a selected file makes its actions live; 粘贴 appears once something was copied', () => {
