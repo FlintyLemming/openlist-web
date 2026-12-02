@@ -7,6 +7,7 @@ import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { reboot } from '~/shell/bootstate'
 import { hrefFor, loc } from '~/state/router'
 import { isGuest, me, resetAccount, setToken, setting, settingBool } from '~/state/session'
+import { narrow } from '~/state/viewport'
 import { Button } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { Checkbox, Switch, TextInput } from '~/ui/Field'
@@ -17,6 +18,7 @@ import { conditionalAvailable, passkeyLogin, passkeySupported } from './passkey'
 
 const USERNAME_KEY = 'olw.username'
 const apiOrigin = () => new URL(appConfig.apiBase, location.origin).origin
+const isCoarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 
 export function LoginPage() {
   const saved = readJSON<string>(USERNAME_KEY, '')
@@ -85,8 +87,12 @@ export function LoginPage() {
   }
   const sso = () => {
     const url = appConfig.apiBase + '/api/auth/sso?method=sso_get_token'
-    if (settingBool('sso_compatibility_mode')) location.href = url
-    else window.open(url, 'authPopup', 'width=500,height=600')
+    if (settingBool('sso_compatibility_mode') || narrow() || isCoarsePointer()) {
+      location.href = url
+      return
+    }
+    const popup = window.open(url, 'authPopup', 'width=500,height=600')
+    if (!popup) location.href = url
   }
 
   /**
@@ -124,6 +130,8 @@ export function LoginPage() {
     passkeyAbort?.abort()
   })
 
+  const allowAutoFocus = !isCoarsePointer()
+
   return (
     <AuthCard title={t('login.title')} siteTitle={setting('site_title') || 'OpenList'}>
       <form class="auth-form" onSubmit={submit}>
@@ -134,7 +142,7 @@ export function LoginPage() {
           aria-label={t('login.username')}
           autocomplete="username webauthn"
           name="username"
-          autofocus={saved === ''}
+          autofocus={allowAutoFocus && saved === ''}
         />
         <TextInput
           type="password"
@@ -144,7 +152,7 @@ export function LoginPage() {
           aria-label={t('login.password')}
           autocomplete="current-password"
           name="password"
-          autofocus={saved !== ''}
+          autofocus={allowAutoFocus && saved !== ''}
         />
         <Show when={needOtp()}>
           <TextInput

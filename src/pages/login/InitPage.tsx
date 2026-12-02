@@ -11,6 +11,8 @@ import { TextInput } from '~/ui/Field'
 import { AuthCard } from './AuthCard'
 import { hashPassword, interpretLogin } from './flow'
 
+const isCoarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
 export function InitPage() {
   const [siteTitle, setSiteTitle] = createSignal('OpenList')
   const [username, setUsername] = createSignal('admin')
@@ -23,10 +25,13 @@ export function InitPage() {
     if (bootInfo().initialized) navigate('/', { replace: true })
   })
 
+  const tooShort = () => password().length > 0 && password().length < 4
   const mismatch = () => confirm() !== '' && confirm() !== password()
+  const shortId = createUniqueId()
   const hintId = createUniqueId()
   // The backend hashes the plain password itself and rejects anything under 4 characters.
-const valid = () => !!username() && password().length >= 4 && password() === confirm()
+  const valid = () => !!username() && password().length >= 4 && password() === confirm()
+  const allowAutoFocus = !isCoarsePointer()
 
   const submit = async (e: Event) => {
     e.preventDefault()
@@ -65,9 +70,16 @@ const valid = () => !!username() && password().length >= 4 && password() === con
           onInput={setPassword}
           placeholder={t('init.password')}
           aria-label={t('init.password')}
+          aria-invalid={tooShort() ? 'true' : undefined}
+          aria-describedby={tooShort() ? shortId : undefined}
           autocomplete="new-password"
-          autofocus
+          autofocus={allowAutoFocus}
         />
+        <Show when={tooShort()}>
+          <div id={shortId} class="auth-hint auth-hint-error" role="alert">
+            {t('init.password') === '密码' ? '密码至少需要 4 个字符' : 'Password must be at least 4 characters'}
+          </div>
+        </Show>
         <TextInput
           type="password"
           value={confirm()}

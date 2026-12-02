@@ -12,7 +12,9 @@ import { GroupRowCells, LocalRowCells, TaskRowCells, type SpeedInfo } from './Ta
 import type { GroupRow, LocalRow, Row, TaskRow } from './rows'
 import type { Op } from './taskOps'
 
+const HEAD_H = 28
 const ROW_H = 28
+const NARROW_ROW_H = 44
 const ZERO_SPEED: SpeedInfo = { speed: 0, eta: null }
 const MODIFIERS = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'CapsLock'])
 
@@ -32,6 +34,8 @@ export interface TaskTableProps {
   sel: Sel
   expanded: ReadonlySet<string>
   admin: boolean
+  selecting?: boolean
+  onSelectingChange?: (v: boolean) => void
   speedOf: (key: string) => SpeedInfo
   localOf: (id: string) => UploadItem | undefined
   onSelect: (a: SelAction) => void
@@ -50,8 +54,14 @@ export function TaskTable(props: TaskTableProps) {
   let vl: VirtualListApi | undefined
   const uid = createUniqueId()
   const [kbd, setKbd] = createSignal(false)
-  const [selecting, setSelecting] = createSignal(false)
+  const [localSelecting, setLocalSelecting] = createSignal(false)
+  const selecting = () => (props.selecting !== undefined ? props.selecting : localSelecting())
+  const setSelecting = (v: boolean) => {
+    setLocalSelecting(v)
+    props.onSelectingChange?.(v)
+  }
   const isCursor = createSelector(() => props.sel.cursor)
+  const rowH = () => (narrow() ? NARROW_ROW_H : ROW_H)
 
   let pointer = 'mouse'
   const touched = (e: MouseEvent) => {
@@ -73,11 +83,11 @@ export function TaskTable(props: TaskTableProps) {
 
   const tracks = () =>
     narrow()
-      ? '32px minmax(120px, 1fr) 76px 96px'
+      ? '36px minmax(76px, 1fr) 92px 76px'
       : props.admin
         ? '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px 88px'
         : '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px'
-  const minW = () => (narrow() ? 324 : props.admin ? 902 : 814)
+  const minW = () => (narrow() ? 280 : props.admin ? 902 : 814)
   const cursorIdx = () => (props.sel.cursor ? props.rows.findIndex((v) => v.row.key === props.sel.cursor) : -1)
 
   const header = (
@@ -243,7 +253,7 @@ export function TaskTable(props: TaskTableProps) {
       aria-rowcount={props.rows.length + 1}
       aria-activedescendant={cursorIdx() >= 0 ? `${uid}-${cursorIdx()}` : undefined}
       tabindex="0"
-      style={{ '--ft-cols': tracks(), '--ft-min': `${minW()}px`, '--ft-rh': `${ROW_H}px` }}
+      style={{ '--ft-cols': tracks(), '--ft-min': `${minW()}px`, '--ft-rh': `${rowH()}px` }}
       onKeyDown={(e) => {
         if (e.target !== root) return
         if (!MODIFIERS.has(e.key)) setKbd(true)
@@ -270,8 +280,8 @@ export function TaskTable(props: TaskTableProps) {
       <VirtualList
         class="ft-body"
         count={props.rows.length}
-        rowHeight={ROW_H}
-        stickyTop={ROW_H}
+        rowHeight={rowH()}
+        stickyTop={HEAD_H}
         wrap={grid}
         renderRow={renderRow}
         ref={(api) => {
@@ -279,7 +289,7 @@ export function TaskTable(props: TaskTableProps) {
           props.ref?.({
             el: root,
             reveal: (key) => { const i = props.rows.findIndex((v) => v.row.key === key); if (i >= 0) vl?.scrollToIndex(i) },
-            page: () => Math.max(1, Math.floor(((box.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0) - ROW_H) / ROW_H) - 1),
+            page: () => Math.max(1, Math.floor(((box.querySelector<HTMLElement>('.ft-body')?.clientHeight ?? 0) - HEAD_H) / rowH()) - 1),
           })
         }}
       />

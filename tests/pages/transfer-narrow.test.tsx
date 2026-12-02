@@ -110,11 +110,14 @@ describe('TransferPage on a phone (< 768px)', () => {
     expect(visited).toEqual(['/@transfer', '/@transfer/offline', '/@transfer/upload', '/@transfer/copy', '/@transfer/decompress', '/@transfer/downloaders'])
   })
 
-  it('the table keeps 名称, 状态 and 进度', async () => {
-    render(() => <TransferPage sub="" />)
+  it('the table keeps 名称, 状态 and 进度 with 44px rows and minW <= 280px', async () => {
+    const { container } = render(() => <TransferPage sub="" />)
     await vi.advanceTimersByTimeAsync(0)
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim() ?? '')
     expect(heads).toEqual(['', '名称', '状态', '进度'])
+    const grid = container.querySelector<HTMLElement>('.ft.tt')!
+    expect(grid.style.getPropertyValue('--ft-rh')).toBe('44px')
+    expect(parseInt(grid.style.getPropertyValue('--ft-min'), 10)).toBeLessThanOrEqual(280)
   })
 
   it('the toolbar keeps 新增下载, the filter and ⋯', async () => {
@@ -161,10 +164,12 @@ describe('TransferPage on a phone (< 768px)', () => {
     const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')]
     const disabledLabels = items.filter((el) => el.getAttribute('aria-disabled') === 'true').map((el) => el.textContent?.trim())
     const enabledLabels = items.filter((el) => el.getAttribute('aria-disabled') !== 'true').map((el) => el.textContent?.trim())
+    expect(disabledLabels.join('\n')).toContain('archive.zip')
     expect(disabledLabels.join('\n')).toContain('2 KB')
     expect(disabledLabels.join('\n')).toContain('本地存储/下载')
     expect(disabledLabels.join('\n')).toContain('404 Not Found')
     expect(enabledLabels.slice(0, 3)).toEqual(['重试', '复制链接', '删除'])
+    expect(enabledLabels).toContain('复制错误信息')
   })
 
   it('uses English colon ": " instead of full-width "：" in the touch detail sheet when locale is en', async () => {
@@ -184,7 +189,37 @@ describe('TransferPage on a phone (< 768px)', () => {
     expect(disabledLabels.join('\n')).not.toContain('：')
   })
 
-  it('long-pressing a row enters touch multi-select where taps toggle until selection empties', async () => {
+  it('tapping a group row offers 展开分组 / 收起分组 in its bottom sheet', async () => {
+    mocks.taskList.mockImplementation(async (type: TaskType, which: 'undone' | 'done') => {
+      if (type === 'offline_download_transfer' && which === 'undone') {
+        return ok([
+          mk('t1', 1, 'transfer [](/tmp/12345678-1234-1234-1234-1234567890ab/album/a.mp3) to [/本地存储](/音乐/album)', { progress: 50, total_bytes: 1000 }),
+          mk('t2', 1, 'transfer [](/tmp/12345678-1234-1234-1234-1234567890ab/album/b.mp3) to [/本地存储](/音乐/album)', { progress: 20, total_bytes: 2000 }),
+        ])
+      }
+      return ok([])
+    })
+    const { container } = render(() => <TransferPage sub="" />)
+    await vi.advanceTimersByTimeAsync(0)
+    const groupRow = container.querySelector<HTMLElement>('.tt-row')!
+    expect(container.querySelectorAll('.tt-row')).toHaveLength(1)
+
+    fireEvent.pointerDown(groupRow, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(groupRow, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.click(groupRow)
+
+    fireEvent.click(screen.getByRole('menuitem', { name: '展开分组' }))
+    expect(container.querySelectorAll('.tt-row')).toHaveLength(3)
+
+    fireEvent.pointerDown(groupRow, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(groupRow, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
+    fireEvent.click(groupRow)
+
+    fireEvent.click(screen.getByRole('menuitem', { name: '收起分组' }))
+    expect(container.querySelectorAll('.tt-row')).toHaveLength(1)
+  })
+
+  it('long-pressing a row enters touch multi-select with SelectBar and × exits it', async () => {
     const { container } = render(() => <TransferPage sub="" />)
     await vi.advanceTimersByTimeAsync(0)
     const rows = [...container.querySelectorAll<HTMLElement>('.tt-row')]
@@ -197,14 +232,21 @@ describe('TransferPage on a phone (< 768px)', () => {
     expect(grid.classList.contains('selecting')).toBe(true)
     expect(rows[0]!.getAttribute('aria-selected')).toBe('true')
     expect(screen.queryByRole('menu')).toBeNull()
+    const bar = container.querySelector<HTMLElement>('.selbar')!
+    expect(bar).toBeTruthy()
+    expect(bar.textContent).toContain('已选择 1 个任务')
+    expect(container.querySelector('.stat')).toBeNull()
 
     fireEvent.pointerDown(rows[1]!, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
     fireEvent.pointerUp(rows[1]!, { pointerType: 'touch', pointerId: 1, clientX: 10, clientY: 10 })
     fireEvent.click(rows[1]!)
     expect(rows[1]!.getAttribute('aria-selected')).toBe('true')
+    expect(bar.textContent).toContain('已选择 2 个任务')
 
-    fireEvent.click(rows[0]!)
-    fireEvent.click(rows[1]!)
+    // × exits multi-select and restores status bar
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(grid.classList.contains('selecting')).toBe(false)
+    expect(container.querySelector('.selbar')).toBeNull()
+    expect(container.querySelector('.stat')).toBeTruthy()
   })
 })

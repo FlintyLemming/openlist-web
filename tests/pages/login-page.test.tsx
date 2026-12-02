@@ -14,6 +14,8 @@ import { Icon, type IconName } from '~/ui/Icon'
 import { initRouter, loc } from '~/state/router'
 import { setStoredPassword, storedPasswordFor } from '~/state/files'
 import { boot as boot_, isGuest, setToken, token } from '~/state/session'
+import { initViewport } from '~/state/viewport'
+import { useNarrow } from '../viewport'
 
 beforeEach(() => {
   localStorage.clear()
@@ -226,5 +228,52 @@ describe('a sign-in that cannot reach the server (T15 carry-over)', () => {
     expect('login.network_error' in zh).toBe(false)
     expect('login.network_error' in en).toBe(false)
     expect([zh['common.network_error'], en['common.network_error']]).toEqual(['无法连接到服务器', 'Can’t reach the server'])
+  })
+})
+
+describe('LoginPage and InitPage mobile behavior', () => {
+  afterEach(() => {
+    initViewport(undefined)
+    vi.unstubAllGlobals()
+  })
+
+  it('skips autofocus on coarse pointer devices for LoginPage and InitPage', () => {
+    vi.stubGlobal('matchMedia', vi.fn((q: string) => ({
+      matches: q.includes('pointer: coarse'),
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })))
+    const r1 = render(() => <LoginPage />)
+    expect(document.activeElement).not.toBe(screen.getByLabelText('用户名'))
+    r1.unmount()
+
+    render(() => <InitPage />)
+    expect(document.activeElement).not.toBe(screen.getByLabelText('密码'))
+  })
+
+  it('InitPage shows an inline length hint when password is 1-3 characters', () => {
+    render(() => <InitPage />)
+    const pwd = screen.getByLabelText('密码')
+    expect(screen.queryByText('密码至少需要 4 个字符')).toBeNull()
+    fireEvent.input(pwd, { target: { value: '123' } })
+    expect(screen.getByRole('alert').textContent).toContain('密码至少需要 4 个字符')
+    fireEvent.input(pwd, { target: { value: '1234' } })
+    expect(screen.queryByText('密码至少需要 4 个字符')).toBeNull()
+  })
+
+  it('uses same-page navigation for SSO on narrow viewports instead of window.open popup', async () => {
+    useNarrow()
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const p = new URL(url).pathname.replace(/^.*\/api/, '')
+      const data = p === '/public/settings' ? { sso_login_enabled: 'true', sso_login_platform: 'Github' } : p === '/public/init_status' ? { initialized: true } : null
+      return new Response(JSON.stringify(p === '/me' ? { code: 401, message: 'Guest user is disabled', data: null } : { code: 200, message: 'success', data }))
+    }))
+    setToken('')
+    await boot_()
+    render(() => <LoginPage />)
+    fireEvent.click(screen.getByRole('button', { name: '使用 GitHub 登录' }))
+    expect(openSpy).not.toHaveBeenCalled()
   })
 })

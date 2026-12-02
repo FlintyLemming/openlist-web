@@ -27,6 +27,7 @@
 
 .shr-inline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
@@ -140,6 +141,7 @@
 .shp-single {
   flex: 1;
   min-height: 0;
+  overflow: auto;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -148,6 +150,7 @@
 }
 .shp-card {
   width: min(400px, 100%);
+  margin: auto;
   padding: 28px 24px;
   display: flex;
   flex-direction: column;
@@ -190,5 +193,18 @@
   }
   .shp-card {
     padding: 22px 16px;
+  }
+}
+
+@media (width < 768px) and (pointer: coarse) {
+  .topbar-logo.shp-home {
+    min-width: 40px;
+    min-height: 40px;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .shp-card-acts .btn {
+    height: 38px;
+    min-height: 38px;
   }
 }

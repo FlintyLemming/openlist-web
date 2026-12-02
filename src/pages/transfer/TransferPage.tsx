@@ -18,8 +18,9 @@ import { Downloaders } from './Downloaders'
 import type { SpeedInfo } from './TaskCells'
 import { TaskTable, type TaskTableApi } from './TaskTable'
 import { TaskToolbar } from './TaskToolbar'
+import { t } from '~/i18n'
 import { TransferCatSelect, TransferSide } from './TransferSide'
-import { TransferStatus } from './TransferStatus'
+import { TransferSelectBar, TransferStatus } from './TransferStatus'
 import { categoryOfSub, filterCounts, groupBytes, localPhase, taskRows, visibleRows, withLocal, type Row } from './rows'
 import { allows, buildTaskMenu, confirmAndClear, confirmAndRunOp, picked, pickedRow } from './taskOps'
 import { buildTaskSheet } from './taskSheet'
@@ -33,6 +34,7 @@ export default function TransferPage(props: { sub: string }) {
   const [filter, setFilter] = createSignal<Filter>('all')
   const [expanded, setExpanded] = createSignal<ReadonlySet<string>>(new Set())
   const [sel, setSel] = createSignal<Sel>(emptySel)
+  const [touchSelecting, setTouchSelecting] = createSignal(false)
   const [dlReady, setDlReady] = createSignal<ReadonlySet<string>>(new Set())
   const [dlValues, setDlValues] = createSignal<Record<string, string>>({})
 
@@ -62,7 +64,10 @@ export default function TransferPage(props: { sub: string }) {
     void tasks.refreshUndone(ts)
     void tasks.refreshDone(ts)
   }
-  createEffect(on(cat, refresh, { defer: true }))
+  createEffect(on(cat, () => {
+    setTouchSelecting(false)
+    refresh()
+  }, { defer: true }))
 
   const onFilter = (f: Filter) => {
     setFilter(f)
@@ -196,9 +201,23 @@ export default function TransferPage(props: { sub: string }) {
     if (items.length) openMenu(at ?? { x: e.clientX, y: e.clientY }, items, { keyboard: !!at })
   }
   const onRowTap = (row: Row) => {
-    const items = buildTaskSheet(row, speedOf(row.key), row.kind === 'local' ? localOf(row.id) : undefined)
+    const items = buildTaskSheet(row, speedOf(row.key), row.kind === 'local' ? localOf(row.id) : undefined, {
+      expanded: expanded().has(row.key),
+      onToggleGroup: (k) => setGroupOpen(k),
+    })
     const label = row.kind === 'local' ? (localOf(row.id)?.name ?? '') : row.name
     if (items.length) openSheet(items, label)
+  }
+
+  const singleSelectedRow = () => {
+    if (sel().selected.size !== 1) return null
+    const [key] = sel().selected
+    return vis().find((v) => v.row.key === key)?.row ?? null
+  }
+  const batchItems = createMemo(() => buildTaskMenu(currentPicked(), destOfRow(singleSelectedRow())))
+  const openBatchSheet = (e: MouseEvent) => {
+    const items = batchItems()
+    if (items.length) openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
   }
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -274,6 +293,8 @@ export default function TransferPage(props: { sub: string }) {
             sel={sel()}
             expanded={expanded()}
             admin={isAdmin()}
+            selecting={touchSelecting()}
+            onSelectingChange={setTouchSelecting}
             speedOf={speedOf}
             localOf={localOf}
             onSelect={onSelect}
@@ -285,7 +306,18 @@ export default function TransferPage(props: { sub: string }) {
             onContextMenu={onContextMenu}
             ref={(api) => (tableApi = api)}
           />
-          <TransferStatus running={running()} speed={totalSpeed()} error={tasks.error()} />
+          <Show
+            when={touchSelecting() && sel().selected.size > 0}
+            fallback={<TransferStatus running={running()} speed={totalSpeed()} error={tasks.error()} />}
+          >
+            <TransferSelectBar
+              count={sel().selected.size}
+              canMore={batchItems().length > 0}
+              onSelectAll={() => onSelect({ t: 'all' })}
+              onMore={openBatchSheet}
+              onClear={() => onSelect({ t: 'clear' })}
+            />
+          </Show>
         </Show>
       </section>
     </div>

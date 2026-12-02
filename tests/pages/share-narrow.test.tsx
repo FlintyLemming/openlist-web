@@ -22,6 +22,7 @@ vi.mock('~/state/session', async (orig) => ({
 }))
 
 import SharePage from '~/pages/share/SharePage'
+import { setTouchSelecting } from '~/pages/files/touch'
 import { initRouter, route } from '~/state/router'
 import { initViewport } from '~/state/viewport'
 import { closeMenu } from '~/ui/Menu'
@@ -46,6 +47,7 @@ beforeEach(() => {
 
 afterEach(() => {
   closeMenu()
+  setTouchSelecting(false)
   cleanup()
   sessionStorage.clear()
   initViewport(undefined)
@@ -53,14 +55,14 @@ afterEach(() => {
 })
 
 describe('SharePage on a phone (< 768px)', () => {
-  it('shows only ⋯ in toolbar, last two path segments, and 名称 + 大小 columns', async () => {
+  it('shows only ⋯ in toolbar (including 刷新), last two path segments, and 名称 + 大小 columns', async () => {
     history.replaceState(null, '', '/@s/VBmIstNM/a/b/c')
     initRouter('/')
     const { container } = render(() => <SharePage sid={route().params.sid ?? ''} path={route().params.path ?? '/'} />)
 
     await screen.findByText('x.txt')
 
-    // Toolbar: only ⋯ button, opening bottom sheet with download/package/copy + views
+    // Toolbar: only ⋯ button, opening bottom sheet with download/package/copy + views + refresh
     const tb = screen.getByRole('toolbar', { name: '工具栏' })
     const buttons = [...tb.querySelectorAll('button')]
     expect(buttons).toHaveLength(1)
@@ -69,8 +71,12 @@ describe('SharePage on a phone (< 768px)', () => {
     const menu = screen.getByRole('menu')
     expect(menu.classList.contains('sheet')).toBe(true)
     const labels = [...menu.querySelectorAll('[role^="menuitem"]')].map((el) => el.textContent?.trim())
-    expect(labels).toEqual(['下载', '打包下载', '复制直链', '列表', '网格'])
-    closeMenu()
+    expect(labels).toEqual(['下载', '打包下载', '复制直链', '列表', '网格', '刷新'])
+
+    const callsBefore = mocks.fsList.mock.calls.length
+    fireEvent.click(screen.getByRole('menuitem', { name: '刷新' }))
+    expect(mocks.fsList.mock.calls.length).toBeGreaterThan(callsBefore)
+    await screen.findByText('x.txt')
 
     // Address bar: only last two segments (… › b › c)
     const tap = container.querySelector('.path-tap')!
@@ -81,5 +87,54 @@ describe('SharePage on a phone (< 768px)', () => {
     // Table: only checkbox + 名称 + 大小
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.replace(/[▲▼]/g, '').trim() ?? '')
     expect(heads).toEqual(['', '名称', '大小'])
+  })
+
+  it('shows SelectBar in touch multi-select mode and exits cleanly via ×', async () => {
+    mocks.fsList.mockResolvedValue(
+      ok<FsListData>({ content: [F('x.txt'), F('y.txt')], total: 2, readme: '', header: '', write: false, provider: 'unknown' }),
+    )
+    history.replaceState(null, '', '/@s/VBmIstNM')
+    initRouter('/')
+    const { container } = render(() => <SharePage sid={route().params.sid ?? ''} path={route().params.path ?? '/'} />)
+    await screen.findByText('x.txt')
+
+    const rows = [...container.querySelectorAll<HTMLElement>('.ft-row')]
+    const ck = rows[0]!.querySelector<HTMLInputElement>('.ck')!
+    fireEvent.pointerDown(rows[0]!, { pointerType: 'touch', pointerId: 1, clientX: 5, clientY: 5 })
+    fireEvent.pointerUp(rows[0]!, { pointerType: 'touch', pointerId: 1, clientX: 5, clientY: 5 })
+    fireEvent.click(ck)
+
+    const bar = container.querySelector<HTMLElement>('.selbar')!
+    expect(bar).toBeTruthy()
+    expect(bar.textContent).toContain('1')
+
+    // 全选 selects both items
+    fireEvent.click(screen.getByRole('button', { name: '全选' }))
+    expect(bar.textContent).toContain('2')
+
+    // 更多 opens bottom sheet with share actions
+    const moreBtn = [...bar.querySelectorAll('button')].find((b) => b.textContent?.includes('更多'))!
+    fireEvent.click(moreBtn)
+    const menu = screen.getByRole('menu')
+    expect(menu.classList.contains('sheet')).toBe(true)
+    expect(menu.textContent).toContain('下载')
+    closeMenu()
+
+    // × exits multi-select and restores status bar
+    fireEvent.click(screen.getByRole('button', { name: '取消' }))
+    expect(container.querySelector('.selbar')).toBeNull()
+    expect(container.querySelector('.stat')).toBeTruthy()
+  })
+
+  it('opens bottom sheet on contextmenu even when pointerType is absent (iOS/Firefox)', async () => {
+    history.replaceState(null, '', '/@s/VBmIstNM')
+    initRouter('/')
+    const { container } = render(() => <SharePage sid={route().params.sid ?? ''} path={route().params.path ?? '/'} />)
+    await screen.findByText('x.txt')
+
+    const row = container.querySelector<HTMLElement>('.ft-row')!
+    fireEvent.contextMenu(row)
+    const menu = screen.getByRole('menu')
+    expect(menu.classList.contains('sheet')).toBe(true)
   })
 })

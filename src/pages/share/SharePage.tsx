@@ -12,9 +12,10 @@ import type { DirData } from '~/state/files'
 import { prefs } from '~/state/prefs'
 import { hrefFor, loc, navigate } from '~/state/router'
 import { settingBool } from '~/state/session'
-import { Button } from '~/ui/Button'
+import { narrow } from '~/state/viewport'
+import { Button, IconButton } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
-import { setFocusHome } from '~/ui/focus'
+import { returnFocus, setFocusHome } from '~/ui/focus'
 import { Icon } from '~/ui/Icon'
 import { openMenu, openSheet } from '~/ui/Menu'
 import { AddressBar } from '~/pages/files/AddressBar'
@@ -24,8 +25,8 @@ import { FileTable } from '~/pages/files/FileTable'
 import { loadChunk } from '~/pages/files/lazyOps'
 import { PasswordPrompt } from '~/pages/files/PasswordPrompt'
 import { HeaderBlock, ReadmeBlock } from '~/pages/files/ReadmePanel'
-import { StatusBar } from '~/pages/files/StatusBar'
-import { setTouchSelecting } from '~/pages/files/touch'
+import { Selection, StatusBar } from '~/pages/files/StatusBar'
+import { setTouchSelecting, touchSelecting } from '~/pages/files/touch'
 import type { FileViewApi, FileViewProps } from '~/pages/files/view'
 import { ViewerLayer } from '~/pages/files/ViewerLayer'
 import { ShareSingle } from './ShareSingle'
@@ -35,6 +36,35 @@ import { ShareToolbar } from './ShareToolbar'
 import { ShareTopBar } from './ShareTopBar'
 
 const VIEWER_MARK = 'olwShareViewerOf'
+const isCoarsePointer = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+
+function ShareSelectBar(props: {
+  selected: readonly Obj[]
+  canMore: boolean
+  onSelectAll: () => void
+  onMore: (e: MouseEvent) => void
+  onClear: () => void
+}) {
+  let bar!: HTMLDivElement
+  const keepFocus = (e: MouseEvent) => e.preventDefault()
+  onCleanup(() => {
+    if (bar.contains(document.activeElement)) returnFocus(null)
+  })
+  return (
+    <div ref={bar} class="selbar" role="toolbar" aria-label={t('files.toolbar')}>
+      <span class="selbar-count">
+        <Selection objs={props.selected} />
+      </span>
+      <Button onMouseDown={keepFocus} onClick={props.onSelectAll}>
+        {t('act.selectAll')}
+      </Button>
+      <Button icon="more" aria-haspopup="menu" disabled={!props.canMore} onMouseDown={keepFocus} onClick={props.onMore}>
+        {t('tool.more')}
+      </Button>
+      <IconButton icon="close" variant="ghost" label={t('common.cancel')} onMouseDown={keepFocus} onClick={props.onClear} />
+    </div>
+  )
+}
 
 /** Anonymous share browsing page (`/@s/{sid}/…`, spec §11.1) with optional `share_preview` viewer. */
 export default function SharePage(props: { sid: string; path: string }) {
@@ -50,6 +80,7 @@ export default function SharePage(props: { sid: string; path: string }) {
   let main!: HTMLElement
   let view: FileViewApi | undefined
   let closedByKey = false
+  let lastPointer = 'mouse'
 
   const [sort, setSort] = createSignal<SortState>({ key: null, dir: 'asc' })
   const [sel, setSel] = createSignal<Sel>(emptySel)
@@ -163,11 +194,9 @@ export default function SharePage(props: { sid: string; path: string }) {
 
   const onKeyDown = createShareKeys({ view: () => view, sel, order, objs: sortedObjs, selected: selectedObjs, dispatch, onOpen: openObj, onUp: up })
 
-  const onContextMenu = (e: MouseEvent, o: Obj | null, at?: { x: number; y: number }) => {
-    if (!o) return dispatch({ t: 'clear' })
-    if (!sel().selected.has(o.name)) dispatch({ t: 'click', name: o.name })
-    const items = shareMenuItems({
-      picked: selectedObjs(),
+  const menuItemsFor = (picked: readonly Obj[]) =>
+    shareMenuItems({
+      picked,
       canPreview: canPreview(),
       canPackage: settingBool('package_download'),
       onOpen: openObj,
@@ -176,10 +205,30 @@ export default function SharePage(props: { sid: string; path: string }) {
       onPackage: (xs) => void packObjs(xs),
       onCopy: copyFileLinks,
     })
+
+  const selectMenuItems = createMemo(() => menuItemsFor(selectedObjs()))
+  const openSelectMore = (e: MouseEvent) => {
+    const items = selectMenuItems()
+    if (items.length) openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
+  }
+
+  const isTouchContext = (e: MouseEvent, at?: { x: number; y: number }) => {
+    const p = (e as PointerEvent).pointerType
+    if (p) return p === 'touch'
+    if (at) return false
+    return lastPointer === 'touch' || narrow() || isCoarsePointer()
+  }
+
+  const onContextMenu = (e: MouseEvent, o: Obj | null, at?: { x: number; y: number }) => {
+    if (!o) return dispatch({ t: 'clear' })
+    if (!sel().selected.has(o.name)) dispatch({ t: 'click', name: o.name })
+    const items = menuItemsFor(selectedObjs())
     if (!items.length) return
-    if ((e as PointerEvent).pointerType === 'touch') openSheet(items)
+    if (isTouchContext(e, at)) openSheet(items)
     else openMenu(at ?? { x: e.clientX, y: e.clientY }, items, { keyboard: !!at })
   }
+
+  const refresh = () => void store.open(props.sid, folderPath(), { knownDir: true })
 
   const folderViewerSource = createMemo(() => shareViewerSource({ sid: props.sid, code: store.code, listing: sortedObjs }))
   const singleViewerSource = createMemo(() => shareViewerSource({ sid: props.sid, code: store.code, listing: () => [] }))
@@ -201,7 +250,13 @@ export default function SharePage(props: { sid: string; path: string }) {
   return (
     <div class="app-shell shp">
       <ShareTopBar title={title()} />
-      <main ref={main} class="app-main shp-body">
+      <main
+        ref={main}
+        class="app-main shp-body"
+        onPointerDown={(e) => {
+          lastPointer = e.pointerType || 'mouse'
+        }}
+      >
         <Switch>
           <Match when={store.state().kind === 'loading'}>
             <div class="fp-center"><Spinner /></div>
@@ -249,7 +304,7 @@ export default function SharePage(props: { sid: string; path: string }) {
           </Match>
           <Match when={store.state().kind === 'folder'}>
             <div class="fp">
-              <AddressBar path={folderPath()} rootLabel={title()} noTree go={(p) => goSub(p)} onUp={up} onRefresh={() => void store.open(props.sid, folderPath(), { knownDir: true })} />
+              <AddressBar path={folderPath()} rootLabel={title()} noTree go={(p) => goSub(p)} onUp={up} onRefresh={refresh} />
               <ShareToolbar
                 selected={selectedObjs()}
                 canPackage={settingBool('package_download')}
@@ -261,6 +316,7 @@ export default function SharePage(props: { sid: string; path: string }) {
                 onDownload={() => downloadFiles(selectedObjs())}
                 onPackage={() => void packObjs(selectedObjs())}
                 onCopyLinks={() => copyFileLinks(selectedObjs())}
+                onRefresh={refresh}
               />
               <div class="fp-main">
                 <Show
@@ -278,7 +334,18 @@ export default function SharePage(props: { sid: string; path: string }) {
                   </Show>
                 </Show>
               </div>
-              <StatusBar count={sortedObjs().length} selected={selectedObjs()} />
+              <Show
+                when={touchSelecting() && selectedObjs().length > 0}
+                fallback={<StatusBar count={sortedObjs().length} selected={selectedObjs()} />}
+              >
+                <ShareSelectBar
+                  selected={selectedObjs()}
+                  canMore={selectMenuItems().length > 0}
+                  onSelectAll={() => dispatch({ t: 'all' })}
+                  onMore={openSelectMore}
+                  onClear={() => dispatch({ t: 'clear' })}
+                />
+              </Show>
               <Show when={viewerPath()}>
                 {(vp) => (
                   <ViewerLayer path={vp()} writable={false} source={folderViewerSource()} onSwitch={switchPreview} onClose={closePreview} />

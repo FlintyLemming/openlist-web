@@ -15,6 +15,7 @@ export interface ShareToolbarProps {
   onDownload: () => void
   onPackage: () => void
   onCopyLinks: () => void
+  onRefresh?: () => void
 }
 
 /** Share page toolbar (spec §11.1): optional preview, download, package download, copy direct links, and view toggle. */
@@ -37,6 +38,9 @@ export function ShareToolbar(props: ShareToolbarProps) {
       { separator: true },
       { id: 'list', label: t('view.list'), checked: prefs.view === 'list', radio: true, onSelect: () => setPref('view', 'list') },
       { id: 'grid', label: t('view.grid'), checked: prefs.view === 'grid', radio: true, onSelect: () => setPref('view', 'grid') },
+      ...(props.onRefresh
+        ? [{ separator: true as const }, { id: 'refresh', label: t('act.refresh'), icon: 'refresh' as const, onSelect: props.onRefresh }]
+        : []),
     ]
     openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
   }
