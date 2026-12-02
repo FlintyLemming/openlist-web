@@ -133,4 +133,13 @@ export const enManageAdmin: Record<keyof typeof zhManageAdmin, string> = {
   'perm.b13': 'Decompress',
   'perm.b14': 'Share',
   'perm.b15': 'Custom share ID',
+  'settings.unused_note': 'Not used by this frontend; kept editable for other clients.',
+  'settings.deprecated_section': '{n} deprecated {n|setting|settings}',
+  'settings.deprecated_hint': 'These settings are deprecated by the server and can be removed.',
+  'settings.delete_deprecated_title': 'Delete deprecated setting',
+  'settings.delete_deprecated_msg': 'Delete deprecated setting "{key}"?',
+  'settings.deleted_ok': 'Setting deleted',
+  'settings.defaults_loaded': 'Defaults loaded; click "Save changes" to apply',
+  'settings.readonly': 'Read-only',
+  'settings.empty': 'No settings in this group',
 }

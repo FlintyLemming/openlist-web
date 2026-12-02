@@ -131,4 +131,13 @@ export const zhManageAdmin = {
   'perm.b13': '解压',
   'perm.b14': '分享',
   'perm.b15': '自定义分享 ID',
+  'settings.unused_note': '本前端不使用此项，保留编辑以兼容其它客户端',
+  'settings.deprecated_section': '已弃用的设置（{n} 项）',
+  'settings.deprecated_hint': '这些设置项已在新版后端弃用，可按需清理删除。',
+  'settings.delete_deprecated_title': '删除已弃用的设置',
+  'settings.delete_deprecated_msg': '确定要删除已弃用的设置项「{key}」吗？',
+  'settings.deleted_ok': '已删除设置项',
+  'settings.defaults_loaded': '已填入默认值，请点击“保存更改”生效',
+  'settings.readonly': '只读',
+  'settings.empty': '该分组暂无设置项',
 } as const

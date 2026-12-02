@@ -1,6 +1,6 @@
 import { createEffect, createMemo, Match, onCleanup, Show, Switch } from 'solid-js'
 import { lazyPage } from '~/shell/LazyPage'
-import { parseManageSub, type ManageRoute } from '~/shell/nav'
+import { parseManageSub, type ManageRoute, type SettingGroupSlug } from '~/shell/nav'
 import { narrow } from '~/state/viewport'
 import { setFocusHome } from '~/ui/focus'
 import { ensureManageDict, tm } from './i18n'
@@ -12,6 +12,7 @@ const StoragesPage = lazyPage<Record<string, never>>(() => import('./storages/St
 const StorageFormPage = lazyPage<{ id?: number }>(() => import('./storages/StorageFormPage'))
 const UsersPage = lazyPage<Record<string, never>>(() => import('./users/UsersPage'))
 const MetasPage = lazyPage<Record<string, never>>(() => import('./metas/MetasPage'))
+const SettingsPage = lazyPage<{ group: SettingGroupSlug }>(() => import('./settings/SettingsPage'))
 
 const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
 
@@ -79,6 +80,9 @@ export default function ManagePage(props: { sub: string }) {
                   </Match>
                   <Match when={current().page === 'storage-edit'}>
                     <StorageFormPage id={(current() as { page: 'storage-edit'; id: number }).id} />
+                  </Match>
+                  <Match when={current().page === 'settings'}>
+                    <SettingsPage group={(current() as { page: 'settings'; group: SettingGroupSlug }).group} />
                   </Match>
                 </Switch>
               </div>

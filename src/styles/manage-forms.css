@@ -98,6 +98,37 @@
 .mg-u-ssh { max-height: 360px; overflow: auto; }
 .mg-u-spin { display: flex; justify-content: center; padding: 24px 0; }
 
+/* Settings form, sticky action bar, compatibility notes, and deprecated items (spec §13.5). */
+.mg-set-lbl-row { display: flex; align-items: center; gap: 6px; }
+.mg-set-ro {
+  padding: 0 6px; border: 1px solid var(--line2); border-radius: var(--radius);
+  background: var(--panel); color: var(--t3); font-size: 11px; line-height: 18px;
+}
+.mg-set-note { font-size: 12px; color: var(--t2); line-height: 1.4; }
+.mg-set-dep-btn {
+  display: flex; align-items: center; justify-content: space-between; width: 100%;
+  padding: 0; border: 0; background: transparent; color: var(--t2);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; text-align: left;
+}
+.mg-set-dep-btn:hover { color: var(--t1); }
+.mg-set-dep-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: var(--radius); }
+.mg-set-dep-list { margin: 10px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--row-line); }
+.mg-set-dep-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 0; border-bottom: 1px solid var(--row-line);
+}
+.mg-set-dep-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mg-set-dep-val {
+  font-family: var(--mono); font-size: 12px; color: var(--t3);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.mg-sticky-bar {
+  position: sticky; bottom: 0; z-index: 2;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 12px 0; margin-top: 4px;
+  background: var(--canvas); border-top: 1px solid var(--line2);
+}
+
 @media (width < 768px) {
   .mg-fgrid, .mg-u-pgrid { grid-template-columns: minmax(0, 1fr); }
 }
