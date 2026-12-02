@@ -62,11 +62,84 @@
 
 ## 与原版 OpenList 搭配使用
 
-`openlist-web` 作为纯前端替换方案，**无需修改原版 OpenList 后端代码**。先构建静态产物 `dist/`，再根据你的部署方式任选下方一种接入即可。
+`openlist-web` 作为纯前端替换方案，**无需修改原版 OpenList 后端代码**。推荐直接通过 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 拉取预构建产物配合 `dist_dir` 外部替换（无需安装 Node.js 或编译）；如需内嵌进 Go 二进制或二次开发，再从源码构建 `dist/`。
 
-### 前置步骤：构建前端产物
+### 方式一：通过 `dist_dir` 外部替换（推荐，无需 Node.js / 无需编译）
 
-需要安装 Node.js 与 npm：
+适用于官方预编译二进制以及 Docker 部署，无需改动或重编原版 OpenList 程序，也不需要在服务器上安装 Node.js。推荐使用部署脚本 [`scripts/deploy.sh`](scripts/deploy.sh) 直接从 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 下载 `openlist-web-dist.tar.gz`，自动校验 `SHA256SUMS.txt` 并安全覆盖目标目录（支持 `curl | bash` 远程执行，也可在克隆仓库后本地运行 `./scripts/deploy.sh`）。
+
+#### 1. 基础用法（下载最新版本并解压到指定目录）
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | bash -s -- --dir /opt/openlist/openlist-web-dist
+```
+
+随后打开 OpenList 数据目录下的 `data/config.json`，将 `"dist_dir"` 指向该**绝对路径**并重启 OpenList：
+
+```json
+{
+  "dist_dir": "/opt/openlist/openlist-web-dist"
+}
+```
+
+#### 2. 二进制 / 宿主机部署（自动备份并更新 `config.json`）
+
+传入 `--config` 后，脚本会先备份原 `config.json`，再自动写入 `"dist_dir"` 字段（需系统已安装 `jq`、`python3` 或 `node` 之一）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | bash -s -- --dir /opt/openlist/openlist-web-dist --config /opt/openlist/data/config.json
+```
+
+完成后重启 OpenList，刷新浏览器即可看到新界面。
+
+#### 3. Docker 部署
+
+将宿主机上的前端产物目录挂载到容器内（建议只读挂载 `:ro`），例如在 `docker run` 或 `docker-compose.yml` 中增加卷映射：
+
+```yaml
+volumes:
+  - ./data:/opt/openlist/data
+  - /opt/openlist/openlist-web-dist:/opt/openlist/custom-dist:ro
+```
+
+运行脚本将产物解压到宿主机挂载目录，并通过 `--dist-dir-value` 将**容器内路径**自动写入 `./data/config.json`：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | bash -s -- --dir /opt/openlist/openlist-web-dist --config ./data/config.json --dist-dir-value /opt/openlist/custom-dist
+```
+
+或者手动编辑挂载目录中的 `data/config.json`，将 `"dist_dir"` 设为**容器内路径**：
+
+```json
+{
+  "dist_dir": "/opt/openlist/custom-dist"
+}
+```
+
+重启容器即可生效。
+
+#### 4. 常用选项：指定版本、镜像加速、更新与切回原版
+
+- **指定版本部署**：追加 `--version v0.1.0`（默认为 `latest`）：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | bash -s -- --version v0.1.0 --dir /opt/openlist/openlist-web-dist
+  ```
+- **使用 GitHub 加速代理 / 镜像**：追加 `--mirror https://你的加速域名/`，或设置 `GITHUB_PROXY` 环境变量：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | bash -s -- --mirror https://你的加速域名/ --dir /opt/openlist/openlist-web-dist
+  ```
+- **切回原版内置前端**：使用 `--revert` 自动备份并清空 `config.json` 中的 `"dist_dir"`（也可手动将 `"dist_dir"` 改回 `""` 或删除该字段），重启 OpenList 即可立即恢复：
+  ```bash
+  curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | bash -s -- --revert --config /opt/openlist/data/config.json
+  ```
+- **更新新前端**：重新执行相同的部署命令即可拉取并替换至最新版本（支持 `--dry-run` 预览执行计划，`--help` 查看完整参数），重启 OpenList 即可生效。
+- **手动下载部署（备选）**：也可以直接前往 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 手动下载 `openlist-web-dist.tar.gz` 或 `openlist-web-dist.zip`（可配合 `SHA256SUMS.txt` 校验），解压至独立目录（压缩包根目录直接包含 `index.html`、`assets/`、`images/`、`static/`、`streamer/` 与 `VERSION`），再将 `data/config.json` 的 `"dist_dir"` 指向该目录并重启 OpenList。
+
+---
+
+### 前置步骤：构建前端产物（仅方式二或自定义源码构建需要）
+
+> 使用**方式一**的用户可直接跳过本节，从 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 拉取预构建产物即可；仅在使用**方式二（嵌入 Go 二进制编译）**或需要修改源码自定义构建时，才需安装 Node.js 与 npm 执行以下步骤：
 
 ```bash
 git clone https://github.com/FlintyLemming/openlist-web.git
@@ -79,53 +152,11 @@ npm run build
 
 ---
 
-### 方式一：通过 `dist_dir` 外部替换（推荐，无需重新编译）
-
-适用于官方预编译二进制以及 Docker 部署，无需改动或重编原版 OpenList 程序。
-
-#### 1. 二进制 / 宿主机部署
-
-打开 OpenList 数据目录下的 `data/config.json`，将 `"dist_dir"` 指向你刚刚构建出的 `dist` **绝对路径**：
-
-```json
-{
-  "dist_dir": "/你的路径/openlist-web/dist"
-}
-```
-
-保存后重启 OpenList，刷新浏览器即可看到新界面。
-
-#### 2. Docker 部署
-
-将宿主机上的 `dist/` 目录挂载到容器内（建议只读挂载 `:ro`），例如在 `docker run` 或 `docker-compose.yml` 中增加卷映射：
-
-```yaml
-volumes:
-  - ./data:/opt/openlist/data
-  - /你的路径/openlist-web/dist:/opt/openlist/custom-dist:ro
-```
-
-然后编辑挂载目录中的 `data/config.json`，将 `"dist_dir"` 设为**容器内路径**：
-
-```json
-{
-  "dist_dir": "/opt/openlist/custom-dist"
-}
-```
-
-重启容器即可生效。
-
-> **切换回原版 / 更新前端**
-> - **切回原版前端**：将 `data/config.json` 中的 `"dist_dir"` 改回 `""`（或删除该字段）并重启 OpenList 即可立即恢复内置官方前端。
-> - **更新新前端**：拉取最新代码后重新执行 `npm run build` 更新 `dist/` 目录，重启 OpenList 即可生效。
-
----
-
 ### 方式二：嵌入原版源码一起编译（单二进制部署）
 
 如果你希望自行编译单文件 OpenList 二进制并将新前端直接内嵌其中：
 
-1. 先在本仓库执行 `npm run build` 生成 `dist/`。
+1. 先按上方前置步骤在本仓库执行 `npm run build` 生成 `dist/`。
 2. 清空原版仓库中的 `OpenList/public/dist/`，将本仓库 `dist/` 下的全部文件复制进去。
 3. 按原版 OpenList 文档重新执行 Go 编译（静态资源会被直接打包进可执行文件）。
 
@@ -140,6 +171,14 @@ OPENLIST_BACKEND=http://你的OpenList地址:5244 npm run dev
 ```
 
 Vite 开发服务器默认代理至 `http://localhost:5299`，会自动将 `/api`、`/d`、`/p`、`/sd`、`/ad`、`/ae`、`/ap` 请求转发到目标 OpenList 后端。
+
+## 更新日志与版本发布
+
+各版本的分类更新说明与预构建静态产物均发布在 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases)，每个版本包含：
+
+- 按功能新增、问题修复、性能优化等维度整理的中文更新日志
+- `openlist-web-dist.tar.gz` 与 `openlist-web-dist.zip` 预构建产物包
+- `SHA256SUMS.txt` 完整性校验文件
 
 ## 本地开发与构建
 
