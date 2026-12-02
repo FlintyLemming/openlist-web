@@ -1,12 +1,24 @@
-import { cleanup, render, screen } from '@solidjs/testing-library'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), can: () => false, isAdmin: () => false }))
+const state = vi.hoisted(() => ({ admin: false }))
+vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), can: () => false, isAdmin: () => state.admin }))
 
 import { EmptyState } from '~/pages/files/EmptyState'
+import { initRouter, loc } from '~/state/router'
 import { appSheets, statements } from '../styles/sheets'
 
-afterEach(cleanup)
+beforeEach(() => {
+  state.admin = false
+  history.replaceState(null, '', '/')
+  initRouter('/')
+})
+
+afterEach(() => {
+  cleanup()
+  history.replaceState(null, '', '/')
+  initRouter('/')
+})
 
 describe('the empty-folder state (spec §8.6: 灰色空文件夹插图)', () => {
   it('shows a large grey line drawing of a folder, not the coloured file-type icon', () => {
@@ -33,5 +45,12 @@ describe('the empty-folder state (spec §8.6: 灰色空文件夹插图)', () => 
     render(() => <EmptyState kind="no-storage" />)
     expect(document.querySelector('.empty .ficon')).not.toBeNull()
     expect(document.querySelector('.empty-art')).toBeNull()
+  })
+
+  it('admin clicking Add Storage in “no-storage” navigates to /@manage/storages', () => {
+    state.admin = true
+    render(() => <EmptyState kind="no-storage" />)
+    fireEvent.click(screen.getByRole('button', { name: '添加存储' }))
+    expect(loc().path).toBe('/@manage/storages')
   })
 })

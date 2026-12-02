@@ -1,0 +1,213 @@
+import { createEffect, createSignal, For, on, Show } from 'solid-js'
+import {
+  storageDelete,
+  storageDisable,
+  storageEnable,
+  storageList,
+  storageLoadAll,
+  type Storage,
+} from '~/api/storage'
+import { formatDate } from '~/lib/format'
+import { invalidateRootIcons } from '~/pages/files/rootIcons'
+import { dir } from '~/state/files'
+import { navigate } from '~/state/router'
+import { account } from '~/state/session'
+import { Button } from '~/ui/Button'
+import { confirmDialog } from '~/ui/Dialog'
+import { InfoBar, Spinner, StatusDot } from '~/ui/Feedback'
+import { resetTree } from '~/ui/FolderTree'
+import { toast } from '~/ui/Toast'
+import { tm } from '../i18n'
+
+function afterStorageMutation(): void {
+  dir.invalidateTree('/')
+  resetTree('/')
+  invalidateRootIcons()
+}
+
+export default function StoragesPage() {
+  const [items, setItems] = createSignal<Storage[]>([])
+  const [loading, setLoading] = createSignal(true)
+  const [loadError, setLoadError] = createSignal<string | null>(null)
+  const [busy, setBusy] = createSignal<number | 'all' | null>(null)
+  let seq = 0
+
+  async function load(): Promise<void> {
+    const mine = ++seq
+    const who = account()
+    setLoading(true)
+    setLoadError(null)
+    const r = await storageList()
+    if (mine !== seq || account() !== who) return
+    setLoading(false)
+    if (r.code === 200 && r.data) {
+      setItems(r.data.content ?? [])
+    } else {
+      setLoadError(r.message || tm('mg.load_failed'))
+    }
+  }
+
+  void load()
+  createEffect(on(account, () => void load(), { defer: true }))
+
+  async function onToggle(s: Storage): Promise<void> {
+    const who = account()
+    setBusy(s.id)
+    const r = s.disabled ? await storageEnable(s.id) : await storageDisable(s.id)
+    if (account() !== who) return
+    setBusy(null)
+    if (r.code === 200) {
+      afterStorageMutation()
+      toast.success(s.disabled ? tm('storages.enabled_ok') : tm('storages.disabled_ok'))
+      void load()
+    } else {
+      toast.error(r.message || tm('mg.load_failed'))
+    }
+  }
+
+  async function onDelete(s: Storage): Promise<void> {
+    const ok = await confirmDialog({
+      title: tm('mg.confirm_delete'),
+      message: tm('storages.delete_confirm', { path: s.mount_path }),
+      okText: tm('mg.delete'),
+      danger: true,
+    })
+    if (!ok) return
+    const who = account()
+    setBusy(s.id)
+    const r = await storageDelete(s.id)
+    if (account() !== who) return
+    setBusy(null)
+    if (r.code === 200) {
+      afterStorageMutation()
+      toast.success(tm('storages.deleted_ok'))
+      void load()
+    } else {
+      toast.error(r.message || tm('mg.load_failed'))
+    }
+  }
+
+  async function onLoadAll(): Promise<void> {
+    const who = account()
+    setBusy('all')
+    const r = await storageLoadAll()
+    if (account() !== who) return
+    setBusy(null)
+    if (r.code === 200) {
+      afterStorageMutation()
+      toast.success(tm('storages.load_all_ok'))
+      void load()
+    } else {
+      toast.error(r.message || tm('mg.load_failed'))
+    }
+  }
+
+  return (
+    <>
+      <div class="bar2 mg-bar">
+        <Button variant="primary" icon="plus" onClick={() => navigate('/@manage/storages/new')}>
+          {tm('manage.storage_new')}
+        </Button>
+        <Button icon="retry" disabled={busy() !== null} onClick={() => void onLoadAll()}>
+          {tm('storages.load_all')}
+        </Button>
+        <div class="sp" />
+        <Button icon="refresh" disabled={loading()} onClick={() => void load()}>
+          {tm('mg.refresh')}
+        </Button>
+      </div>
+      <Show when={loadError()}>
+        {(err) => (
+          <InfoBar role="alert">
+            <span>{err()}</span>
+          </InfoBar>
+        )}
+      </Show>
+      <div class="mg-st-wrap">
+        <Show
+          when={items().length > 0 || !loading()}
+          fallback={
+            <div class="fp-center">
+              <Spinner />
+            </div>
+          }
+        >
+          <Show
+            when={items().length > 0}
+            fallback={
+              <Show when={!loadError()}>
+                <div class="mg-st-empty">{tm('storages.empty')}</div>
+              </Show>
+            }
+          >
+            <table class="mg-st-tbl">
+              <thead>
+                <tr>
+                  <th>{tm('storages.mount_path')}</th>
+                  <th>{tm('storages.driver')}</th>
+                  <th>{tm('mg.status')}</th>
+                  <th class="num">{tm('storages.order')}</th>
+                  <th>{tm('mg.remark')}</th>
+                  <th>{tm('storages.modified')}</th>
+                  <th class="num">{tm('mg.actions')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={items()}>
+                  {(s) => (
+                    <tr>
+                      <td class="mono mg-st-clip" title={s.mount_path}>{s.mount_path}</td>
+                      <td>{s.driver}</td>
+                      <td class="mg-st-clip">
+                        <Show
+                          when={!s.disabled}
+                          fallback={
+                            <span class="st off">
+                              <StatusDot on={false} hollow />
+                              {tm('mg.disabled')}
+                            </span>
+                          }
+                        >
+                          <Show
+                            when={s.status === 'work'}
+                            fallback={
+                              <span class="mg-st-err" title={s.status}>
+                                {s.status || tm('storages.status_error')}
+                              </span>
+                            }
+                          >
+                            <span class="st ok">
+                              <StatusDot on={true} />
+                              {tm('storages.status_work')}
+                            </span>
+                          </Show>
+                        </Show>
+                      </td>
+                      <td class="num">{s.order}</td>
+                      <td class="muted mg-st-clip" title={s.remark || undefined}>{s.remark}</td>
+                      <td class="muted">{formatDate(s.modified)}</td>
+                      <td>
+                        <div class="mg-st-acts">
+                          <Button onClick={() => navigate(`/@manage/storages/${s.id}`)}>{tm('mg.edit')}</Button>
+                          <Button disabled={busy() === s.id} onClick={() => void onToggle(s)}>
+                            {s.disabled ? tm('mg.enable') : tm('mg.disable')}
+                          </Button>
+                          <Button disabled={busy() === s.id} onClick={() => void onDelete(s)}>
+                            {tm('mg.delete')}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </Show>
+        </Show>
+      </div>
+      <div class="stat">
+        <span>{tm('mg.total_items', { n: items().length })}</span>
+      </div>
+    </>
+  )
+}

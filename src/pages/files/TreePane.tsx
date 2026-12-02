@@ -9,11 +9,13 @@ import { Drawer } from '~/ui/Drawer'
 import { FolderTree, treeHas } from '~/ui/FolderTree'
 import { openMenu, openSheet } from '~/ui/Menu'
 import { buildCtx, contextMenu } from './menus'
+import { useRootIcons } from './rootIcons'
 
 type Props = { current: string; onSelect: (path: string) => void; drawer: boolean; onDrawer: (open: boolean) => void }
 
 /** The folder tree: a resizable side panel on wide screens (spec §8.2), a drawer opened from the address row on phones (§15). */
 export function TreePane(props: Props) {
+  const rootIconFor = useRootIcons()
   const [dragW, setDragW] = createSignal<number | null>(null)
   const treeW = () => dragW() ?? prefs.treeWidth
   // Any navigation closes the drawer (the phone's own back gesture too); so does widening the window past the breakpoint.
@@ -83,7 +85,7 @@ export function TreePane(props: Props) {
     <>
       <Show when={!narrow() && !prefs.treeCollapsed}>
         <aside class="side" style={{ width: `${treeW()}px` }}>
-          <FolderTree current={props.current} onSelect={(p) => props.onSelect(p)} onContextMenu={nodeMenu} />
+          <FolderTree current={props.current} onSelect={(p) => props.onSelect(p)} rootIconFor={rootIconFor} onContextMenu={nodeMenu} />
         </aside>
         <div
           class="fp-split"
@@ -107,6 +109,7 @@ export function TreePane(props: Props) {
               props.onDrawer(false)
               props.onSelect(p)
             }}
+            rootIconFor={rootIconFor}
             onContextMenu={nodeMenu}
           />
         </Drawer>

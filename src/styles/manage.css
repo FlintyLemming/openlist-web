@@ -124,6 +124,28 @@
   color: var(--t3);
 }
 
+/* Storage list table (spec §13.2) */
+.mg-st-wrap { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.mg-st-tbl { width: 100%; border-collapse: collapse; }
+.mg-st-tbl th {
+  position: sticky; top: 0; z-index: 1; height: var(--h-row); padding: 0 10px;
+  background: var(--head); border-bottom: 1px solid var(--line2);
+  font-size: 12px; font-weight: 500; color: var(--t2); text-align: left; white-space: nowrap;
+}
+.mg-st-tbl td {
+  height: var(--h-row); padding: 0 10px; border-bottom: 1px solid var(--row-line);
+  white-space: nowrap; vertical-align: middle;
+}
+.mg-st-tbl tbody tr:hover { background: var(--hover); }
+.mg-st-tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mg-st-tbl td.num, .mg-st-tbl .muted { color: var(--t2); font-variant-numeric: tabular-nums; }
+.mg-st-tbl .mono { font-family: var(--mono); }
+.mg-st-clip { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.mg-st-err { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--danger); }
+.mg-st-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.mg-st-acts .btn { height: 22px; padding: 0 8px; font-size: 12px; }
+.mg-st-empty { padding: 48px 16px; text-align: center; color: var(--t3); font-size: 13px; }
+
 @media (width < 768px) {
   .mg-form,
   .mg-wide-pad {

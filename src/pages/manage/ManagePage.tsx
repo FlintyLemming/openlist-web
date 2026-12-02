@@ -1,4 +1,5 @@
 import { createEffect, createMemo, onCleanup, Show } from 'solid-js'
+import { lazyPage } from '~/shell/LazyPage'
 import { parseManageSub, type ManageRoute } from '~/shell/nav'
 import { narrow } from '~/state/viewport'
 import { setFocusHome } from '~/ui/focus'
@@ -6,6 +7,7 @@ import { ensureManageDict, tm } from './i18n'
 import { ManageNavSelect, ManageSide, SETTING_KEY } from './ManageSide'
 
 const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
+const StoragesPage = lazyPage<Record<string, never>>(() => import('./storages/StoragesPage'))
 
 function routeTitle(r: ManageRoute): string {
   switch (r.page) {
@@ -68,9 +70,16 @@ export default function ManagePage(props: { sub: string }) {
           }
         >
           <div class="mg-wide">
-            <div class="mg-wide-pad">
-              <StubCard title={routeTitle(current())} />
-            </div>
+            <Show
+              when={current().page === 'storages'}
+              fallback={
+                <div class="mg-wide-pad">
+                  <StubCard title={routeTitle(current())} />
+                </div>
+              }
+            >
+              <StoragesPage />
+            </Show>
           </div>
         </Show>
       </section>
