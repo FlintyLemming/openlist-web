@@ -14,6 +14,7 @@ const UsersPage = lazyPage<Record<string, never>>(() => import('./users/UsersPag
 const MetasPage = lazyPage<Record<string, never>>(() => import('./metas/MetasPage'))
 const SettingsPage = lazyPage<{ group: SettingGroupSlug }>(() => import('./settings/SettingsPage'))
 const IndexesPage = lazyPage<Record<string, never>>(() => import('./indexes/IndexesPage'))
+const BackupPage = lazyPage<Record<string, never>>(() => import('./backup/BackupPage'))
 const AboutPage = lazyPage<Record<string, never>>(() => import('./about/AboutPage'))
 
 const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
@@ -88,6 +89,9 @@ export default function ManagePage(props: { sub: string }) {
                   </Match>
                   <Match when={current().page === 'indexes'}>
                     <IndexesPage />
+                  </Match>
+                  <Match when={current().page === 'backup'}>
+                    <BackupPage />
                   </Match>
                   <Match when={current().page === 'about'}>
                     <AboutPage />

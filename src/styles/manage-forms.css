@@ -175,6 +175,35 @@
 .mg-ab-links { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
 .mg-ab-lic { margin: 0; font-size: 13px; color: var(--t2); line-height: 1.6; }
 
+/* Backup & restore page (spec §13.7, Task 38). */
+.mg-bk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; margin-top: 4px; }
+.mg-bk-file { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mg-bk-fname { font-family: var(--mono); font-size: 12.5px; color: var(--t1); word-break: break-all; }
+.mg-bk-tag {
+  padding: 0 6px; border: 1px solid var(--line2); border-radius: var(--radius);
+  background: var(--panel); color: var(--t2); font-size: 11px; line-height: 18px;
+}
+.mg-bk-unlock { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.mg-bk-prev { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--row-line); display: flex; flex-direction: column; gap: 10px; }
+.mg-bk-res { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--row-line); display: flex; flex-direction: column; gap: 8px; }
+.mg-bk-sum { font-size: 13px; font-weight: 500; color: var(--t1); font-variant-numeric: tabular-nums; }
+.mg-bk-log {
+  margin: 0; padding: 0; list-style: none; max-height: 260px; overflow: auto;
+  border: 1px solid var(--line2); border-radius: var(--radius); background: var(--panel);
+}
+.mg-bk-row {
+  display: flex; align-items: baseline; gap: 8px; padding: 6px 10px;
+  border-bottom: 1px solid var(--row-line); font-size: 12.5px;
+}
+.mg-bk-row:last-child { border-bottom: 0; }
+.mg-bk-st { flex-shrink: 0; font-weight: 500; }
+.mg-bk-st.ok { color: var(--ok); }
+.mg-bk-st.skip { color: var(--t2); }
+.mg-bk-st.bad { color: var(--danger); }
+.mg-bk-sec { flex-shrink: 0; color: var(--t2); }
+.mg-bk-lbl { font-family: var(--mono); color: var(--t1); word-break: break-all; }
+.mg-bk-msg { color: var(--t3); word-break: break-word; }
+
 @media (width < 768px) {
-  .mg-fgrid, .mg-u-pgrid { grid-template-columns: minmax(0, 1fr); }
+  .mg-fgrid, .mg-u-pgrid, .mg-bk-grid { grid-template-columns: minmax(0, 1fr); }
 }
