@@ -104,7 +104,7 @@ export default function StoragesPage() {
 
   return (
     <>
-      <div class="bar2 mg-bar">
+      <div class="bar2 mg-bar" role="toolbar" aria-label={tm('manage.storages')}>
         <Button variant="primary" icon="plus" onClick={() => navigate('/@manage/storages/new')}>
           {tm('manage.storage_new')}
         </Button>
@@ -123,24 +123,24 @@ export default function StoragesPage() {
           </InfoBar>
         )}
       </Show>
-      <div class="mg-st-wrap">
+      <Show
+        when={items().length > 0 || !loading()}
+        fallback={
+          <div class="fp-center">
+            <Spinner />
+          </div>
+        }
+      >
         <Show
-          when={items().length > 0 || !loading()}
+          when={items().length > 0}
           fallback={
-            <div class="fp-center">
-              <Spinner />
-            </div>
+            <Show when={!loadError()}>
+              <div class="mg-st-empty">{tm('storages.empty')}</div>
+            </Show>
           }
         >
-          <Show
-            when={items().length > 0}
-            fallback={
-              <Show when={!loadError()}>
-                <div class="mg-st-empty">{tm('storages.empty')}</div>
-              </Show>
-            }
-          >
-            <table class="mg-st-tbl">
+          <div class="mg-table-wrap">
+            <table class="mg-table">
               <thead>
                 <tr>
                   <th>{tm('storages.mount_path')}</th>
@@ -156,13 +156,13 @@ export default function StoragesPage() {
                 <For each={items()}>
                   {(s) => (
                     <tr>
-                      <td class="mono mg-st-clip" title={s.mount_path}>{s.mount_path}</td>
+                      <td class="mono" title={s.mount_path}>{s.mount_path}</td>
                       <td>{s.driver}</td>
-                      <td class="mg-st-clip">
+                      <td>
                         <Show
                           when={!s.disabled}
                           fallback={
-                            <span class="st off">
+                            <span class="mg-st off">
                               <StatusDot on={false} hollow />
                               {tm('mg.disabled')}
                             </span>
@@ -176,7 +176,7 @@ export default function StoragesPage() {
                               </span>
                             }
                           >
-                            <span class="st ok">
+                            <span class="mg-st ok">
                               <StatusDot on={true} />
                               {tm('storages.status_work')}
                             </span>
@@ -184,10 +184,10 @@ export default function StoragesPage() {
                         </Show>
                       </td>
                       <td class="num">{s.order}</td>
-                      <td class="muted mg-st-clip" title={s.remark || undefined}>{s.remark}</td>
+                      <td class="muted" title={s.remark || undefined}>{s.remark}</td>
                       <td class="muted">{formatDate(s.modified)}</td>
-                      <td>
-                        <div class="mg-st-acts">
+                      <td class="mg-act-cell">
+                        <div class="mg-sh-acts mg-acts-end">
                           <Button onClick={() => navigate(`/@manage/storages/${s.id}`)}>{tm('mg.edit')}</Button>
                           <Button disabled={busy() === s.id} onClick={() => void onToggle(s)}>
                             {s.disabled ? tm('mg.enable') : tm('mg.disable')}
@@ -202,9 +202,9 @@ export default function StoragesPage() {
                 </For>
               </tbody>
             </table>
-          </Show>
+          </div>
         </Show>
-      </div>
+      </Show>
       <div class="stat">
         <span>{tm('mg.total_items', { n: items().length })}</span>
       </div>

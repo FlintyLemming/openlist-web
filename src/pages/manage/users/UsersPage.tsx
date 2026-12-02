@@ -183,7 +183,7 @@ export default function UsersPage() {
                             <span>{u.disabled ? tm('mg.disabled') : tm('mg.enabled')}</span>
                           </span>
                         </td>
-                        <td class="mg-u-act-cell">
+                        <td class="mg-act-cell">
                           <div class="mg-sh-acts">
                             <Button onClick={() => void onEdit(u)}>{tm('mg.edit')}</Button>
                             <Button disabled={busy()} onClick={() => void onCancel2fa(u)}>

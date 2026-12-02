@@ -182,7 +182,7 @@ export default function SharesPage() {
                         <Show when={isAdmin()}>
                           <td>{s.creator}</td>
                         </Show>
-                        <td>
+                        <td class="mg-act-cell">
                           <div class="mg-sh-acts">
                             <Button onClick={() => void onCopy(s)}>{tm('shares.copy_link')}</Button>
                             <Button onClick={() => void onEdit(s)}>{tm('mg.edit')}</Button>

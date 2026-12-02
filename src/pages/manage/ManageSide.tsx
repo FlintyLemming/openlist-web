@@ -130,7 +130,7 @@ export function ManageNavSelect(props: { route: ManageRoute; sub: string }) {
   })
 
   return (
-    <div class="mg-nav-bar">
+    <div class="mg-nav-mobile">
       <Select
         aria-label={tm('manage.nav')}
         value={activeHref(props.route)}

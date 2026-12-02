@@ -216,7 +216,7 @@ export default function MetasPage() {
                             </span>
                           </Show>
                         </td>
-                        <td>
+                        <td class="mg-act-cell">
                           <div class="mg-sh-acts">
                             <Button disabled={busyId() === m.id} onClick={() => void onEdit(m)}>
                               {tm('mg.edit')}
