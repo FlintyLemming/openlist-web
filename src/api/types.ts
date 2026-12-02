@@ -20,6 +20,7 @@ export interface User {
   disabled: boolean
   otp?: boolean
   sso_id?: string
+  allow_ldap?: boolean
 }
 
 export interface FsListData {

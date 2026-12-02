@@ -79,6 +79,25 @@
 }
 .mg-m-hint { font-size: 12px; color: var(--t3); }
 
+/* Users table & permissions dialog (Task 33, spec §13.3) */
+.mg-table td.mg-u-perms { max-width: 280px; color: var(--t2); }
+.mg-table td.mg-u-act-cell { max-width: none; overflow: visible; }
+.mg-u-warn { margin-top: 0; }
+.mg-u-sw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.mg-u-pgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mg-u-pgrp {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+.mg-u-pgrp-t { font-size: 12px; font-weight: 600; color: var(--t2); margin-bottom: 2px; }
+.mg-u-ssh { max-height: 360px; overflow: auto; }
+.mg-u-spin { display: flex; justify-content: center; padding: 24px 0; }
+
 @media (width < 768px) {
-  .mg-fgrid { grid-template-columns: minmax(0, 1fr); }
+  .mg-fgrid, .mg-u-pgrid { grid-template-columns: minmax(0, 1fr); }
 }
