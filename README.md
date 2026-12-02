@@ -44,6 +44,14 @@
 | :---: | :---: |
 | ![公开分享页](docs/screenshots/share.png) | ![登录页](docs/screenshots/login.png) |
 
+### 移动端适配
+
+针对手机等窄屏设备提供完整的响应式布局与触控体验：顶部紧凑图标导航、抽屉式目录树、双列缩略图网格与精简任务进度视图。
+
+| 文件列表（浅色） | 网格缩略图（深色） | 传输与任务中心 |
+| :---: | :---: | :---: |
+| ![移动端文件列表](docs/screenshots/mobile-files-list.png) | ![移动端深色网格视图](docs/screenshots/mobile-files-grid-dark.png) | ![移动端传输任务中心](docs/screenshots/mobile-transfer.png) |
+
 ## 核心特性
 
 - **全新文件管理体验**：左侧目录树 + 列表/网格双视图、虚拟列表、多选批量操作、键盘导航，同时适配桌面端与移动端触控操作。
