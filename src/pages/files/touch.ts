@@ -79,7 +79,7 @@ export function createTouchPress(onLong: (name: string) => void) {
         lp.fire()
         return true
       }
-      return isTouchContextMenu(e)
+      return (e as PointerEvent).pointerType === 'touch'
     },
     /** True once after a long press fired: the click some browsers send when the finger lifts is not a tap. */
     takeClick(): boolean {

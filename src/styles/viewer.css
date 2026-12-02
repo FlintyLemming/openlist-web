@@ -276,7 +276,7 @@
 }
 
 /* Phones: see mobile.css for shared sizing; opaque chrome, safe-area insets and unobstructed panels here. */
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .vw {
     background: #11161c;
   }

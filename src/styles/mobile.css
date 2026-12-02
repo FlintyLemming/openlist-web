@@ -48,7 +48,7 @@
 }
 
 /* Phones. */
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .app-shell {
     height: 100dvh; /* 100vh would hide the status bar under the browser's own bars */
   }
@@ -238,7 +238,7 @@
 }
 
 /* Phones with a touch screen: iOS zooms into any field under 16px when it takes focus, and stays zoomed. */
-@media (width < 768px) and (pointer: coarse) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .input,
   .search input,
   .vw-text,

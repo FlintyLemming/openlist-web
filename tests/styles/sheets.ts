@@ -36,8 +36,10 @@ export function mediaMatches(query: string, d: Device): boolean {
       .every((f) => {
         const feature = /^\((hover|pointer):\s*(\w+)\)$/.exec(f.trim())
         if (feature) return d[feature[1] as 'hover' | 'pointer'] === feature[2]
-        const below = /^\(width\s*<\s*(\d+)px\)$/.exec(f.trim())
-        return below ? d.width < Number(below[1]) : false
+        const below = /^\(width\s*<\s*(\d+(?:\.\d+)?)px\)$/.exec(f.trim())
+        if (below) return d.width < Number(below[1])
+        const maxW = /^\(max-width:\s*(\d+(?:\.\d+)?)px\)$/.exec(f.trim())
+        return maxW ? d.width <= Number(maxW[1]) : false
       }),
   )
 }

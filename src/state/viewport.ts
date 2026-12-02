@@ -2,9 +2,10 @@ import { createSignal } from 'solid-js'
 
 /**
  * Narrow screens (spec §15: below 768px). Must equal the `@media` query in mobile.css (a test pins the two together).
- * The range form leaves no gap at fractional widths (767.33px on a zoomed or high-density screen), as `max-width: 767px` would.
+ * Uses `max-width: 767.98px` rather than Media Queries Level 4 `(width < 768px)` so iOS < 16.4 Safari and older
+ * WeChat/X5 WebViews still apply the phone layout while avoiding a gap at fractional widths.
  */
-export const NARROW_QUERY = '(width < 768px)'
+export const NARROW_QUERY = '(max-width: 767.98px)'
 
 const [narrow, setNarrow] = createSignal(false)
 /** The phone layout is on: the parts whose structure differs (drawer, toolbar, columns, address) switch on this. */

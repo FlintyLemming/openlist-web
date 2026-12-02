@@ -134,7 +134,7 @@
     margin-right: -4px;
   }
 }
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .fp .bar1 .search:focus-within {
     width: clamp(132px, 44vw, 180px);
   }

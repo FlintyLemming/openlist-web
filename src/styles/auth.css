@@ -90,7 +90,7 @@
   margin-top: 12px;
 }
 
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .auth-card {
     padding: 24px 20px 20px;
   }

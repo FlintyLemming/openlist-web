@@ -276,7 +276,7 @@
   width: 22px;
   height: 22px;
 }
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .ft-head {
     height: 36px;
   }

@@ -101,7 +101,7 @@
   color: var(--t3);
 }
 
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .shr-num {
     max-width: none;
   }
@@ -184,7 +184,7 @@
   gap: 8px;
 }
 
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .shp-sep {
     display: none;
   }
@@ -196,14 +196,14 @@
   }
 }
 
-@media (width < 768px) and (pointer: coarse) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .topbar-logo.shp-home {
     min-width: 40px;
     min-height: 40px;
     justify-content: center;
     flex-shrink: 0;
   }
-  .shp-card-acts .btn {
+  .shp-card-acts .btn:not(.icon-btn) {
     height: 38px;
     min-height: 38px;
   }

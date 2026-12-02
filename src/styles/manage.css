@@ -188,7 +188,7 @@
 .mg-file-row { display: flex; align-items: center; gap: 6px; }
 .mg-file-row > .input { flex: 1; min-width: 0; }
 
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .mg-side { display: none; }
   .mg-nav-mobile { display: flex; }
   .mg-form, .mg-wide-pad { padding: 14px 12px 24px; }
@@ -251,7 +251,7 @@
   .mg-item { flex-wrap: wrap; }
 }
 
-@media (width < 768px) and (pointer: coarse) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .mg-textarea { font-size: 16px; }
   .mg-nav-mobile .select select,
   .mg .btn:not(.icon-btn),

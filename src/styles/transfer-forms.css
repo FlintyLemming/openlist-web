@@ -264,7 +264,7 @@
   justify-content: flex-end;
 }
 
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .dlg-row { flex-wrap: wrap; }
   .dlg-k { width: 100%; }
   .dlg-sel, .dlg-sel .select { width: 100%; }
@@ -274,7 +274,7 @@
   .dl-secret-row, .dl-folder-row { flex-wrap: wrap; }
 }
 
-@media (width < 768px) and (pointer: coarse) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .dlg-links, .dl-card .input, .dl-card .input.mono { font-size: 16px; }
   .dlg-link-btn { display: inline-flex; align-items: center; min-height: 36px; padding: 0 4px; }
   .dlg-path, .dlg-rad .check, .dl-card .check { min-height: 36px; }

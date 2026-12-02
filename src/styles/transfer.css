@@ -211,7 +211,7 @@
   width: 100%;
 }
 
-@media (width < 768px) {
+@media (max-width: 767.98px) {
   .bar2.tr-bar {
     height: auto;
     flex-wrap: wrap;
@@ -273,7 +273,7 @@
   }
 }
 
-@media (width < 768px) and (pointer: coarse) {
+@media (max-width: 767.98px) and (pointer: coarse) {
   .bar2.tr-bar > .btn:not(.icon-btn) {
     height: 40px;
     min-height: 40px;
