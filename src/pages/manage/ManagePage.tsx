@@ -6,6 +6,7 @@ import { setFocusHome } from '~/ui/focus'
 import { ensureManageDict, tm } from './i18n'
 import { ManageNavSelect, ManageSide, SETTING_KEY } from './ManageSide'
 
+const ProfilePage = lazyPage<Record<string, never>>(() => import('./profile/ProfilePage'))
 const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
 const StoragesPage = lazyPage<Record<string, never>>(() => import('./storages/StoragesPage'))
 
@@ -64,7 +65,9 @@ export default function ManagePage(props: { sub: string }) {
           fallback={
             <div class="mg-scroll" ref={scrollEl}>
               <div class="mg-form">
-                <StubCard title={routeTitle(current())} />
+                <Show when={current().page === 'profile'} fallback={<StubCard title={routeTitle(current())} />}>
+                  <ProfilePage />
+                </Show>
               </div>
             </div>
           }
