@@ -36,4 +36,7 @@ export const enShare: Record<keyof typeof zhShare, string> = {
   'share.download': 'Download',
   'share.copy_links': 'Copy direct link',
   'share.preview': 'Preview',
+  'share.creator': 'Creator',
+  'share.creator_self': 'Current user',
+  'share.creator_no_perm': 'No share permission',
 }

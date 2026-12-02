@@ -1,4 +1,4 @@
-import { createEffect, createMemo, onCleanup, Show } from 'solid-js'
+import { createEffect, createMemo, Match, onCleanup, Show, Switch } from 'solid-js'
 import { lazyPage } from '~/shell/LazyPage'
 import { parseManageSub, type ManageRoute } from '~/shell/nav'
 import { narrow } from '~/state/viewport'
@@ -7,8 +7,10 @@ import { ensureManageDict, tm } from './i18n'
 import { ManageNavSelect, ManageSide, SETTING_KEY } from './ManageSide'
 
 const ProfilePage = lazyPage<Record<string, never>>(() => import('./profile/ProfilePage'))
-const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
+const SharesPage = lazyPage<Record<string, never>>(() => import('./shares/SharesPage'))
 const StoragesPage = lazyPage<Record<string, never>>(() => import('./storages/StoragesPage'))
+
+const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
 
 function routeTitle(r: ManageRoute): string {
   switch (r.page) {
@@ -73,16 +75,20 @@ export default function ManagePage(props: { sub: string }) {
           }
         >
           <div class="mg-wide">
-            <Show
-              when={current().page === 'storages'}
+            <Switch
               fallback={
                 <div class="mg-wide-pad">
                   <StubCard title={routeTitle(current())} />
                 </div>
               }
             >
-              <StoragesPage />
-            </Show>
+              <Match when={current().page === 'shares'}>
+                <SharesPage />
+              </Match>
+              <Match when={current().page === 'storages'}>
+                <StoragesPage />
+              </Match>
+            </Switch>
           </div>
         </Show>
       </section>

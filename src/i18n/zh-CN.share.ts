@@ -34,4 +34,7 @@ export const zhShare = {
   'share.download': '下载',
   'share.copy_links': '复制直链',
   'share.preview': '预览',
+  'share.creator': '创建者',
+  'share.creator_self': '当前用户',
+  'share.creator_no_perm': '无分享权限',
 } as const

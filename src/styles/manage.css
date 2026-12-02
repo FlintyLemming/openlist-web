@@ -164,6 +164,33 @@
 .mg-st-acts .btn { height: 22px; padding: 0 8px; font-size: 12px; }
 .mg-st-empty { padding: 48px 16px; text-align: center; color: var(--t3); font-size: 13px; }
 
+/* Manage tables and share dialog helpers (Task 30). */
+.mg-table-wrap { flex: 1; min-width: 0; min-height: 0; overflow: auto; }
+.mg-table { width: 100%; border-collapse: collapse; }
+.mg-table th {
+  position: sticky; top: 0; z-index: 1; height: var(--h-row); padding: 0 10px;
+  background: var(--head); border-bottom: 1px solid var(--line2);
+  font-size: 12px; font-weight: 500; color: var(--t2); text-align: left; white-space: nowrap;
+}
+.mg-table th + th { border-left: 1px solid var(--line2); }
+.mg-table td {
+  height: var(--h-row); padding: 4px 10px; border-bottom: 1px solid var(--row-line);
+  color: var(--t1); white-space: nowrap; max-width: 240px; overflow: hidden; text-overflow: ellipsis;
+}
+.mg-table tbody tr:hover { background: var(--hover); }
+.mg-num { font-variant-numeric: tabular-nums; }
+.mg-link { color: var(--blue); text-decoration: none; font-family: var(--mono); font-size: 12.5px; }
+.mg-link:hover { text-decoration: underline; }
+.mg-dim { color: var(--t3); }
+.mg-st.ok { color: var(--ok); }
+.mg-st.off { color: var(--t3); }
+.mg-st.bad { color: var(--danger); }
+.mg-sh-acts { display: inline-flex; align-items: center; gap: 4px; }
+.mg-sh-acts .btn { height: 22px; padding: 0 8px; font-size: 12px; }
+.mg-files { display: flex; flex-direction: column; gap: 6px; }
+.mg-file-row { display: flex; align-items: center; gap: 6px; }
+.mg-file-row > .input { flex: 1; min-width: 0; }
+
 @media (width < 768px) {
   .mg-form,
   .mg-wide-pad {

@@ -1,16 +1,16 @@
 import { createMemo, createSignal, createUniqueId, For, Show } from 'solid-js'
 import { shareCreate, type Share } from '~/api/share'
-import type { Obj } from '~/api/types'
+import type { Obj, User } from '~/api/types'
 import { appConfig } from '~/config'
 import { t } from '~/i18n'
 import { copyText } from '~/lib/copytext'
 import { formatDate } from '~/lib/format'
-import { expiresAt, randomCode, shareFiles, shareLink, shareText, validShareId, type Expiry } from '~/lib/share'
-import { me, Perm, permBit } from '~/state/session'
+import { expiresAt, randomCode, shareFiles, shareLink, shareText, toDateTimeLocal, validShareId, type Expiry } from '~/lib/share'
+import { isAdmin, me, Perm, permBit } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { Dialog, openModal } from '~/ui/Dialog'
 import { InfoBar } from '~/ui/Feedback'
-import { Radio, TextInput } from '~/ui/Field'
+import { Radio, Select, TextInput } from '~/ui/Field'
 import { Icon } from '~/ui/Icon'
 import { toast } from '~/ui/Toast'
 
@@ -24,10 +24,6 @@ const EXPIRIES = [
   ['custom', 'share.custom'],
 ] as const satisfies readonly (readonly [Expiry, 'share.never' | 'share.d1' | 'share.d7' | 'share.d30' | 'share.custom'])[]
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const toDateTimeLocal = (d: Date) =>
-  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
-
 /** Modal dialog to create a share for the selected items, then show the link and access code (spec §8.8). */
 export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<Share | null> {
   return openModal<Share | null>((done) => {
@@ -37,12 +33,15 @@ export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<S
     const [pwd, setPwd] = createSignal('')
     const [maxStr, setMaxStr] = createSignal('0')
     const [remark, setRemark] = createSignal('')
+    const [creator, setCreator] = createSignal('')
+    const [users, setUsers] = createSignal<User[]>([])
     const [customId, setCustomId] = createSignal('')
     const [busy, setBusy] = createSignal(false)
     const [error, setError] = createSignal('')
     const [created, setCreated] = createSignal<Share | null>(null)
 
-    const [expiryGroup, pwdId, maxId, remarkId, customIdInput, linkId] = [
+    const [expiryGroup, pwdId, maxId, remarkId, creatorId, customIdInput, linkId] = [
+      createUniqueId(),
       createUniqueId(),
       createUniqueId(),
       createUniqueId(),
@@ -50,6 +49,15 @@ export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<S
       createUniqueId(),
       createUniqueId(),
     ]
+
+    if (isAdmin()) {
+      void import('~/api/user')
+        .then((m) => m.userList())
+        .then((r) => {
+          if (!closed && r.code === 200 && r.data) setUsers(r.data.content ?? [])
+        })
+        .catch(() => {})
+    }
 
     const close = () => {
       if (closed) return
@@ -61,7 +69,17 @@ export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<S
       setError('')
     }
 
-    const canCustomId = () => permBit(Perm.CustomShareId)
+    const creatorOptions = createMemo(() => [
+      { value: '', label: t('share.creator_self') },
+      ...users()
+        .filter((u) => u.role !== 1 && u.username !== me()?.username)
+        .map((u) => ({
+          value: u.username,
+          label: ((u.permission >> Perm.Share) & 1) === 1 ? u.username : `${u.username} (${t('share.creator_no_perm')})`,
+        })),
+    ])
+
+    const canCustomId = () => permBit(Perm.CustomShareId) || (isAdmin() && creator() !== '')
     const badId = createMemo(() => canCustomId() && customId() !== '' && !validShareId(customId()))
     const customPast = createMemo(() => {
       if (expiry() !== 'custom' || !customDate()) return false
@@ -82,6 +100,7 @@ export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<S
       const n = Number(maxStr())
       const max_accessed = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
       const id = canCustomId() && customId() ? customId() : undefined
+      const cr = isAdmin() && creator() ? creator() : undefined
       const r = await shareCreate({
         files: shareFiles(me()?.base_path ?? '/', o.dir, o.objs.map((x) => x.name)),
         expires: expiresAt(expiry(), new Date(), customDate()),
@@ -89,6 +108,7 @@ export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<S
         max_accessed,
         remark: remark(),
         ...(id ? { id } : {}),
+        ...(cr ? { creator: cr } : {}),
       })
       if (closed) return
       setBusy(false)
@@ -141,6 +161,13 @@ export function shareDialog(o: { dir: string; objs: readonly Obj[] }): Promise<S
                   </Show>
                 </ul>
               </div>
+
+              <Show when={isAdmin()}>
+                <div class="dlg-label">
+                  <label for={creatorId}>{t('share.creator')}</label>
+                  <Select id={creatorId} value={creator()} options={creatorOptions()} disabled={busy()} onChange={edit(setCreator)} />
+                </div>
+              </Show>
 
               <div class="dlg-label">
                 <span>{t('share.expiry')}</span>
