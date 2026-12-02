@@ -9,6 +9,7 @@ import { ManageNavSelect, ManageSide, SETTING_KEY } from './ManageSide'
 const ProfilePage = lazyPage<Record<string, never>>(() => import('./profile/ProfilePage'))
 const SharesPage = lazyPage<Record<string, never>>(() => import('./shares/SharesPage'))
 const StoragesPage = lazyPage<Record<string, never>>(() => import('./storages/StoragesPage'))
+const StorageFormPage = lazyPage<{ id?: number }>(() => import('./storages/StorageFormPage'))
 
 const WIDE_PAGES = new Set<ManageRoute['page']>(['shares', 'storages', 'users', 'metas'])
 
@@ -67,9 +68,17 @@ export default function ManagePage(props: { sub: string }) {
           fallback={
             <div class="mg-scroll" ref={scrollEl}>
               <div class="mg-form">
-                <Show when={current().page === 'profile'} fallback={<StubCard title={routeTitle(current())} />}>
-                  <ProfilePage />
-                </Show>
+                <Switch fallback={<StubCard title={routeTitle(current())} />}>
+                  <Match when={current().page === 'profile'}>
+                    <ProfilePage />
+                  </Match>
+                  <Match when={current().page === 'storage-new'}>
+                    <StorageFormPage />
+                  </Match>
+                  <Match when={current().page === 'storage-edit'}>
+                    <StorageFormPage id={(current() as { page: 'storage-edit'; id: number }).id} />
+                  </Match>
+                </Switch>
               </div>
             </div>
           }

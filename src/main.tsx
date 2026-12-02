@@ -17,6 +17,7 @@ import './styles/transfer.css'
 import './styles/transfer-forms.css'
 import './styles/share.css'
 import './styles/manage.css'
+import './styles/manage-forms.css'
 import './styles/touch.css'
 import './styles/mobile.css' // last: its narrow-screen rules override the ones above
 import { render } from 'solid-js/web'
