@@ -1,21 +1,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
+import { createSignal } from 'solid-js'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SettingItem } from '~/api/admin'
 import type { SettingGroupSlug } from '~/shell/nav'
 
 const api = vi.hoisted(() => ({
-  settingList: vi.fn(),
-  settingSave: vi.fn(),
-  settingDelete: vi.fn(),
-  settingDefault: vi.fn(),
-  refreshPublicSettings: vi.fn(),
+  settingList: vi.fn(), settingGet: vi.fn(), settingSave: vi.fn(),
+  settingDelete: vi.fn(), settingDefault: vi.fn(), refreshPublicSettings: vi.fn(),
 }))
 
 vi.mock('~/api/admin', async (orig) => ({
   ...(await orig<object>()),
-  settingList: (...a: unknown[]) => api.settingList(...a),
-  settingSave: (...a: unknown[]) => api.settingSave(...a),
-  settingDelete: (...a: unknown[]) => api.settingDelete(...a),
+  settingList: (...a: unknown[]) => api.settingList(...a), settingGet: (...a: unknown[]) => api.settingGet(...a),
+  settingSave: (...a: unknown[]) => api.settingSave(...a), settingDelete: (...a: unknown[]) => api.settingDelete(...a),
   settingDefault: (...a: unknown[]) => api.settingDefault(...a),
 }))
 
@@ -33,16 +30,8 @@ import { SettingForm } from '~/pages/manage/settings/SettingForm'
 import SettingsPage from '~/pages/manage/settings/SettingsPage'
 
 const ok = <T,>(data: T) => ({ code: 200, message: 'success', data })
-
 const mk = (o: Partial<SettingItem> & { key: string }): SettingItem => ({
-  value: '',
-  help: '',
-  type: 'string',
-  options: '',
-  group: 1,
-  flag: 0,
-  index: 0,
-  ...o,
+  value: '', help: '', type: 'string', options: '', group: 1, flag: 0, index: 0, ...o,
 })
 
 beforeAll(async () => {
@@ -53,6 +42,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   api.settingList.mockReset().mockResolvedValue(ok([]))
+  api.settingGet.mockReset().mockResolvedValue(ok(mk({ key: 'token', value: 'tok-123', group: 4 })))
   api.settingSave.mockReset().mockResolvedValue(ok(null))
   api.settingDelete.mockReset().mockResolvedValue(ok(null))
   api.settingDefault.mockReset().mockResolvedValue(ok([]))
@@ -68,15 +58,8 @@ afterEach(() => {
 describe('SettingsPage & SettingForm', () => {
   it('maps all 9 setting group slugs to backend group numbers 1,2,3,4,7,8,9,10,11', async () => {
     const cases: [SettingGroupSlug, number][] = [
-      ['site', 1],
-      ['style', 2],
-      ['preview', 3],
-      ['global', 4],
-      ['sso', 7],
-      ['ldap', 8],
-      ['s3', 9],
-      ['ftp', 10],
-      ['traffic', 11],
+      ['site', 1], ['style', 2], ['preview', 3], ['global', 4], ['sso', 7],
+      ['ldap', 8], ['s3', 9], ['ftp', 10], ['traffic', 11],
     ]
     for (const [slug, group] of cases) {
       api.settingList.mockClear()
@@ -176,30 +159,23 @@ describe('SettingsPage & SettingForm', () => {
 
     fireEvent.click(saveBtn)
     await waitFor(() => expect(api.settingSave).toHaveBeenCalledTimes(1))
-    expect(api.settingSave).toHaveBeenCalledWith([
-      { ...items[1], value: 'My OpenList' },
-    ])
+    expect(api.settingSave).toHaveBeenCalledWith([{ ...items[1], value: 'My OpenList' }])
     await waitFor(() => expect(api.refreshPublicSettings).toHaveBeenCalledTimes(1))
     expect(onSaved).toHaveBeenCalledWith([{ ...items[1], value: 'My OpenList' }])
     expect(saveBtn.disabled).toBe(true)
   })
 
   it('fills defaults from POST settingDefault without saving immediately', async () => {
-    api.settingList.mockResolvedValueOnce(
-      ok([
-        mk({ key: 'version', value: 'v4.2.10', flag: 2, index: 0 }),
-        mk({ key: 'site_title', value: 'Custom Title', group: 1, flag: 0, index: 1 }),
-      ]),
-    )
-    api.settingDefault.mockResolvedValueOnce(
-      ok([
-        mk({ key: 'version', value: 'v4.2.10', flag: 2, index: 0 }),
-        mk({ key: 'site_title', value: 'OpenList', group: 1, flag: 0, index: 1 }),
-      ]),
-    )
+    api.settingList.mockResolvedValueOnce(ok([
+      mk({ key: 'version', value: 'v4.2.10', flag: 2, index: 0 }),
+      mk({ key: 'site_title', value: 'Custom Title', group: 1, flag: 0, index: 1 }),
+    ]))
+    api.settingDefault.mockResolvedValueOnce(ok([
+      mk({ key: 'version', value: 'v4.2.10', flag: 2, index: 0 }),
+      mk({ key: 'site_title', value: 'OpenList', group: 1, flag: 0, index: 1 }),
+    ]))
 
     render(() => <SettingForm group={1} />)
-
     const titleInput = (await screen.findByLabelText('站点标题')) as HTMLInputElement
     const saveBtn = screen.getByRole('button', { name: '保存更改' }) as HTMLButtonElement
     expect(saveBtn.disabled).toBe(true)
@@ -212,32 +188,23 @@ describe('SettingsPage & SettingForm', () => {
   })
 
   it('prompts via confirmDialog on confirmLeave when dirty and blocks if canceled', async () => {
-    api.settingList.mockResolvedValueOnce(
-      ok([mk({ key: 'site_title', value: 'OpenList', group: 1, flag: 0, index: 1 })]),
-    )
-
+    api.settingList.mockResolvedValueOnce(ok([mk({ key: 'site_title', value: 'OpenList', group: 1, flag: 0, index: 1 })]))
     const { unmount } = render(() => <SettingForm group={1} />)
     const titleInput = (await screen.findByLabelText('站点标题')) as HTMLInputElement
 
-    // Clean state allows leaving without prompt
     expect(await confirmLeave()).toBe(true)
-
-    // Make dirty
     fireEvent.input(titleInput, { target: { value: 'Dirty Title' } })
 
-    // Trigger leave and cancel
     const p1 = confirmLeave()
     const dlg1 = await screen.findByRole('dialog')
     fireEvent.click(dlg1.querySelector<HTMLButtonElement>('.dlg-foot .btn:not(.danger)')!)
     expect(await p1).toBe(false)
 
-    // Trigger leave and confirm discard
     const p2 = confirmLeave()
     const dlg2 = await screen.findByRole('dialog')
     fireEvent.click(dlg2.querySelector<HTMLButtonElement>('.dlg-foot .btn.danger')!)
     expect(await p2).toBe(true)
 
-    // beforeunload cancels when dirty
     const ev = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(true)
@@ -247,30 +214,20 @@ describe('SettingsPage & SettingForm', () => {
   })
 
   it('supports header/footer/renderField/validate extension slots for Task 36/37 consumers', async () => {
-    api.settingList.mockResolvedValueOnce(
-      ok([
-        mk({ key: 's3_access_key_id', value: 'old', group: 9, flag: 1, index: 0 }),
-        mk({ key: 's3_buckets', value: '[]', group: 9, flag: 1, index: 2 }),
-      ]),
-    )
+    api.settingList.mockResolvedValueOnce(ok([
+      mk({ key: 's3_access_key_id', value: 'old', group: 9, flag: 1, index: 0 }),
+      mk({ key: 's3_buckets', value: '[]', group: 9, flag: 1, index: 2 }),
+    ]))
     const validate = vi.fn().mockReturnValueOnce('Invalid buckets').mockReturnValueOnce(null)
 
     render(() => (
       <SettingForm
         group={9}
-        header={(ctx) => (
-          <button type="button" onClick={() => ctx.setValue('s3_access_key_id', 'new-key')}>
-            Generate
-          </button>
-        )}
+        header={(ctx) => <button type="button" onClick={() => ctx.setValue('s3_access_key_id', 'new-key')}>Generate</button>}
         footer={() => <div>Custom footer</div>}
         renderField={{
           s3_buckets: (item, ctx) => (
-            <input
-              aria-label="Custom buckets"
-              value={ctx.valueOf(item.key)}
-              onInput={(e) => ctx.setValue(item.key, e.currentTarget.value)}
-            />
+            <input aria-label="Custom buckets" value={ctx.valueOf(item.key)} onInput={(e) => ctx.setValue(item.key, e.currentTarget.value)} />
           ),
         }}
         validate={validate}
@@ -294,5 +251,36 @@ describe('SettingsPage & SettingForm', () => {
     fireEvent.click(saveBtn)
     await waitFor(() => expect(api.settingSave).toHaveBeenCalledTimes(1))
     expect(api.settingSave.mock.calls[0]?.[0]?.[0]?.value).toBe('new-key')
+  })
+
+  it('does not transiently mount incoming group header over previous items when switching groups', async () => {
+    let resolveG4!: (v: ReturnType<typeof ok<SettingItem[]>>) => void
+    api.settingList.mockImplementation((g: number) =>
+      g === 1 ? Promise.resolve(ok([mk({ key: 'site_title', value: 'OpenList', group: 1 })]))
+        : new Promise((res) => { resolveG4 = res }),
+    )
+    const [grp, setGrp] = createSignal<SettingGroupSlug>('site')
+    const { container } = render(() => <SettingsPage group={grp()} />)
+    await screen.findByLabelText('站点标题')
+
+    let tokenCardMounts = 0
+    const mo = new MutationObserver((muts) => {
+      for (const m of muts) for (const n of m.addedNodes) {
+        if (n instanceof HTMLElement && n.textContent?.includes('API 令牌')) tokenCardMounts++
+      }
+    })
+    mo.observe(container, { childList: true, subtree: true })
+
+    setGrp('global')
+    await Promise.resolve()
+    expect(tokenCardMounts).toBe(0)
+    expect(api.settingGet).not.toHaveBeenCalled()
+    expect(screen.queryByLabelText('站点标题')).toBeNull()
+
+    resolveG4(ok([mk({ key: 'version', value: 'v4.2.10', group: 4, flag: 2 })]))
+    await waitFor(() => expect(api.settingGet).toHaveBeenCalledTimes(1))
+    expect(tokenCardMounts).toBe(1)
+    expect(api.settingGet).toHaveBeenCalledWith('token')
+    mo.disconnect()
   })
 })

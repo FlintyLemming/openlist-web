@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
+import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { User } from '~/api/types'
 import { Perm } from '~/state/session'
@@ -16,12 +16,14 @@ vi.mock('~/state/session', async (orig) => ({
 }))
 
 import { setLocale } from '~/i18n'
+import { setDirtyGuard } from '~/pages/manage/context'
 import { UserMenu } from '~/shell/UserMenu'
 import { initRouter, loc } from '~/state/router'
 import { closeMenu } from '~/ui/Menu'
 
 beforeEach(async () => {
   await setLocale('zh-CN')
+  setDirtyGuard(null)
   who.me = { id: 3, username: 'tester', base_path: '/', role: 0, permission: 0, disabled: false }
   history.replaceState(null, '', '/')
   initRouter('/')
@@ -30,6 +32,7 @@ beforeEach(async () => {
 afterEach(() => {
   closeMenu()
   cleanup()
+  setDirtyGuard(null)
   history.replaceState(null, '', '/')
   initRouter('/')
 })
@@ -73,5 +76,34 @@ describe('UserMenu links', () => {
     render(() => <UserMenu />)
     expect(document.querySelector('.topbar-user')).toBeNull()
     expect(screen.getByRole('button', { name: '登录' })).toBeTruthy()
+  })
+
+  it('respects setDirtyGuard before navigating via Profile and My Shares menu items', async () => {
+    who.me = { id: 1, username: 'admin', base_path: '/', role: 2, permission: 0, disabled: false }
+    history.replaceState(null, '', '/@manage/settings/site')
+    initRouter('/')
+    render(() => <UserMenu />)
+
+    setDirtyGuard(async () => false)
+    fireEvent.click(document.querySelector('.topbar-user')!)
+    fireEvent.click(await screen.findByRole('menuitem', { name: '个人资料' }))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(loc().path).toBe('/@manage/settings/site')
+
+    fireEvent.click(document.querySelector('.topbar-user')!)
+    fireEvent.click(await screen.findByRole('menuitem', { name: '我的分享' }))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(loc().path).toBe('/@manage/settings/site')
+
+    setDirtyGuard(async () => true)
+    fireEvent.click(document.querySelector('.topbar-user')!)
+    fireEvent.click(await screen.findByRole('menuitem', { name: '我的分享' }))
+    await waitFor(() => expect(loc().path).toBe('/@manage/shares'))
+
+    fireEvent.click(document.querySelector('.topbar-user')!)
+    fireEvent.click(await screen.findByRole('menuitem', { name: '个人资料' }))
+    await waitFor(() => expect(loc().path).toBe('/@manage'))
   })
 })

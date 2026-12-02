@@ -36,7 +36,7 @@ export function shareEditDialog(o: { share?: Share }): Promise<boolean> {
     const isEdit = !!base
     const initialExp = parseInitialExpiry(base?.expires)
 
-    const [files, setFiles] = createSignal<string[]>(base?.files.length ? [...base.files] : [''])
+    const [files, setFiles] = createSignal<string[]>(base?.files?.length ? [...base.files] : [''])
     const [expires, setExpires] = createSignal(initialExp)
     const [pwd, setPwd] = createSignal(base?.pwd ?? '')
     const [maxStr, setMaxStr] = createSignal(String(base?.max_accessed ?? 0))

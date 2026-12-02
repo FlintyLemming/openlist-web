@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js'
 import {
   driverInfo,
   driverNames,
@@ -54,8 +54,10 @@ export default function StorageFormPage(props: { id?: number }) {
   const [loadingDriver, setLoadingDriver] = createSignal(false)
   const [saving, setSaving] = createSignal(false)
 
+  let alive = true
   let loadSeq = 0
   let driverSeq = 0
+  onCleanup(() => { alive = false })
 
   async function initPage(id: number | undefined): Promise<void> {
     const mine = ++loadSeq
@@ -76,7 +78,7 @@ export default function StorageFormPage(props: { id?: number }) {
     if (id === undefined) {
       setDriver('')
       const [namesResp, loadedDict] = await Promise.all([driverNames(), loadDriversDict().catch(() => null)])
-      if (mine !== loadSeq || account() !== who) return
+      if (!alive || mine !== loadSeq || account() !== who) return
       setDict(loadedDict)
       setLoading(false)
       if (namesResp.code === 200 && namesResp.data) setDrivers(namesResp.data)
@@ -85,7 +87,7 @@ export default function StorageFormPage(props: { id?: number }) {
     }
 
     const [stResp, loadedDict] = await Promise.all([storageGet(id), loadDriversDict().catch(() => null)])
-    if (mine !== loadSeq || account() !== who) return
+    if (!alive || mine !== loadSeq || account() !== who) return
     setDict(loadedDict)
     if (stResp.code !== 200 || !stResp.data) {
       setLoading(false)
@@ -95,7 +97,7 @@ export default function StorageFormPage(props: { id?: number }) {
     const existing = stResp.data
     setDriver(existing.driver)
     const infoResp = await driverInfo(existing.driver)
-    if (mine !== loadSeq || account() !== who) return
+    if (!alive || mine !== loadSeq || account() !== who) return
     setLoading(false)
     if (infoResp.code !== 200 || !infoResp.data) {
       setError(infoResp.message || tm('mg.load_failed'))
@@ -120,7 +122,7 @@ export default function StorageFormPage(props: { id?: number }) {
     setFieldErrors({})
     setError('')
     const r = await driverInfo(name)
-    if (mine !== driverSeq || account() !== who) return
+    if (!alive || mine !== driverSeq || account() !== who) return
     setLoadingDriver(false)
     if (r.code !== 200 || !r.data) {
       setInfo(null)
@@ -173,9 +175,10 @@ export default function StorageFormPage(props: { id?: number }) {
         if (account() !== who) return
         if (r.code === 200) {
           afterMutation()
+          if (!alive) return
           toast.success(tm('mg.saved'))
           navigate('/@manage/storages')
-        } else {
+        } else if (alive) {
           setError(r.message || tm('mg.load_failed'))
         }
       } else {
@@ -183,9 +186,11 @@ export default function StorageFormPage(props: { id?: number }) {
         if (account() !== who) return
         if (r.code === 200) {
           afterMutation()
+          if (!alive) return
           toast.success(tm('storages.created_ok'))
           navigate('/@manage/storages')
         } else {
+          if (!alive) return
           const msg = r.message || tm('mg.load_failed')
           setError(msg)
           if (r.data?.id) {
@@ -195,7 +200,7 @@ export default function StorageFormPage(props: { id?: number }) {
         }
       }
     } finally {
-      if (account() === who) setSaving(false)
+      if (alive && account() === who) setSaving(false)
     }
   }
 

@@ -7,44 +7,24 @@ import { ensureManageDict } from '~/pages/manage/i18n'
 import { Perm } from '~/state/session'
 
 const mocks = vi.hoisted(() => ({
-  shareList: vi.fn(),
-  shareCreate: vi.fn(),
-  shareUpdate: vi.fn(),
-  shareEnable: vi.fn(),
-  shareDisable: vi.fn(),
-  shareDelete: vi.fn(),
-  userList: vi.fn(),
-  pickServerFolder: vi.fn(),
-  copyText: vi.fn(),
-  toastSuccess: vi.fn(),
-  toastError: vi.fn(),
+  shareList: vi.fn(), shareCreate: vi.fn(), shareUpdate: vi.fn(),
+  shareEnable: vi.fn(), shareDisable: vi.fn(), shareDelete: vi.fn(),
+  userList: vi.fn(), pickServerFolder: vi.fn(), copyText: vi.fn(),
+  toastSuccess: vi.fn(), toastError: vi.fn(),
   me: { id: 1, username: 'admin', base_path: '/', role: 2, permission: 0x71ff, disabled: false } as User | null,
 }))
 
 vi.mock('~/api/share', async (orig) => ({
   ...(await orig<object>()),
-  shareList: (...a: unknown[]) => mocks.shareList(...a),
-  shareCreate: (...a: unknown[]) => mocks.shareCreate(...a),
-  shareUpdate: (...a: unknown[]) => mocks.shareUpdate(...a),
-  shareEnable: (...a: unknown[]) => mocks.shareEnable(...a),
-  shareDisable: (...a: unknown[]) => mocks.shareDisable(...a),
-  shareDelete: (...a: unknown[]) => mocks.shareDelete(...a),
+  shareList: (...a: unknown[]) => mocks.shareList(...a), shareCreate: (...a: unknown[]) => mocks.shareCreate(...a),
+  shareUpdate: (...a: unknown[]) => mocks.shareUpdate(...a), shareEnable: (...a: unknown[]) => mocks.shareEnable(...a),
+  shareDisable: (...a: unknown[]) => mocks.shareDisable(...a), shareDelete: (...a: unknown[]) => mocks.shareDelete(...a),
 }))
-vi.mock('~/api/user', () => ({
-  userList: (...a: unknown[]) => mocks.userList(...a),
-}))
-vi.mock('~/pages/manage/path', async (orig) => ({
-  ...(await orig<object>()),
-  pickServerFolder: (...a: unknown[]) => mocks.pickServerFolder(...a),
-}))
-vi.mock('~/lib/copytext', () => ({
-  copyText: (...a: unknown[]) => mocks.copyText(...a),
-}))
+vi.mock('~/api/user', () => ({ userList: (...a: unknown[]) => mocks.userList(...a) }))
+vi.mock('~/pages/manage/path', async (orig) => ({ ...(await orig<object>()), pickServerFolder: (...a: unknown[]) => mocks.pickServerFolder(...a) }))
+vi.mock('~/lib/copytext', () => ({ copyText: (...a: unknown[]) => mocks.copyText(...a) }))
 vi.mock('~/ui/Toast', () => ({
-  toast: {
-    success: (...a: unknown[]) => mocks.toastSuccess(...a),
-    error: (...a: unknown[]) => mocks.toastError(...a),
-  },
+  toast: { success: (...a: unknown[]) => mocks.toastSuccess(...a), error: (...a: unknown[]) => mocks.toastError(...a) },
 }))
 vi.mock('~/state/session', async (orig) => ({
   ...(await orig<object>()),
@@ -288,5 +268,22 @@ describe('SharesPage', () => {
       remark: 'new note',
     })
     await waitFor(() => expect(mocks.shareList).toHaveBeenCalledTimes(2))
+  })
+
+  it('handles shares with null files without throwing in table or edit dialog', async () => {
+    mocks.shareList.mockResolvedValueOnce(
+      ok({ content: [makeShare({ id: 'null-f', files: null as unknown as string[] })], total: 1 }),
+    )
+
+    render(() => <SharesPage />)
+    await screen.findByRole('link', { name: 'null-f' })
+    const row = screen.getByRole('link', { name: 'null-f' }).closest('tr')!
+    expect(within(row).getByText('无文件')).toBeTruthy()
+
+    fireEvent.click(within(row).getByRole('button', { name: '编辑' }))
+    const dlg = await screen.findByRole('dialog')
+    const pathInput = within(dlg).getByLabelText('文件路径') as HTMLInputElement
+    expect(pathInput.value).toBe('')
+    expect((within(dlg).getByRole('button', { name: '确定' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

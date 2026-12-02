@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@solidjs/testing-library'
+import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const who = vi.hoisted(() => ({ guest: false }))
@@ -8,12 +8,17 @@ vi.mock('~/state/session', async (orig) => ({
   isGuest: () => who.guest,
 }))
 
+import { setDirtyGuard } from '~/pages/manage/context'
 import { TopBar } from '~/shell/TopBar'
 import { UserMenu } from '~/shell/UserMenu'
+import { initRouter, loc } from '~/state/router'
 
 afterEach(() => {
   cleanup()
+  setDirtyGuard(null)
   who.guest = false
+  history.replaceState(null, '', '/')
+  initRouter('/')
 })
 
 const mount = () =>
@@ -45,5 +50,29 @@ describe('TopBar parts the phone layout reshapes (spec §15)', () => {
     expect(document.querySelector('.topbar-user')).toBeNull()
     expect(document.querySelector('.topbar-theme')).not.toBeNull()
     expect(screen.getByRole('button', { name: '登录' })).toBeTruthy()
+  })
+
+  it('respects setDirtyGuard before navigating on TopBar tab clicks', async () => {
+    history.replaceState(null, '', '/@manage/settings/site')
+    initRouter('/')
+    render(() => (
+      <TopBar
+        items={[
+          { id: 'files', label: '文件', href: '/', icon: 'folder' },
+          { id: 'manage', label: '管理', href: '/@manage', icon: 'gear' },
+        ]}
+        active="manage"
+      />
+    ))
+    const filesTab = screen.getByRole('link', { name: '文件' })
+    setDirtyGuard(async () => false)
+    fireEvent.click(filesTab)
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(loc().path).toBe('/@manage/settings/site')
+
+    setDirtyGuard(async () => true)
+    fireEvent.click(filesTab)
+    await waitFor(() => expect(loc().path).toBe('/'))
   })
 })

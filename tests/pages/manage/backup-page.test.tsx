@@ -105,6 +105,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.useRealTimers()
   cleanup()
   document.querySelectorAll('.scrim').forEach((el) => el.remove())
   vi.restoreAllMocks()
@@ -129,8 +130,33 @@ describe('BackupPage', () => {
     expect(mocks.settingList).toHaveBeenCalledTimes(1)
     expect(mocks.shareList).not.toHaveBeenCalled()
     expect(URL.createObjectURL).toHaveBeenCalledTimes(1)
-    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-backup')
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
     expect(mocks.toastSuccess).toHaveBeenCalled()
+  })
+
+  it('defers URL.revokeObjectURL via setTimeout instead of revoking synchronously during a.click()', async () => {
+    vi.useFakeTimers()
+    let clicked = false
+    let revokedDuringClick = false
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {
+      clicked = true
+      revokedDuringClick = (URL.revokeObjectURL as ReturnType<typeof vi.fn>).mock.calls.length > 0
+    })
+
+    render(() => <BackupPage />)
+    fireEvent.click(screen.getByRole('button', { name: '导出备份' }))
+    for (let i = 0; i < 12; i++) await Promise.resolve()
+
+    expect(clicked).toBe(true)
+    expect(revokedDuringClick).toBe(false)
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(9999)
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled()
+
+    await vi.advanceTimersByTimeAsync(1)
+    expect(URL.revokeObjectURL).toHaveBeenCalledTimes(1)
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:mock-backup')
   })
 
   it('unlocks encrypted backup preview, shows 5 section counts, override warning, danger confirm, and summary list', async () => {

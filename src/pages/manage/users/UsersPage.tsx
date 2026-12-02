@@ -3,7 +3,7 @@ import type { User } from '~/api/types'
 import { userCancel2fa, userDelCache, userDelete, userList } from '~/api/user'
 import { t } from '~/i18n'
 import { hasBit, PERM_GROUPS, summarizePermissions } from '~/lib/permissions'
-import { account } from '~/state/session'
+import { account, me, refreshMe } from '~/state/session'
 import { Button } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { InfoBar, Spinner, StatusDot } from '~/ui/Feedback'
@@ -77,7 +77,9 @@ export default function UsersPage() {
     const who = account()
     setBusyId(u.id)
     const r = await userCancel2fa(u.id)
-    if (!alive || account() !== who) return
+    if (account() !== who) return
+    if (r.code === 200 && u.id === me()?.id) void refreshMe()
+    if (!alive) return
     setBusyId(null)
     if (r.code === 200) toast.success(tm('profile.twofa_canceled_ok'))
     else toast.error(r.message || t('ops.failed'))

@@ -25,10 +25,11 @@ const STATUS_KEY: Record<ShareStatus, ManageKey> = {
   no_perm: 'shares.st_no_perm',
 }
 
-function summarizeFiles(files: readonly string[]): string {
-  if (!files.length) return '—'
-  const first = basename(files[0]!) || '/'
-  return files.length === 1 ? first : tm('shares.files_more', { first, n: files.length })
+function summarizeFiles(files: readonly string[] | null | undefined): string {
+  const list = files ?? []
+  if (!list.length) return '—'
+  const first = basename(list[0]!) || '/'
+  return list.length === 1 ? first : tm('shares.files_more', { first, n: list.length })
 }
 
 export default function SharesPage() {
@@ -155,6 +156,7 @@ export default function SharesPage() {
                     const st = () => statusOf(s)
                     const exp = () => (s.expires ? formatDate(s.expires) || tm('shares.never') : tm('shares.never'))
                     const busy = () => busyId() === s.id
+                    const files = s.files ?? []
                     return (
                       <tr>
                         <td>
@@ -162,7 +164,7 @@ export default function SharesPage() {
                             {s.id}
                           </a>
                         </td>
-                        <td title={s.files.join('\n')}>{summarizeFiles(s.files)}</td>
+                        <td title={files.join('\n')}>{summarizeFiles(files)}</td>
                         <td class="mg-num">{exp()}</td>
                         <td>
                           <Show when={s.pwd} fallback={<span class="mg-dim">—</span>}>

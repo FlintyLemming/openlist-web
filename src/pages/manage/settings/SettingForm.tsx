@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, type JSX } from 'solid-js'
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show, type JSX } from 'solid-js'
 import { settingDefault, settingDelete, settingList, settingSave, type SettingItem } from '~/api/admin'
 import { account, refreshPublicSettings } from '~/state/session'
 import { Button } from '~/ui/Button'
@@ -29,6 +29,7 @@ export function SettingForm(props: SettingFormProps) {
   const [items, setItems] = createSignal<SettingItem[]>([])
   const [draft, setDraft] = createSignal<Record<string, string>>({})
   const [loading, setLoading] = createSignal(true)
+  const [loadedGroup, setLoadedGroup] = createSignal<number | null>(null)
   const [saving, setSaving] = createSignal(false)
   const [resetting, setResetting] = createSignal(false)
   const [deletingKey, setDeletingKey] = createSignal<string | null>(null)
@@ -47,17 +48,24 @@ export function SettingForm(props: SettingFormProps) {
     setDepOpen(false)
     const [resp] = await Promise.all([settingList(group), ensureSettingDict()])
     if (mine !== loadSeq || account() !== who) return
-    setLoading(false)
     if (resp.code === 200 && resp.data) {
       const sorted = [...resp.data].sort((a, b) => a.index - b.index)
       const nextDraft: Record<string, string> = {}
       for (const it of sorted) nextDraft[it.key] = it.value
-      setItems(sorted)
-      setDraft(nextDraft)
+      batch(() => {
+        setItems(sorted)
+        setDraft(nextDraft)
+        setLoadedGroup(group)
+        setLoading(false)
+      })
     } else {
-      setItems([])
-      setDraft({})
-      setError(resp.message || tm('mg.load_failed'))
+      batch(() => {
+        setItems([])
+        setDraft({})
+        setError(resp.message || tm('mg.load_failed'))
+        setLoadedGroup(group)
+        setLoading(false)
+      })
     }
   }
 
@@ -214,7 +222,7 @@ export function SettingForm(props: SettingFormProps) {
         )}
       </Show>
 
-      <Show when={!loading()} fallback={<div class="fp-center"><Spinner /></div>}>
+      <Show when={!loading() && loadedGroup() === props.group} fallback={<div class="fp-center"><Spinner /></div>}>
         {props.header?.(ctx)}
 
         <div class="mg-card">

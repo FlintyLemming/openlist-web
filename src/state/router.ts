@@ -100,3 +100,28 @@ export function refOf(l: Loc): string {
 export function back(): void {
   history.back()
 }
+
+export type LeaveGuard = () => Promise<boolean> | boolean
+let leaveGuard: LeaveGuard | null = null
+let confirmingLeave = false
+
+export function setLeaveGuard(fn: LeaveGuard | null): void {
+  leaveGuard = fn
+}
+
+export async function confirmLeave(): Promise<boolean> {
+  if (!leaveGuard) return true
+  if (confirmingLeave) return false
+  confirmingLeave = true
+  try {
+    return !!(await leaveGuard())
+  } finally {
+    confirmingLeave = false
+  }
+}
+
+export async function navigateGuarded(path: string): Promise<void> {
+  if (hrefFor(base, path) === hrefFor(base, loc().path, Object.fromEntries(loc().query))) return
+  if (leaveGuard && !(await confirmLeave())) return
+  navigate(path)
+}

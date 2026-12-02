@@ -233,7 +233,7 @@ export default function IndexesPage() {
             )}
           </Show>
           <div class="mg-acts">
-            <Button variant="primary" disabled={!canRun()} onClick={() => canRun() && void runAction('build', indexBuild, 'indexes.build_started', () => startPoll(false))}>
+            <Button variant="primary" disabled={!canRun()} onClick={() => canRun() && void runAction('build', indexBuild, 'indexes.build_started', () => startPoll(true))}>
               {tm('indexes.build')}
             </Button>
             <Button disabled={!building() || busy() !== null} onClick={() => building() && !busy() && void runAction('stop', indexStop, 'indexes.stopped', () => void loadProgress())}>

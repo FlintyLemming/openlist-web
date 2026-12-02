@@ -76,4 +76,55 @@ describe('createLazyDict', () => {
       await switching.catch(() => {})
     }
   })
+
+  it('loads desired locale when ensure() is called mid-flight during setLocale("en") with zero raw keys', async () => {
+    const slowEn = deferred<Record<'s', string>>()
+    const slow = createLazyDict({ 'zh-CN': async () => ({ s: '慢' }), en: () => slowEn.promise })
+    await slow.ensure('zh-CN')
+
+    const lateDefaultEn = deferred<Record<'k', string>>()
+    const lateDefault = createLazyDict({ 'zh-CN': async () => ({ k: '默' }), en: () => lateDefaultEn.promise })
+    const lateExplicitEn = deferred<Record<'k', string>>()
+    const lateExplicit = createLazyDict({ 'zh-CN': async () => ({ k: '显' }), en: () => lateExplicitEn.promise })
+
+    const switching = setLocale('en')
+    try {
+      await Promise.resolve()
+      expect(locale()).toBe('zh-CN')
+
+      const p1 = lateDefault.ensure()
+      const p2 = lateExplicit.ensure('zh-CN')
+
+      slowEn.resolve({ s: 'slow' })
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(locale()).toBe('zh-CN')
+
+      lateDefaultEn.resolve({ k: 'Default EN' })
+      lateExplicitEn.resolve({ k: 'Explicit EN' })
+      await Promise.all([switching, p1, p2])
+
+      expect(locale()).toBe('en')
+      expect(lateDefault.t('k')).toBe('Default EN')
+      expect(lateExplicit.t('k')).toBe('Explicit EN')
+    } finally {
+      slowEn.resolve({ s: 'slow' })
+      lateDefaultEn.resolve({ k: 'Default EN' })
+      lateExplicitEn.resolve({ k: 'Explicit EN' })
+      await switching.catch(() => {})
+    }
+  })
+
+  it('completes core setLocale("en") even when an active lazy dict loader rejects', async () => {
+    const enLoader = vi.fn().mockRejectedValueOnce(new Error('chunk failed')).mockResolvedValue({ k: 'Recovered' })
+    const flaky = createLazyDict({ 'zh-CN': async () => ({ k: '中文' }), en: enLoader })
+    await flaky.ensure('zh-CN')
+
+    await expect(setLocale('en')).resolves.toBeUndefined()
+    expect(locale()).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+
+    await flaky.ensure('en')
+    expect(flaky.t('k')).toBe('Recovered')
+  })
 })

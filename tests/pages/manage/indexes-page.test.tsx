@@ -131,7 +131,7 @@ describe('IndexesPage', () => {
     expect(mocks.toastError).not.toHaveBeenCalled()
   })
 
-  it('polls every 2s after Build, shows tabular-nums count/last_done_time/error without aria-live, and stops on is_done', async () => {
+  it('enters building immediately after Build, skips 0ms poll, polls every 2s without aria-live, and stops on is_done', async () => {
     vi.useFakeTimers()
     mocks.indexProgress
       .mockResolvedValueOnce(ok<IndexProgress>({ obj_count: 0, is_done: true, last_done_time: null, error: '' }))
@@ -149,19 +149,23 @@ describe('IndexesPage', () => {
     fireEvent.click(btn('构建索引'))
     await flush()
     expect(mocks.indexBuild).toHaveBeenCalledTimes(1)
-    expect(mocks.indexProgress).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('42').classList.contains('mg-num')).toBe(true)
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(1)
     expect(btn('停止').disabled).toBe(false)
     expect(btn('构建索引').disabled).toBe(true)
     expect(btn('清空索引').disabled).toBe(true)
+
+    await vi.advanceTimersByTimeAsync(1999)
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    await flush()
+    expect(mocks.indexProgress).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('42').classList.contains('mg-num')).toBe(true)
 
     const sec = container.querySelector('.mg-idx-sec')!
     expect(sec.querySelector('[aria-live]')).toBeNull()
     expect(sec.querySelector('.mg-idx-stats [role="status"], .mg-idx-stats [role="alert"]')).toBeNull()
 
-    await vi.advanceTimersByTimeAsync(1999)
-    expect(mocks.indexProgress).toHaveBeenCalledTimes(2)
-    await vi.advanceTimersByTimeAsync(1)
+    await vi.advanceTimersByTimeAsync(2000)
     await flush()
     expect(mocks.indexProgress).toHaveBeenCalledTimes(3)
     expect(screen.getByText('128')).toBeTruthy()

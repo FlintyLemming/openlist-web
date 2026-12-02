@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   userSshKeyDelete: vi.fn(),
   pickServerFolder: vi.fn(),
   signedOut: vi.fn(),
+  refreshMe: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   me: { id: 1, username: 'admin', base_path: '/', role: 2, permission: 0x71ff, disabled: false, allow_ldap: true } as User | null,
@@ -46,6 +47,7 @@ vi.mock('~/state/session', async (orig) => ({
   isAdmin: () => mocks.me?.role === 2,
   account: () => (mocks.me ? `${mocks.me.id}\n${mocks.me.username}\n${mocks.me.base_path}` : ''),
   signedOut: (...a: unknown[]) => mocks.signedOut(...a),
+  refreshMe: (...a: unknown[]) => mocks.refreshMe(...a),
 }))
 
 import UsersPage from '~/pages/manage/users/UsersPage'
@@ -77,6 +79,7 @@ beforeEach(() => {
   mocks.userSshKeyDelete.mockReset().mockResolvedValue(ok(null))
   mocks.pickServerFolder.mockReset().mockResolvedValue('/team/docs')
   mocks.signedOut.mockReset()
+  mocks.refreshMe.mockReset().mockResolvedValue(null)
   mocks.toastSuccess.mockReset()
   mocks.toastError.mockReset()
 })
@@ -263,5 +266,26 @@ describe('UsersPage', () => {
     fireEvent.click(within(editDlg).getByRole('button', { name: '确定' }))
     expect((await within(editDlg).findByRole('alert')).textContent).toContain('update failed')
     expect(mocks.signedOut).not.toHaveBeenCalled()
+  })
+
+  it('calls refreshMe when canceling 2FA on the current admin row but not on another user', async () => {
+    render(() => <UsersPage />)
+    await screen.findByText('tester')
+
+    fireEvent.click(within(screen.getByText('tester').closest('tr')!).getByRole('button', { name: '取消 2FA' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '取消 2FA' }))
+    await waitFor(() => expect(mocks.userCancel2fa).toHaveBeenCalledWith(3))
+    expect(mocks.refreshMe).not.toHaveBeenCalled()
+
+    fireEvent.click(within(screen.getByText('admin').closest('tr')!).getByRole('button', { name: '取消 2FA' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '取消 2FA' }))
+    await waitFor(() => expect(mocks.userCancel2fa).toHaveBeenCalledWith(1))
+    await waitFor(() => expect(mocks.refreshMe).toHaveBeenCalledTimes(1))
+
+    mocks.userCancel2fa.mockResolvedValueOnce({ code: 500, message: 'fail', data: null })
+    fireEvent.click(within(screen.getByText('admin').closest('tr')!).getByRole('button', { name: '取消 2FA' }))
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: '取消 2FA' }))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalled())
+    expect(mocks.refreshMe).toHaveBeenCalledTimes(1)
   })
 })

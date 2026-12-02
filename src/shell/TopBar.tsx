@@ -1,6 +1,6 @@
 import { For, Show, type JSX } from 'solid-js'
 import { appConfig } from '~/config'
-import { hrefFor, navigate } from '~/state/router'
+import { hrefFor, navigateGuarded } from '~/state/router'
 import { setting } from '~/state/session'
 import { Badge } from '~/ui/Feedback'
 import { Icon, type IconName } from '~/ui/Icon'
@@ -18,7 +18,7 @@ export function TopBar(props: { items: TopBarItem[]; active: TopBarItem['id'] | 
   const onClick = (e: MouseEvent, href: string) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
     e.preventDefault()
-    navigate(href)
+    void navigateGuarded(href)
   }
   return (
     <header class="topbar">

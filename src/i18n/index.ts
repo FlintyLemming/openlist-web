@@ -22,6 +22,7 @@ export { locale }
 
 const activeDicts = new Set<(l: Locale) => Promise<void>>()
 let localeSeq = 0
+let desiredLocale: Locale = initial
 
 async function load(l: Locale): Promise<Record<string, string>> {
   return l === 'zh-CN' ? zh : (await import('./en')).en
@@ -29,7 +30,17 @@ async function load(l: Locale): Promise<Record<string, string>> {
 
 export async function setLocale(l: Locale): Promise<void> {
   const seq = ++localeSeq
-  const [d] = await Promise.all([load(l), ...[...activeDicts].map((fn) => fn(l))])
+  desiredLocale = l
+  const awaited = new Set<(loc: Locale) => Promise<void>>()
+  const initialDicts = [...activeDicts]
+  for (const fn of initialDicts) awaited.add(fn)
+  const [d] = await Promise.all([load(l), Promise.allSettled(initialDicts.map((fn) => fn(l)))])
+  while (seq === localeSeq) {
+    const added = [...activeDicts].filter((fn) => !awaited.has(fn))
+    if (added.length === 0) break
+    for (const fn of added) awaited.add(fn)
+    await Promise.allSettled(added.map((fn) => fn(l)))
+  }
   if (seq !== localeSeq) return
   batch(() => {
     setDict(d)
@@ -93,8 +104,9 @@ export function createLazyDict<K extends string>(loaders: Record<Locale, () => P
   }
 
   return {
-    ensure(l: Locale = locale()): Promise<void> {
+    ensure(l: Locale = desiredLocale): Promise<void> {
       activeDicts.add(loadLocale)
+      if (l !== desiredLocale) void loadLocale(desiredLocale).catch(() => {})
       return loadLocale(l)
     },
     t(key: K, params?: Params): string {

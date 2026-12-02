@@ -39,7 +39,7 @@ vi.mock('~/state/session', async (orig) => ({
 import { setLocale } from '~/i18n'
 import { ensureManageDict } from '~/pages/manage/i18n'
 import StorageFormPage from '~/pages/manage/storages/StorageFormPage'
-import { initRouter, loc } from '~/state/router'
+import { initRouter, loc, navigate } from '~/state/router'
 import { resetAccount } from '~/state/session'
 
 const ok = <T,>(data: T) => ({ code: 200, message: 'success', data })
@@ -256,5 +256,35 @@ describe('StorageFormPage', () => {
     render(() => <StorageFormPage id={12} />)
     await waitFor(() => expect(api.storageGet).toHaveBeenCalledWith(12))
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('skips navigate after unmount while storageUpdate or storageCreate is pending while still running afterMutation on 200', async () => {
+    let resolveUpdate!: (v: ReturnType<typeof ok<null>>) => void
+    api.storageUpdate.mockImplementationOnce(() => new Promise((res) => { resolveUpdate = res }))
+    history.replaceState(null, '', '/@manage/storages/3')
+    initRouter('/')
+    const r1 = render(() => <StorageFormPage id={3} />)
+    await waitFor(() => expect(api.driverInfo).toHaveBeenCalledWith('Local'))
+    fireEvent.click(screen.getByRole('button', { name: '保存' }))
+    r1.unmount()
+    navigate('/@manage/users')
+    resolveUpdate(ok(null))
+    for (let i = 0; i < 6; i++) await Promise.resolve()
+    expect(hooks.invalidateTree).toHaveBeenCalledWith('/')
+    expect(hooks.resetTree).toHaveBeenCalledWith('/')
+    expect(hooks.invalidateRootIcons).toHaveBeenCalledTimes(1)
+    expect(loc().path).toBe('/@manage/users')
+
+    let resolveCreate!: (v: { code: number; message: string; data: { id: number } }) => void
+    api.storageCreate.mockImplementationOnce(() => new Promise((res) => { resolveCreate = res }))
+    const r2 = render(() => <StorageFormPage />)
+    fireEvent.click(await screen.findByRole('option', { name: /Local/ }))
+    fireEvent.input(await screen.findByLabelText(/挂载路径/), { target: { value: '/slow' } })
+    fireEvent.click(screen.getByRole('button', { name: '添加' }))
+    r2.unmount()
+    navigate('/@manage/about')
+    resolveCreate({ code: 500, message: 'slow fail', data: { id: 15 } })
+    for (let i = 0; i < 6; i++) await Promise.resolve()
+    expect(loc().path).toBe('/@manage/about')
   })
 })

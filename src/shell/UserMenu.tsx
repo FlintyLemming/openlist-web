@@ -1,6 +1,6 @@
 import { Show } from 'solid-js'
 import { locale, setLocale, t, type Locale } from '~/i18n'
-import { loc, navigate, refOf } from '~/state/router'
+import { loc, navigate, navigateGuarded, refOf } from '~/state/router'
 import { signOut } from './bootstate'
 import { isAdmin, isGuest, me, Perm, permBit } from '~/state/session'
 import { setThemeMode, themeMode, type ThemeMode } from '~/state/theme'
@@ -22,10 +22,10 @@ const THEMES: { id: ThemeMode; key: 'theme.system' | 'theme.light' | 'theme.dark
 
 function buildItems(): MenuItem[] {
   const top: MenuItem[] = [
-    { id: 'profile', label: t('user.profile'), icon: 'user', onSelect: () => navigate('/@manage') },
+    { id: 'profile', label: t('user.profile'), icon: 'user', onSelect: () => void navigateGuarded('/@manage') },
   ]
   if (isAdmin() || permBit(Perm.Share)) {
-    top.push({ id: 'shares', label: t('user.shares'), icon: 'share', onSelect: () => navigate('/@manage/shares') })
+    top.push({ id: 'shares', label: t('user.shares'), icon: 'share', onSelect: () => void navigateGuarded('/@manage/shares') })
   }
   return [
     ...top,
