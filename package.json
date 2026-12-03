@@ -12,6 +12,7 @@
   "type": "module",
   "dependencies": {
     "dompurify": "^3.5.0",
+    "hls.js": "^1.7.4",
     "marked": "^18.3.0",
     "solid-js": "^1.9.20"
   },

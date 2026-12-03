@@ -1,6 +1,6 @@
-import { fsGet } from '~/api/fs'
+import { fsGet, fsVideoPreview } from '~/api/fs'
 import type { Resp } from '~/api/http'
-import type { FsGetData, Obj } from '~/api/types'
+import type { FsGetData, Obj, VideoPreviewData } from '~/api/types'
 import { basename, dirname } from '~/lib/path'
 import { copyLines, linkOf, saveLink } from '~/pages/files/fileOps'
 import type { LeaveGuard } from '~/pages/files/location'
@@ -14,6 +14,7 @@ import type { IframePreview } from './kind'
 export interface ViewerSource {
   get(path: string, signal: AbortSignal): Promise<Resp<FsGetData>>
   bytes(path: string, d: FsGetData, signal: AbortSignal): Promise<ArrayBuffer>
+  videoPreview?(path: string, signal: AbortSignal): Promise<Resp<VideoPreviewData>>
   link(path: string, d: Pick<Obj, 'name' | 'sign'>): string
   listing(): readonly Obj[]
   listed(path: string): Obj | undefined
@@ -29,6 +30,7 @@ export function fileSource(): ViewerSource {
   return {
     get: (path, signal) => fsGet(path, storedPasswordFor(path), signal),
     bytes: (path, d, signal) => fetchBytes(path, d.sign, signal),
+    videoPreview: (path, signal) => fsVideoPreview(path, storedPasswordFor(path), signal),
     link: (path, d) => linkOf(dirname(path), d),
     listing: () => visibleObjs(),
     listed(path) {
@@ -69,6 +71,7 @@ export function buildViewCtx(o: BuildViewCtxOpts): ViewCtx {
     edit: o.edit && source.writable,
     tools: o.tools,
     bytes: (signal) => source.bytes(path, data, signal),
+    videoPreview: source.videoPreview ? (signal) => source.videoPreview!(path, signal) : undefined,
     link,
     download: () => saveLink(link, data.name),
     copyLink: () => void copyLines([link]),

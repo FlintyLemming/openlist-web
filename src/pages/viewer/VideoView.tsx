@@ -1,4 +1,5 @@
-import { createSignal, onCleanup, Show } from 'solid-js'
+import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
+import type Hls from 'hls.js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { formatClock } from '~/lib/format'
@@ -25,12 +26,7 @@ function resumeStore() {
   }
 }
 
-/**
- * A video in the browser's own player (spec §9.2, §9.3): the storage link as `src`, subtitles as a `<track>`, the
- * position written to `olw.resume` every 5 s, on pause, at the end and on close and picked up again on the next
- * open, and, when the browser cannot decode the file, a panel with other players instead.
- */
-export function VideoView(props: { ctx: ViewCtx }) {
+export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () => void }) {
   const ctx = props.ctx
   const store = resumeStore()
   const subs = createSubtitles(ctx)
@@ -49,27 +45,71 @@ export function VideoView(props: { ctx: ViewCtx }) {
     clearInterval(saver)
     saver = undefined
   }
+  let pending: { time: number; playing: boolean } | undefined
   const loaded = (v: HTMLVideoElement) => {
     if (ready || gone) return
-    const at = store?.get(ctx.path) ?? null
-    if (at !== null && at <= v.duration * 0.95) {
-      v.currentTime = at
-      setResumedAt(at)
-      noteTimer = setTimeout(() => setResumedAt(null), NOTE_MS)
+    const previous = pending
+    pending = undefined
+    if (previous) {
+      v.currentTime = Math.min(previous.time, v.duration)
+    } else {
+      const at = store?.get(ctx.path) ?? null
+      if (at !== null && at <= v.duration * 0.95) {
+        v.currentTime = at
+        setResumedAt(at)
+        noteTimer = setTimeout(() => setResumedAt(null), NOTE_MS)
+      }
     }
     ready = true
-    if (settingBool('video_autoplay')) autoplay(v)
+    if (previous ? previous.playing : settingBool('video_autoplay')) autoplay(v)
   }
   const restart = () => {
     if (video) video.currentTime = 0
     setResumedAt(null)
   }
   const fail = (v: HTMLVideoElement) => {
-    if (gone || !cannotPlay(v)) return
+    if (gone || (!props.hlsUrl && !cannotPlay(v))) return
+    save()
     stopSaving()
-    releaseMedia(v)
     setFailed(true)
+    releaseMedia(v)
   }
+  createEffect(on(() => props.hlsUrl, () => setFailed(false), { defer: true }))
+  createEffect(() => {
+    const url = props.hlsUrl
+    if (!url || failed()) return
+    const v = video!
+    let cancelled = false
+    let hls: Hls | undefined
+    onCleanup(() => {
+      cancelled = true
+      if (ready) pending = { time: v.currentTime, playing: !v.paused }
+      save()
+      ready = false
+      stopSaving()
+      hls?.destroy()
+      releaseMedia(v)
+    })
+    if (v.canPlayType('application/vnd.apple.mpegurl')) {
+      v.src = url
+      return
+    }
+    void import('hls.js').then(({ default: Hls }) => {
+      if (cancelled) return
+      if (!Hls.isSupported()) {
+        setFailed(true)
+        return
+      }
+      hls = new Hls()
+      hls.on(Hls.Events.ERROR, (_, data) => {
+        if (!cancelled && data.fatal) setFailed(true)
+      })
+      hls.loadSource(url)
+      hls.attachMedia(v)
+    }).catch(() => {
+      if (!cancelled) setFailed(true)
+    })
+  })
   // A reload or closed tab never runs the view's cleanup: the last tick could be 5 s old.
   window.addEventListener('pagehide', save)
   onCleanup(() => {
@@ -100,7 +140,10 @@ export function VideoView(props: { ctx: ViewCtx }) {
       <Show
         when={!failed()}
         fallback={
-          <Notice icon={<FileIcon kind={fileKind(ctx.data)} size={48} />} title={t('viewer.cant_play')} hint={t('viewer.cant_play_hint')}>
+          <Notice icon={<FileIcon kind={fileKind(ctx.data)} size={48} />} title={t(props.hlsUrl ? 'viewer.aliyun_failed' : 'viewer.cant_play')} hint={t(props.hlsUrl ? 'viewer.aliyun_hint' : 'viewer.cant_play_hint')}>
+            <Show when={props.hlsUrl}>
+              <Button onClick={() => { setFailed(false); props.onRetry?.() }}>{t('common.retry')}</Button>
+            </Show>
             <PlayerLinks ctx={ctx} />
             <Button icon="link" onClick={() => ctx.copyLink()}>{t('act.copyLink')}</Button>
             <Button variant="primary" icon="download" onClick={() => ctx.download()}>{t('act.download')}</Button>
@@ -114,7 +157,7 @@ export function VideoView(props: { ctx: ViewCtx }) {
             controls
             playsinline
             preload="metadata"
-            src={ctx.data.raw_url || ctx.link}
+            src={props.hlsUrl ? undefined : ctx.data.raw_url || ctx.link}
             onLoadedMetadata={(e) => loaded(e.currentTarget)}
             onPlay={() => {
               stopSaving()

@@ -1,5 +1,5 @@
 import { request, type Resp } from './http'
-import type { FsGetData, FsListData, Obj } from './types'
+import type { FsGetData, FsListData, Obj, VideoPreviewData } from './types'
 
 const post = <T>(path: string, body: unknown, signal?: AbortSignal, o?: { anonymous?: boolean }) =>
   request<T>('POST', path, { body, ...(signal ? { signal } : {}), ...(o?.anonymous ? { anonymous: true } : {}) })
@@ -19,6 +19,9 @@ export async function fsList(
 
 export const fsGet = (path: string, password = '', signal?: AbortSignal, o?: { anonymous?: boolean }): Promise<Resp<FsGetData>> =>
   post('/fs/get', { path, password }, signal, o)
+
+export const fsVideoPreview = (path: string, password = '', signal?: AbortSignal): Promise<Resp<VideoPreviewData>> =>
+  post('/fs/other', { path, password, method: 'video_preview' }, signal)
 
 export const fsDirs = (path: string, password = '', signal?: AbortSignal): Promise<Resp<{ name: string; modified: string }[] | null>> =>
   post('/fs/dirs', { path, password }, signal)

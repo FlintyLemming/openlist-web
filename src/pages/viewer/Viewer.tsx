@@ -26,12 +26,14 @@ const ImageView = lazy(() => import('./ImageView').then((m) => ({ default: m.Ima
 const TextView = lazy(() => import('./TextView').then((m) => ({ default: m.TextView })))
 const MarkdownView = lazy(() => import('./MarkdownView').then((m) => ({ default: m.MarkdownView })))
 const VideoView = lazy(() => import('./VideoView').then((m) => ({ default: m.VideoView })))
+const AliyunVideoView = lazy(() => import('./AliyunVideoView').then((m) => ({ default: m.AliyunVideoView })))
 const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.AudioView })))
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
 
 const BUILTIN = '-1'
+const ALIYUN = -2
 
 export interface ViewerProps {
   path: string
@@ -75,11 +77,11 @@ export function Viewer(props: ViewerProps) {
 
   const iframes = createMemo(() => (data() ? parseIframePreviews(setting('iframe_previews'), data()!.name) : []))
   const kind = createMemo(() => (data() ? openKind(viewKindOf(data()!, iframes()), !!props.edit) : null))
-  // The custom preview on screen (null: the built-in view). A choice holds for the file it was made on.
+  const aliyun = () => kind() === 'video' && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
   const [choice, setChoice] = createSignal<{ d: FsGetData; i: number | null } | null>(null)
   const pick = () => {
     const c = choice()
-    return c && c.d === data() ? c.i : kind() === 'iframe' ? 0 : null
+    return c && c.d === data() ? c.i : aliyun() ? ALIYUN : kind() === 'iframe' ? 0 : null
   }
   const frameSrc = () => {
     const d = data()
@@ -195,6 +197,7 @@ export function Viewer(props: ViewerProps) {
     else openMenuFrom(e, items)
   }
   const selectOpts = () => [
+    ...(aliyun() ? [{ value: String(ALIYUN), label: t('viewer.aliyun') }] : []),
     ...(kind() === 'iframe' ? [] : [{ value: BUILTIN, label: t('viewer.builtin') }]),
     ...iframes().map((f, i) => ({ value: String(i), label: t('viewer.preview_with', { name: f.name }) })),
   ]
@@ -216,7 +219,7 @@ export function Viewer(props: ViewerProps) {
               <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={download} />
             </Show>
             <div ref={tools} class="vw-tools" />
-            <Show when={kind() === 'iframe' ? iframes().length > 1 : iframes().length > 0}>
+            <Show when={selectOpts().length > 1}>
               <Select aria-label={t('viewer.preview_by')} value={pick() === null ? BUILTIN : String(pick())} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
             <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
@@ -234,6 +237,9 @@ export function Viewer(props: ViewerProps) {
                 <ErrorBoundary fallback={(err) => <Failed title={t('viewer.preview_failed')} hint={hintFor(err)} download={ctx.download} />}>
                   <Suspense fallback={<div class="vw-wait"><Spinner /></div>}>
                     <Switch fallback={<Unsupported ctx={ctx} />}>
+                      <Match when={pick() === ALIYUN}>
+                        <AliyunVideoView ctx={ctx} />
+                      </Match>
                       <Match when={pick() !== null}>
                         <IframeView src={frameSrc()} title={d.name} />
                       </Match>

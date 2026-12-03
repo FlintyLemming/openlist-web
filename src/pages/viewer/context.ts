@@ -1,5 +1,6 @@
 import { fetchOk, HttpError } from '~/api/raw'
-import type { FsGetData, Obj } from '~/api/types'
+import type { Resp } from '~/api/http'
+import type { FsGetData, Obj, VideoPreviewData } from '~/api/types'
 import { appConfig } from '~/config'
 import { proxyUrl } from '~/lib/links'
 import type { LeaveGuard } from '~/pages/files/location'
@@ -22,6 +23,7 @@ export interface ViewCtx {
   tools: HTMLElement
   /** The file's bytes from the active `ViewerSource` (`fetchBytes` in file space, `/sd` in share space). */
   bytes(signal: AbortSignal): Promise<ArrayBuffer>
+  videoPreview?(signal: AbortSignal): Promise<Resp<VideoPreviewData>>
   /** The file's absolute download link (`/d` in file space, `/sd` in share space): what external players are given. */
   link: string
   download(): void

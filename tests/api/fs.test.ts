@@ -75,6 +75,15 @@ describe('fs api', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
+  it('requests Aliyun transcoding with the password and cancellation signal', async () => {
+    const ctrl = new AbortController()
+    await fsApi.fsVideoPreview('/视频/a.mp4', 'folder-password', ctrl.signal)
+    expect(request).toHaveBeenCalledWith('POST', '/fs/other', {
+      body: { path: '/视频/a.mp4', password: 'folder-password', method: 'video_preview' },
+      signal: ctrl.signal,
+    })
+  })
+
   it('fsDecompress', async () => {
     await fsDecompress({ srcDir: '/a', dstDir: '/b', names: ['x.zip'], archivePass: 'p', putIntoNewDir: true, overwrite: false })
     expect(request).toHaveBeenCalledWith('POST', '/fs/archive/decompress', {

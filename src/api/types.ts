@@ -32,6 +32,17 @@ export interface FsListData {
   provider: string
 }
 
+export interface VideoTranscode {
+  template_id: string
+  url: string
+}
+
+export interface VideoPreviewData {
+  video_preview_play_info: {
+    live_transcoding_task_list: VideoTranscode[]
+  }
+}
+
 export type FsGetData = Obj & {
   raw_url: string
   readme: string
