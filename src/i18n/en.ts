@@ -66,6 +66,7 @@ export const en: Record<keyof typeof zh, string> = {
   'login.sso_feishu': 'Sign in with Feishu',
   'login.sso_casdoor': 'Sign in with Casdoor',
   'login.sso_oidc': 'Sign in with OIDC',
+  'login.sso_popup_blocked': 'The sign-in window was blocked. Allow pop-ups for this site and try again.',
   'login.switch_title': 'Switch accounts?',
   'login.switch_msg': 'You’re signed in as {cur}. This link signs you in as {next} instead.',
   'login.switch_ok': 'Switch accounts',

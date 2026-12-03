@@ -261,19 +261,103 @@ describe('LoginPage and InitPage mobile behavior', () => {
     fireEvent.input(pwd, { target: { value: '1234' } })
     expect(screen.queryByText('密码至少需要 4 个字符')).toBeNull()
   })
+})
 
-  it('uses same-page navigation for SSO on narrow viewports instead of window.open popup', async () => {
-    useNarrow()
-    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+describe('SSO navigation follows backend compatibility mode', () => {
+  const layouts = [
+    { name: 'desktop', narrow: false, coarse: false },
+    { name: 'phone', narrow: true, coarse: true },
+    { name: 'narrow desktop', narrow: true, coarse: false },
+    { name: 'touch tablet', narrow: false, coarse: true },
+  ]
+  let navigation: Pick<Location, 'href' | 'origin' | 'pathname' | 'search'>
+
+  beforeEach(() => {
+    const browserLocation = window.location
+    navigation = {
+      href: browserLocation.href,
+      origin: browserLocation.origin,
+      get pathname() { return browserLocation.pathname },
+      get search() { return browserLocation.search },
+    }
+    vi.stubGlobal('location', navigation)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    initViewport(undefined)
+  })
+
+  async function withCompatibility(enabled: boolean) {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       const p = new URL(url).pathname.replace(/^.*\/api/, '')
-      const data = p === '/public/settings' ? { sso_login_enabled: 'true', sso_login_platform: 'Github' } : p === '/public/init_status' ? { initialized: true } : null
+      const data = p === '/public/settings'
+        ? { sso_login_enabled: 'true', sso_login_platform: 'OIDC', sso_compatibility_mode: String(enabled) }
+        : p === '/public/init_status' ? { initialized: true } : null
       return new Response(JSON.stringify(p === '/me' ? { code: 401, message: 'Guest user is disabled', data: null } : { code: 200, message: 'success', data }))
     }))
     setToken('')
     await boot_()
     render(() => <LoginPage />)
-    fireEvent.click(screen.getByRole('button', { name: '使用 GitHub 登录' }))
+  }
+
+  function setLayout(layout: typeof layouts[number]) {
+    useNarrow(layout.narrow)
+    vi.stubGlobal('matchMedia', vi.fn((q: string) => ({
+      matches: q === '(pointer: coarse)' && layout.coarse,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })))
+  }
+
+  it.each(layouts)('opens a popup on $name when compatibility mode is off', async (layout) => {
+    setLayout(layout)
+    const initialHref = navigation.href
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window)
+    await withCompatibility(false)
+    fireEvent.click(screen.getByRole('button', { name: /OIDC/ }))
+    expect(openSpy).toHaveBeenCalledExactlyOnceWith(location.origin + '/api/auth/sso?method=sso_get_token', 'authPopup', 'width=500,height=600')
+    expect(navigation.href).toBe(initialHref)
+  })
+
+  it.each(layouts)('navigates in the same page on $name when compatibility mode is on', async (layout) => {
+    setLayout(layout)
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    await withCompatibility(true)
+    fireEvent.click(screen.getByRole('button', { name: /OIDC/ }))
     expect(openSpy).not.toHaveBeenCalled()
+    expect(navigation.href).toBe(location.origin + '/api/auth/sso?method=sso_get_token')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each(['zh-CN', 'en'] as const)('shows a %s warning without navigating when blocked, and clears it on retry', async (language) => {
+    setLayout(layouts[1])
+    await setLocale(language)
+    const initialHref = navigation.href
+    const openSpy = vi.spyOn(window, 'open').mockReturnValue(null)
+    await withCompatibility(false)
+    fireEvent.click(screen.getByRole('button', { name: /OIDC/ }))
+    expect(screen.getByRole('alert').textContent).toBe(language === 'zh-CN'
+      ? '登录窗口被浏览器拦截，请允许本站弹出窗口后重试。'
+      : 'The sign-in window was blocked. Allow pop-ups for this site and try again.')
+    expect(navigation.href).toBe(initialHref)
+    expect(token()).toBe('')
+    expect(boot.reboot).not.toHaveBeenCalled()
+
+    openSpy.mockReturnValue({} as Window)
+    fireEvent.click(screen.getByRole('button', { name: /OIDC/ }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(navigation.href).toBe(initialHref)
+    expect(openSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('finishes a phone popup sign-in when the backend posts its token', async () => {
+    setLayout(layouts[1])
+    vi.spyOn(window, 'open').mockReturnValue({} as Window)
+    await withCompatibility(false)
+    fireEvent.click(screen.getByRole('button', { name: /OIDC/ }))
+    window.dispatchEvent(new MessageEvent('message', { origin: location.origin, data: { token: 'SSO_TOKEN' } }))
+    await waitFor(() => expect(loc().path).toBe('/a'))
+    expect(token()).toBe('SSO_TOKEN')
+    expect(boot.reboot).toHaveBeenCalledTimes(1)
   })
 })

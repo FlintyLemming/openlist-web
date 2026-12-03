@@ -65,6 +65,7 @@ export const zh = {
   'login.sso_feishu': '使用飞书登录',
   'login.sso_casdoor': '使用 Casdoor 登录',
   'login.sso_oidc': '使用 OIDC 登录',
+  'login.sso_popup_blocked': '登录窗口被浏览器拦截，请允许本站弹出窗口后重试。',
   'login.switch_title': '切换账号？',
   'login.switch_msg': '你已经以 {cur} 的身份登录。这个链接会改为以 {next} 的身份登录。',
   'login.switch_ok': '切换账号',

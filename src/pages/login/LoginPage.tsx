@@ -7,7 +7,6 @@ import { readJSON, removeKey, writeJSON } from '~/lib/storage'
 import { reboot } from '~/shell/bootstate'
 import { hrefFor, loc } from '~/state/router'
 import { isGuest, me, resetAccount, setToken, setting, settingBool } from '~/state/session'
-import { narrow } from '~/state/viewport'
 import { Button } from '~/ui/Button'
 import { confirmDialog } from '~/ui/Dialog'
 import { Checkbox, Switch, TextInput } from '~/ui/Field'
@@ -86,13 +85,14 @@ export function LoginPage() {
     if (tok) void finish(tok)
   }
   const sso = () => {
+    setError('')
     const url = appConfig.apiBase + '/api/auth/sso?method=sso_get_token'
-    if (settingBool('sso_compatibility_mode') || narrow() || isCoarsePointer()) {
+    if (settingBool('sso_compatibility_mode')) {
       location.href = url
       return
     }
     const popup = window.open(url, 'authPopup', 'width=500,height=600')
-    if (!popup) location.href = url
+    if (!popup) setError(t('login.sso_popup_blocked'))
   }
 
   /**
