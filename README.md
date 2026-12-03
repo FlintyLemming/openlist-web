@@ -66,7 +66,7 @@
 
 ### 方式一：一键部署脚本（推荐，适用于已部署好的 OpenList）
 
-前提：已经用官方一键脚本、二进制或 Docker 部署好 OpenList，并且至少启动过一次（会生成 `config.json`）。在运行 OpenList 的服务器上执行：
+前提：已经用官方一键脚本、二进制或 Docker 部署好 OpenList，并且至少启动过一次（会生成 `config.json`）。在 OpenWrt 路由器上用 `opkg` / `apk` 安装的 OpenList 请看下面的 [OpenWrt](#openwrtopenlist-openwrt--immortalwrt-软件包) 小节。在运行 OpenList 的服务器上执行：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | sudo bash
@@ -123,6 +123,41 @@ Docker 部署不需要新增挂载：前端文件放在已经挂载进容器的�
   ```
 - **其他选项**：`--version v0.1.0` 安装指定版本，`--container <名称>` / `--service <服务名>` 手动指定要重启的容器或服务，`--no-restart` 只部署不重启，`--dry-run` 只检测、不做任何修改。完整说明见 `--help`。
 
+#### OpenWrt（OpenList-OpenWRT / ImmortalWrt 软件包）
+
+用 OpenWrt 软件包运行的 OpenList（[OpenList-OpenWRT](https://github.com/OpenListTeam/OpenList-OpenWRT) 或 ImmortalWrt 自带的 `openlist`、`luci-app-openlist`，用 `opkg` / `apk` 安装）要用单独的脚本，原因有两个：
+
+- OpenWrt 默认没有 `bash` 和 `sudo`，`curl` 也不一定装了，上面的命令跑不起来；
+- `/etc/init.d/openlist` 每次启动 OpenList 时都会根据 UCI 配置（`/etc/config/openlist`）重新生成数据目录下的 `config.json`，而且不会从 UCI 读取 `"dist_dir"`（OpenList-OpenWRT 总是把它写成空值）。所以直接改 `config.json` 的话，下次重启就会被改回去；`/etc/config/openlist` 和 LuCI 里也没有 `dist_dir` 这一项可以改。这些软件包的前端是编译进 `openlist` 程序里的，磁盘上也没有可以直接替换的前端文件。
+
+在路由器的 SSH 终端（root）执行：
+
+```bash
+sh -c "$(wget -qO- https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy-openwrt.sh)"
+```
+
+脚本会自动完成：
+
+1. 下载 `openlist-web-dist.tar.gz` 并校验 SHA256，放到 OpenList 数据目录下的 `openlist-web/`（默认是 `/etc/openlist/openlist-web`）；
+2. 修改 `/etc/init.d/openlist`，让它读取 UCI 选项 `dist_dir`（新增的几行带有 `# openlist-web` 标记，原文件备份为 `<数据目录>/openlist.init.orig`；已经支持的话跳过）。如果之后前端目录不见了（被删除，或者放在还没挂载的 U 盘上），OpenList 会自动退回内置前端，而不是启动失败；
+3. 在 UCI 中设置 `dist_dir` 并重启 OpenList，再从 OpenList 日志确认它已经在使用 openlist-web。
+
+之后也可以在 LuCI 的 OpenList 日志里看到 `Using custom dist directory: /etc/openlist/openlist-web`，说明正在使用 openlist-web。
+
+需要注意：
+
+- **升级 openlist 软件包后**：用 `opkg` 升级（OpenWrt 24.10 及更早）会覆盖 `/etc/init.d/openlist`，界面回到原版；用 `apk` 升级（OpenWrt 25.12 起）会保留改过的启动脚本，把新版放在 `/etc/init.d/openlist.apk-new`。两种情况都重新运行上面的命令即可，脚本会改用新版启动脚本，前端文件和 UCI 设置都还在。系统升级（sysupgrade）保留配置时也一样，重新装好 openlist 后再运行一次。
+- 如果 OpenList 的 UCI 配置里设置了 CDN，OpenList 会把 `/assets/` 等请求转到 CDN 上，openlist-web 的页面会加载不出来，所以脚本会先停下来，并给出清空 CDN 的命令。
+- OpenList-OpenWRT 默认把网站图标、Logo 设为 `/assets/logo.svg`，这个文件只有内置前端里有。脚本会把它（以及 `logo.png`、`polyfill.min.js`）从正在运行的 OpenList 复制到 openlist-web 里，更新时自动保留。
+- 下载加速、切回原版等选项和上面一样，写在 `_` 后面：
+  ```bash
+  sh -c "$(wget -qO- https://你的加速域名/https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy-openwrt.sh)" _ --mirror https://你的加速域名/
+  ```
+  ```bash
+  sh -c "$(wget -qO- https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy-openwrt.sh)" _ --revert
+  ```
+- 在 OpenWrt 上运行通用的 `deploy.sh`（例如 `wget -qO- .../deploy.sh | sh`）时，它检测到这个软件包会自动改用 `deploy-openwrt.sh`。在 OpenWrt 上用 Docker 运行的 OpenList 仍然用通用的 `deploy.sh`，需要先装好 bash（`opkg install bash` 或 `apk add bash`）；如果同时还装着 openlist 软件包，要加上 `--container <容器名>`，否则会被当成软件包处理。
+
 #### 手动部署（备选）
 
 不想用脚本时，也可以手动完成同样的步骤：
@@ -130,6 +165,24 @@ Docker 部署不需要新增挂载：前端文件放在已经挂载进容器的�
 1. 从 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 下载 `openlist-web-dist.tar.gz` 或 `openlist-web-dist.zip`（可用 `SHA256SUMS.txt` 校验），解压到 OpenList 数据目录下的 `openlist-web/` 中（压缩包根目录直接包含 `index.html`、`assets/`、`images/`、`static/`、`streamer/` 与 `VERSION`）；
 2. 编辑数据目录中的 `config.json`，把 `"dist_dir"` 设为该目录的绝对路径。Docker 部署要填**容器内路径**，如 `/opt/openlist/data/openlist-web`；
 3. 重启 OpenList（或容器）。切回原版时把 `"dist_dir"` 改回 `""` 再重启即可。
+
+OpenWrt 软件包不能用第 2 步（`config.json` 每次启动都会被重新生成），要改成通过 UCI 设置，并先让 `/etc/init.d/openlist` 认识 `dist_dir` 这个选项。下面是 OpenList-OpenWRT 软件包的做法（ImmortalWrt 的启动脚本格式不同，建议直接用上面的脚本），以默认数据目录 `/etc/openlist` 为例：
+
+```bash
+mkdir -p /etc/openlist/openlist-web
+tar -xzf openlist-web-dist.tar.gz -C /etc/openlist/openlist-web
+# 软件包默认的网站图标、Logo 指向 /assets/ 下的这几个文件，趁内置前端还在运行时复制过来（端口不是 5244 的话改成你的端口）
+for f in logo.svg logo.png polyfill.min.js; do wget -qO /etc/openlist/openlist-web/assets/$f http://127.0.0.1:5244/assets/$f; done
+# 让 /etc/init.d/openlist 读取 UCI 选项 dist_dir。升级 openlist 软件包后要重新执行这两行；
+# 如果有 /etc/init.d/openlist.apk-new（apk 升级留下的新版），先执行 mv -f /etc/init.d/openlist.apk-new /etc/init.d/openlist
+sed -i '/config_get data_dir \$1 data_dir/a\	config_get dist_dir $1 dist_dir ""' /etc/init.d/openlist
+sed -i 's/json_add_string "dist_dir" ""/json_add_string "dist_dir" "$dist_dir"/' /etc/init.d/openlist
+uci set openlist.@openlist[0].dist_dir='/etc/openlist/openlist-web'
+uci commit openlist
+/etc/init.d/openlist restart
+```
+
+切回原版时执行 `uci delete openlist.@openlist[0].dist_dir && uci commit openlist && /etc/init.d/openlist restart`。手动修改的启动脚本没有上面脚本加的保护：设置了 `dist_dir` 却删掉了 `openlist-web` 目录的话，OpenList 会启动失败，这时执行切回原版的命令即可。
 
 ---
 

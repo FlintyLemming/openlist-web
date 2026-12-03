@@ -9,9 +9,103 @@
 #   curl -fsSL https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy.sh | sudo bash
 #
 # Run with --help for non-interactive use, version pinning, mirrors and --revert.
+#
+# OpenList installed from an OpenWrt package (OpenList-OpenWRT, or ImmortalWrt's
+# openlist) is handed off to deploy-openwrt.sh: its init script rebuilds config.json
+# from UCI on every start, so editing "dist_dir" here would not survive a restart.
+
+# ---------------------------------------------------------------------------
+# OpenWrt hand-off. Keep everything up to the bash check POSIX sh: OpenWrt ships
+# BusyBox ash and no bash, and under `curl ... | sh` the shell parses only this far
+# before handing off. --container / --service keep the generic flow (for example
+# OpenList in Docker on an OpenWrt host).
+# ---------------------------------------------------------------------------
+
+olw_openwrt_package() {
+  [ -f "${OPENLIST_WEB_INIT_SCRIPT:-/etc/init.d/openlist}" ] || return 1
+  command -v uci >/dev/null 2>&1 || return 1
+  [ "$(uci -q get 'openlist.@openlist[0]' 2>/dev/null)" = "openlist" ]
+}
+
+# Runs deploy-openwrt.sh and exits with its status, or returns 1 when OpenList is not
+# run by an OpenWrt package.
+olw_openwrt_handoff() {
+  olw_mirror="${GITHUB_PROXY:-}"
+  olw_prev=""
+  for olw_arg in "$@"; do
+    case "$olw_prev" in
+      -m|--mirror) olw_mirror="$olw_arg" ;;
+    esac
+    case "$olw_arg" in
+      --container|--container=*|--service|--service=*) return 1 ;;
+      --mirror=*) olw_mirror="${olw_arg#*=}" ;;
+    esac
+    olw_prev="$olw_arg"
+  done
+  olw_openwrt_package || return 1
+
+  echo "[openlist-web] 检测到 OpenWrt 上用软件包安装的 OpenList，改用 OpenWrt 专用的 deploy-openwrt.sh。" >&2
+  # Run from a checkout or a downloaded copy: use the script next to this one.
+  case "$0" in
+    *deploy.sh)
+      if [ -f "${0%deploy.sh}deploy-openwrt.sh" ]; then
+        exec sh "${0%deploy.sh}deploy-openwrt.sh" "$@"
+      fi
+      ;;
+  esac
+
+  olw_url="${OPENLIST_WEB_OPENWRT_SCRIPT_URL:-}"
+  if [ -z "$olw_url" ]; then
+    olw_url="https://raw.githubusercontent.com/FlintyLemming/openlist-web/main/scripts/deploy-openwrt.sh"
+    while [ "${olw_mirror%/}" != "$olw_mirror" ]; do
+      olw_mirror="${olw_mirror%/}"
+    done
+    if [ -n "$olw_mirror" ]; then
+      olw_url="${olw_mirror}/${olw_url}"
+    fi
+  fi
+  olw_tmp="$(mktemp "${TMPDIR:-/tmp}/openlist-web-openwrt.XXXXXX")" || exit 1
+  # This function always exits from here on, so these traps never reach the bash flow.
+  trap 'rm -f "$olw_tmp"' EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  olw_rc=0
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 --retry-delay 1 -o "$olw_tmp" "$olw_url" || olw_rc=$?
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$olw_tmp" "$olw_url" || olw_rc=$?
+  else
+    olw_rc=127
+  fi
+  if [ "$olw_rc" -ne 0 ] || [ ! -s "$olw_tmp" ]; then
+    rm -f "$olw_tmp"
+    echo "[openlist-web] 错误: 下载 $olw_url 失败。请检查网络，或使用 --mirror <加速地址> 重试。" >&2
+    exit 1
+  fi
+  # Its prompts read /dev/tty; stdin may be the rest of this file.
+  if sh "$olw_tmp" "$@" </dev/null; then olw_rc=0; else olw_rc=$?; fi
+  rm -f "$olw_tmp"
+  # Under `curl ... | sh` the rest of this file is still in the pipe: read it so curl
+  # does not report a write error after we exit. "s" in $- means the shell reads its
+  # script from stdin (not for `sh -c` or `sh file`, where stdin may stay open).
+  case "$-" in
+    *s*) [ -t 0 ] || cat >/dev/null 2>&1 || true ;;
+  esac
+  exit "$olw_rc"
+}
+
+olw_openwrt_handoff "$@"
 
 if [ -z "${BASH_VERSION:-}" ]; then
-  echo "[openlist-web] 错误: 请用 bash 运行此脚本，例如: curl -fsSL <脚本地址> | sudo bash" >&2
+  if olw_openwrt_package; then
+    # Only reached with --container / --service, which skip the hand-off.
+    echo "[openlist-web] 错误: --container / --service 用于 Docker 或 systemd 中运行的 OpenList，需要用 bash 运行此脚本，可先执行 opkg install bash（或 apk add bash）。用 openlist 软件包运行的 OpenList 不要加这两个选项。" >&2
+  elif [ -f /etc/openwrt_release ]; then
+    echo "[openlist-web] 错误: 没有检测到 OpenWrt 的 openlist 软件包（/etc/init.d/openlist）。用 Docker 等其他方式部署的 OpenList 需要用 bash 运行此脚本，可先执行 opkg install bash（或 apk add bash）。" >&2
+  else
+    echo "[openlist-web] 错误: 请用 bash 运行此脚本，例如: curl -fsSL <脚本地址> | sudo bash" >&2
+  fi
   exit 1
 fi
 
@@ -120,7 +214,8 @@ openlist-web 部署脚本：把已经部署好的 OpenList 切换为 openlist-we
 
 脚本会询问 OpenList 的部署目录，把前端文件放到 <数据目录>/openlist-web，
 备份并修改 config.json 中的 "dist_dir"，然后重启运行它的 Docker 容器或 systemd 服务。
-再次运行即可更新到最新版本。
+再次运行即可更新到最新版本。OpenWrt 上用 opkg / apk 安装的 OpenList（OpenList-OpenWRT
+或 ImmortalWrt 的 openlist 软件包）会自动改用 deploy-openwrt.sh（用法见它的 --help）。
 
 用法:
   curl -fsSL ${SCRIPT_URL} | sudo bash
