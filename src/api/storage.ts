@@ -63,7 +63,10 @@ export function storageGet(id: number): Promise<Resp<Storage | null>> {
 }
 
 export function storageCreate(s: Storage): Promise<Resp<{ id: number } | null>> {
-  return request<{ id: number } | null>('POST', '/admin/storage/create', { body: s })
+  // The server stamps its own modified time and rejects "" (Go time.Time binding), so never send one.
+  const body: Partial<Storage> = { ...s }
+  delete body.modified
+  return request<{ id: number } | null>('POST', '/admin/storage/create', { body })
 }
 
 export function storageUpdate(s: Storage): Promise<Resp<null>> {

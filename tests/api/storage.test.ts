@@ -60,10 +60,20 @@ describe('storage & driver api', () => {
     expect(request).toHaveBeenCalledWith('GET', '/admin/storage/get', { query: { id: 3 } })
   })
 
-  it('storageCreate sends POST /admin/storage/create with full Storage body', async () => {
+  it('storageCreate sends POST /admin/storage/create without modified, leaving the input untouched', async () => {
     const s = sampleStorage({ id: 0 })
     await storageCreate(s)
-    expect(request).toHaveBeenCalledWith('POST', '/admin/storage/create', { body: s })
+    const expected: Partial<Storage> = { ...s }
+    delete expected.modified
+    expect(request).toHaveBeenCalledWith('POST', '/admin/storage/create', { body: expected })
+    expect(s.modified).toBe('2026-12-01T10:00:00Z')
+  })
+
+  it('storageCreate strips an empty modified that the server would reject with 400', async () => {
+    const s = sampleStorage({ id: 0, modified: '' })
+    await storageCreate(s)
+    const body = request.mock.calls[0]![2].body as Record<string, unknown>
+    expect('modified' in body).toBe(false)
   })
 
   it('storageUpdate sends POST /admin/storage/update with full Storage body', async () => {
