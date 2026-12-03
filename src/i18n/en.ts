@@ -81,6 +81,7 @@ export const en: Record<keyof typeof zh, string> = {
   'init.password': 'Password',
   'init.confirm': 'Confirm password',
   'init.mismatch': 'Passwords do not match',
+  'init.too_short': 'Password must be at least 4 characters',
   'init.submit': 'Finish setup',
   'app.load_failed': 'Failed to load',
   'app.coming_soon': 'This page is coming in a later release',

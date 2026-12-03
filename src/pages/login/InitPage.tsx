@@ -77,7 +77,7 @@ export function InitPage() {
         />
         <Show when={tooShort()}>
           <div id={shortId} class="auth-hint auth-hint-error" role="alert">
-            {t('init.password') === '密码' ? '密码至少需要 4 个字符' : 'Password must be at least 4 characters'}
+            {t('init.too_short')}
           </div>
         </Show>
         <TextInput

@@ -80,6 +80,7 @@ export const zh = {
   'init.password': '密码',
   'init.confirm': '确认密码',
   'init.mismatch': '两次输入的密码不一致',
+  'init.too_short': '密码至少需要 4 个字符',
   'init.submit': '完成初始化',
   'app.load_failed': '加载失败',
   'app.coming_soon': '此页面将在后续版本提供',
