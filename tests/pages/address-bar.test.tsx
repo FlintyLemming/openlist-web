@@ -132,6 +132,37 @@ describe('SearchBox, SearchResults and PasswordPrompt on mobile', () => {
     expect(location.search).toBe('')
   })
 
+  it('the click ending the option’s press does not reach what the closed menu uncovers (the toolbar’s ⋯ on a phone)', () => {
+    const under = document.createElement('button')
+    const hit = vi.fn()
+    under.addEventListener('click', hit)
+    document.body.append(under)
+    render(() => <SearchBox path="/a" q="" />)
+    const input = screen.getByRole('combobox') as HTMLInputElement
+    fireEvent.focus(input)
+    fireEvent.input(input, { target: { value: 'foo' } })
+    fireEvent.pointerDown(screen.getByRole('option'), { pointerType: 'touch' })
+    expect(location.search).toBe('?q=foo')
+    expect(screen.queryByRole('option')).toBeNull()
+    fireEvent.click(under) // the press ends on whatever is under the finger now
+    expect(hit).not.toHaveBeenCalled()
+    fireEvent.pointerDown(under, { pointerType: 'touch' })
+    fireEvent.click(under)
+    expect(hit).toHaveBeenCalledTimes(1)
+    under.remove()
+  })
+
+  it('a phone’s box hints just 搜索 (the whole hint does not fit); its name stays the whole hint', () => {
+    useNarrow()
+    render(() => <SearchBox path="/a" q="" />)
+    const input = screen.getByRole('combobox', { name: '搜索当前文件夹' }) as HTMLInputElement
+    expect(input.placeholder).toBe('搜索')
+    cleanup()
+    initViewport(undefined)
+    render(() => <SearchBox path="/a" q="" />)
+    expect((screen.getByRole('combobox') as HTMLInputElement).placeholder).toBe('搜索当前文件夹')
+  })
+
   it('SearchResults renders a narrow banner with an exit button', () => {
     useNarrow()
     const onExit = vi.fn()

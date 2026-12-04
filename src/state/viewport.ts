@@ -24,3 +24,23 @@ export function initViewport(mm: ((q: string) => MediaQueryList) | undefined = g
   m.addEventListener('change', on)
   stop = () => m.removeEventListener('change', on)
 }
+
+/**
+ * Browsers without `dvh` (Chrome before 108, Safari before 15.4, many in-app and phone-maker browsers): their `100vh` is
+ * the height with the browser's own bars hidden, so the app's bottom (the status bar, the multi-select bar, a form's save
+ * bar) would sit under the bars while they show. These get `--app-h`, the height actually visible, which the sheets fall
+ * back to. Returns the undo; with `dvh` it does nothing.
+ */
+export function trackAppHeight(win: Window & typeof globalThis = window): () => void {
+  if (typeof win.CSS?.supports === 'function' && win.CSS.supports('height', '100dvh')) return () => {}
+  const root = win.document.documentElement
+  const set = () => root.style.setProperty('--app-h', `${win.innerHeight}px`)
+  set()
+  win.addEventListener('resize', set)
+  win.addEventListener('orientationchange', set)
+  return () => {
+    win.removeEventListener('resize', set)
+    win.removeEventListener('orientationchange', set)
+    root.style.removeProperty('--app-h')
+  }
+}

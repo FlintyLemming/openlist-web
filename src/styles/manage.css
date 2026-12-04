@@ -71,6 +71,8 @@
   min-width: 0;
   min-height: 0;
   overflow: auto;
+  /* A field brought into view (a phone keyboard's Next, Tab) stops above the sticky save bar, not under it. */
+  scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
 }
 .mg-form {
   max-width: 880px;
@@ -247,8 +249,13 @@
   }
   .mg-sh-acts { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 6px; width: 100%; }
   .mg-acts-end { justify-content: flex-start; }
-  .mg-sh-acts .btn { height: auto; padding: 4px 10px; font-size: 12px; }
+  .mg-sh-acts .btn { height: auto; padding: 4px 10px; font-size: 13px; }
   .mg-item { flex-wrap: wrap; }
+  /* The page's name is already in the menu above it: a heading with nothing beside it is left to screen readers. */
+  .mg-head:not(:has(> :nth-child(2))) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  /* 刷新 at the toolbar's end keeps only its icon: at 320px, in English, three labelled buttons do not fit. */
+  .mg-bar > .sp ~ .btn { width: 36px; padding: 0; justify-content: center; gap: 0; font-size: 0; }
+  .mg-table .mg-link { display: inline-flex; align-items: center; min-height: 32px; font-size: 13px; }
 }
 
 @media (max-width: 767.98px) and (pointer: coarse) {
@@ -266,4 +273,5 @@
   .mg-table td { height: auto; }
   .mg-sh-acts { gap: 6px; }
   .mg-sh-acts .btn { height: auto; padding: 0 10px; }
+  .mg-table .mg-link { min-height: 36px; }
 }

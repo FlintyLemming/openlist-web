@@ -3,6 +3,7 @@ import { render } from 'solid-js/web'
 import { clampMenuPosition } from '~/lib/menu-position'
 import { narrow } from '~/state/viewport'
 import { Icon, type IconName } from './Icon'
+import { fenceTaps, swallowClick, tapFenced } from './tapfence'
 
 export type MenuItem =
   | {
@@ -28,8 +29,10 @@ let current: { dispose: () => void; host: HTMLElement } | null = null
 export function closeMenu(): void {
   const c = current
   current = null
-  c?.dispose()
-  c?.host.remove()
+  if (!c) return
+  c.dispose()
+  c.host.remove()
+  fenceTaps() // a second tap would land on what the menu covered
 }
 
 type MenuOpts = {
@@ -39,30 +42,6 @@ type MenuOpts = {
   trigger?: HTMLElement
   /** Opened from the keyboard: the first item starts highlighted, as after ↓. */
   keyboard?: boolean
-}
-
-/**
- * Eats the click that ends this touch: the finger that dismissed a menu only dismisses it (on touch a tap opens what it
- * lands on). A cancelled touch (a scroll), the next press or a key forgets it, so no later click is ever lost.
- */
-function swallowTapClick(): void {
-  const opts = { capture: true } as const
-  const eat = (e: Event) => {
-    e.preventDefault()
-    e.stopPropagation()
-    forget()
-  }
-  function forget() {
-    window.removeEventListener('click', eat, opts)
-    window.removeEventListener('pointerdown', forget, opts)
-    window.removeEventListener('pointercancel', forget, opts)
-    window.removeEventListener('keydown', forget, opts)
-  }
-  // Added while this press is still being dispatched (past the window): only later events reach these.
-  window.addEventListener('click', eat, opts)
-  window.addEventListener('pointerdown', forget, opts)
-  window.addEventListener('pointercancel', forget, opts)
-  window.addEventListener('keydown', forget, opts)
 }
 
 function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; opener: HTMLElement | null }) {
@@ -89,6 +68,7 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
   }
 
   onMount(() => {
+    fenceTaps() // a second tap would land on an item of the menu (a sheet comes up right under the finger)
     if (!props.sheet) setPos(clampMenuPosition(props.x, props.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight))
     el.focus({ preventScroll: true })
     const trigger = props.trigger
@@ -96,10 +76,13 @@ function MenuView(props: MenuOpts & { x: number; y: number; items: MenuItem[]; o
     onCleanup(() => trigger?.removeAttribute('aria-expanded'))
     // A sheet's scrim counts as inside: closing on its press would let the tap's click land on the page underneath.
     // A press on the menu's own button only closes it: its click would open the menu again.
+    // On touch the finger that dismisses a menu only dismisses it (a tap opens what it lands on), and a double tap's second
+    // press (on the button that opened it, say) leaves the menu up.
     const outside = (e: Event) => {
       if ((scrim ?? el).contains(e.target as Node)) return
+      if (tapFenced((e as PointerEvent).clientX, (e as PointerEvent).clientY)) return
       closeMenu()
-      if ((e as PointerEvent).pointerType === 'touch' || trigger?.contains(e.target as Node)) swallowTapClick()
+      if ((e as PointerEvent).pointerType === 'touch' || trigger?.contains(e.target as Node)) swallowClick()
     }
     const scroll = (e: Event) => {
       if (!el.contains(e.target as Node)) closeMenu()

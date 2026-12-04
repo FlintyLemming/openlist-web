@@ -4,6 +4,7 @@ import { t } from '~/i18n'
 import { Button, IconButton } from './Button'
 import { TextInput } from './Field'
 import { cycleTab, returnFocus } from './focus'
+import { fenceTaps } from './tapfence'
 
 type DialogProps = {
   open: boolean
@@ -27,6 +28,7 @@ function DialogBody(props: DialogProps) {
   let box!: HTMLDivElement
 
   onMount(() => {
+    fenceTaps() // a double tap's second tap would land on the dialog that came up
     // Back / Forward (a phone's back gesture above all) dismisses it, as it does menus: what it asks about belongs to
     // the page being left. Added once the dialog is up, so the Back that opened it (the unsaved-edits question asked
     // while leaving the viewer) is not seen: listeners added during a dispatch miss that event.
@@ -41,7 +43,10 @@ function DialogBody(props: DialogProps) {
           box)
     target.focus()
   })
-  onCleanup(() => returnFocus(opener))
+  onCleanup(() => {
+    fenceTaps() // ... or, as it closes, on the page under 确定 or ×
+    returnFocus(opener)
+  })
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {

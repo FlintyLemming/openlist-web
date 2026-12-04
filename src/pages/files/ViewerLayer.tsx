@@ -1,9 +1,10 @@
-import { ErrorBoundary, lazy, onMount, Suspense, type ParentProps } from 'solid-js'
+import { ErrorBoundary, lazy, onCleanup, onMount, Suspense, type ParentProps } from 'solid-js'
 import { t } from '~/i18n'
 import type { ViewerProps } from '~/pages/viewer/Viewer'
 import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
 import { Icon } from '~/ui/Icon'
+import { fenceTaps } from '~/ui/tapfence'
 
 // The viewer and its views are separate chunks: none of their code is in the initial bundle.
 const Viewer = lazy(() => import('~/pages/viewer/Viewer').then((m) => ({ default: m.Viewer })))
@@ -45,6 +46,10 @@ function hintFor(err: unknown): string {
 
 /** The full-window viewer over the file list (spec §9.1), loaded on first use. */
 export function ViewerLayer(props: ViewerProps) {
+  // A double tap's second tap would land on the viewer's controls as it opens (its ‹ ›), or on the page as it closes (the
+  // avatar sits under its ×).
+  onMount(fenceTaps)
+  onCleanup(fenceTaps)
   return (
     <ErrorBoundary
       fallback={(err) => (

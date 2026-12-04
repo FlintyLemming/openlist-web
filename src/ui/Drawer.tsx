@@ -3,6 +3,7 @@ import { Portal } from 'solid-js/web'
 import { t } from '~/i18n'
 import { IconButton } from './Button'
 import { cycleTab } from './focus'
+import { fenceTaps } from './tapfence'
 
 /**
  * A modal panel at the left edge (narrow screens, spec §15). It appears at once: no slide, no fade (spec §6.3).
@@ -12,12 +13,16 @@ export function Drawer(props: ParentProps<{ label: string; onClose: () => void }
   const opener = document.activeElement as HTMLElement | null
   let box!: HTMLDivElement
   onMount(() => {
+    fenceTaps() // a double tap's second tap would land in the drawer
     const dismiss = () => props.onClose()
     window.addEventListener('popstate', dismiss)
     onCleanup(() => window.removeEventListener('popstate', dismiss))
     box.focus({ preventScroll: true })
   })
-  onCleanup(() => opener?.focus?.({ preventScroll: true }))
+  onCleanup(() => {
+    fenceTaps() // ... or, once a folder in it is picked, on the list
+    opener?.focus?.({ preventScroll: true })
+  })
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {

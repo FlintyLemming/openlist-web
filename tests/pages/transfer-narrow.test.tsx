@@ -120,6 +120,21 @@ describe('TransferPage on a phone (< 768px)', () => {
     expect(parseInt(grid.style.getPropertyValue('--ft-min'), 10)).toBeLessThanOrEqual(280)
   })
 
+  it('a failed task says its error under its name, beside its state, rather than squeezed into 进度', async () => {
+    const { container } = render(() => <TransferPage sub="" />)
+    await vi.advanceTimersByTimeAsync(0)
+    const row = [...container.querySelectorAll<HTMLElement>('.tt-row')].find((r) => r.textContent?.includes('archive.zip'))!
+    const cells = [...row.querySelectorAll(':scope > [role="gridcell"]')]
+    expect(cells).toHaveLength(4)
+    expect(cells[2]!.querySelector('.st')!.textContent).toBe('失败')
+    expect(cells[2]!.querySelector('.tt-note')!.textContent).toBe('404 Not Found')
+    expect(cells[3]!.textContent).toBe('')
+    // A running task keeps its bar and percentage in 进度, and no note.
+    const running = [...container.querySelectorAll<HTMLElement>('.tt-row')].find((r) => r.textContent?.includes('ubuntu.iso'))!
+    expect(running.querySelector('.tt-note')).toBeNull()
+    expect(running.querySelector('.tt-pb')!.textContent).toBe('42%')
+  })
+
   it('the toolbar keeps 新增下载, the filter and ⋯', async () => {
     render(() => <TransferPage sub="" />)
     await vi.advanceTimersByTimeAsync(0)

@@ -243,3 +243,9 @@
     height: 36px;
   }
 }
+@media (max-width: 767.98px) {
+  /* A phone's password form: the button as wide as the field above it, a thumb's target rather than a word's. */
+  .empty-pwd > .btn {
+    width: 100%;
+  }
+}

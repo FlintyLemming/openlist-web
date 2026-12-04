@@ -188,6 +188,29 @@
   .shp-sep {
     display: none;
   }
+  /* The toolbar is only ⋯ here: it sits at the address row's end instead of taking a row of its own. */
+  .fp:has(> .shp-tools) {
+    position: relative;
+  }
+  .fp:has(> .shp-tools) > .bar1 {
+    padding-right: 54px; /* the toolbar's 8px padding and a finger's 40px ⋯, and a gap */
+    border-bottom: 1px solid var(--line2);
+  }
+  /* The share's name keeps a little more room beside 主题, 语言 and 登录 (320px, in English). */
+  .topbar.shp-top {
+    gap: 2px;
+    padding-left: 8px; /* over mobile.css's .topbar */
+  }
+  .shp-top .btn.primary {
+    padding: 0 8px;
+  }
+  .shp-tools {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: var(--h-addr);
+    border-bottom: 0;
+  }
   .shp-single {
     padding: 16px;
   }

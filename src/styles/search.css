@@ -128,14 +128,22 @@
   .search-opt {
     height: 40px;
   }
+  /* A finger's target: the box's full height and its right edge (the box has 8px of padding there). */
   .search-clear {
-    width: 28px;
-    height: 28px;
-    margin-right: -4px;
+    width: 36px;
+    height: 34px;
+    margin-right: -8px;
   }
 }
 @media (max-width: 767.98px) {
   .fp .bar1 .search:focus-within {
     width: clamp(132px, 44vw, 180px);
+  }
+}
+/* ...and on a phone held upright the address keeps only the folder being searched, which the parent's crumbs would
+   squeeze out at 320px (held sideways there is room for both). */
+@media (max-width: 479.98px) {
+  .fp .bar1:has(.search:focus-within) .path-tap > :not(.last) {
+    display: none;
   }
 }

@@ -14,6 +14,8 @@ describe('StatusBar', () => {
     const { container, unmount } = render(() => <StatusBar count={12} selected={[f('a', 1024), f('b', 2048)]} />)
     expect(text(container)).toBe('共 12 个项目已选择 2 个项目（3 KB）')
     expect([...container.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['12', '2'])
+    // The size is one piece: a phone's selection bar wraps before it, never inside "3 KB".
+    expect([...container.querySelectorAll('.nobr')].map((b) => b.textContent)).toEqual(['3 KB'])
     unmount()
     const mixed = render(() => <StatusBar count={12} selected={[d('x'), f('a', 1024), f('b', 2048)]} />)
     expect(text(mixed.container)).toBe('共 12 个项目已选择 3 个项目（3 KB，含 1 个文件夹）')

@@ -191,11 +191,16 @@ export function Viewer(props: ViewerProps) {
       ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
       ...(d && s.details ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
       { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(tabHref, '_blank', 'noopener') },
+      // ...and so does the choice of previewer.
+      ...(narrow() && selectOpts().length > 1
+        ? [{ separator: true } as const, ...selectOpts().map((o) => ({ id: `pv-${o.value}`, label: o.label, checked: picked() === o.value, radio: true, onSelect: () => void choose(o.value) }))]
+        : []),
       ...(extraItems.length ? [{ separator: true } as const, ...extraItems] : []),
     ]
     if (narrow()) openSheet(items, t('tool.more'), e.currentTarget)
     else openMenuFrom(e, items)
   }
+  const picked = () => (pick() === null ? BUILTIN : String(pick()))
   const selectOpts = () => [
     ...(aliyun() ? [{ value: String(ALIYUN), label: t('viewer.aliyun') }] : []),
     ...(kind() === 'iframe' ? [] : [{ value: BUILTIN, label: t('viewer.builtin') }]),
@@ -219,8 +224,8 @@ export function Viewer(props: ViewerProps) {
               <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={download} />
             </Show>
             <div ref={tools} class="vw-tools" />
-            <Show when={selectOpts().length > 1}>
-              <Select aria-label={t('viewer.preview_by')} value={pick() === null ? BUILTIN : String(pick())} options={selectOpts()} onChange={(v) => void choose(v)} />
+            <Show when={selectOpts().length > 1 && !narrow()}>
+              <Select aria-label={t('viewer.preview_by')} value={picked()} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
             <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
           </div>

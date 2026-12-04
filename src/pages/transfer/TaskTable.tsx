@@ -83,7 +83,7 @@ export function TaskTable(props: TaskTableProps) {
 
   const tracks = () =>
     narrow()
-      ? '36px minmax(76px, 1fr) 92px 76px'
+      ? '36px minmax(0, 1fr) 84px' // a phone's row has two lines: the state goes under the name (transfer.css)
       : props.admin
         ? '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px 88px'
         : '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px'

@@ -50,6 +50,7 @@
 /* Phones. */
 @media (max-width: 767.98px) {
   .app-shell {
+    height: var(--app-h, 100vh); /* no dvh: see shell.css */
     height: 100dvh; /* 100vh would hide the status bar under the browser's own bars */
   }
 
@@ -104,8 +105,9 @@
     gap: 6px;
     padding: 0 8px;
   }
+  /* Narrow while idle, so the address keeps the folder's name whole down to 320px; it widens while you type (search.css). */
   .bar1 .search {
-    width: clamp(96px, 34vw, 160px);
+    width: clamp(96px, 30vw, 160px);
   }
   .path {
     padding: 0 6px;
@@ -116,7 +118,7 @@
     height: 100%;
     display: flex;
     align-items: center;
-    gap: 5px;
+    gap: 4px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -129,14 +131,20 @@
   .path-tap .c {
     flex-shrink: 0;
   }
+  /* The folder you are in keeps its whole name while the parent can still give way: the parent only takes the room left
+     over (up to its own width; at least an ellipsis), and the current folder gives way only once it alone is too long.
+     Shrink factors alone would cut both a little ("本地…" › "文…"). */
   .path-tap .pt {
-    min-width: 0;
-    flex-shrink: 3; /* the parent gives way before the folder you are in */
+    flex: 1 1 0;
+    min-width: 1.2em;
+    max-width: max-content;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .path-tap .pt.last {
-    flex-shrink: 1;
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: none;
     font-weight: 600;
   }
 

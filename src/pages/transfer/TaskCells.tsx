@@ -38,13 +38,15 @@ function formatElapsed(start: string | null, end: string | null): string {
 
 const formatSpeed = (bps: number): string => (bps > 0 ? `${formatSize(bps)}/s` : '—')
 
-function StateCell(props: { view: StateView; title?: string }) {
+/** The state; on a phone it sits under the name and also carries a failure's error, which has more room there. */
+function StateCell(props: { view: StateView; title?: string; note?: string }) {
   return (
     <div class="ft-c" role="gridcell">
       <span class={`st ${props.view.tone}`} title={props.title}>
         <Show when={props.view.icon}>{(ico) => <Icon name={ico()} size={12} />}</Show>
         {t(props.view.label)}
       </span>
+      <Show when={props.note}>{(n) => <span class="tt-note" title={n()}>{n()}</span>}</Show>
     </div>
   )
 }
@@ -126,14 +128,20 @@ export function TaskRowCells(props: {
 
   return (
     <>
-      <StateCell view={view()} title={phase() === 'running' ? tk().status || undefined : undefined} />
+      <StateCell
+        view={view()}
+        title={phase() === 'running' ? tk().status || undefined : undefined}
+        note={narrow() && phase() === 'failed' ? tk().error : undefined}
+      />
       <div class="ft-c" role="gridcell">
         <Show
           when={phase() !== 'failed'}
           fallback={
-            <span class="tt-err" title={tk().error}>
-              {tk().error || t('task.st_failed')}
-            </span>
+            <Show when={!narrow()}>
+              <span class="tt-err" title={tk().error}>
+                {tk().error || t('task.st_failed')}
+              </span>
+            </Show>
           }
         >
           <Show when={!isWaiting()} fallback={<span class="tt-m">—</span>}>
@@ -258,14 +266,16 @@ export function LocalRowCells(props: {
     <Show when={item()}>
       {(it) => (
         <>
-          <StateCell view={view()} />
+          <StateCell view={view()} note={narrow() && it().status === 'error' ? uploadErrorText(it()) : undefined} />
           <div class="ft-c" role="gridcell">
             <Show
               when={it().status !== 'error'}
               fallback={
-                <span class="tt-err" title={uploadErrorText(it())}>
-                  {uploadErrorText(it()) || t('task.st_failed')}
-                </span>
+                <Show when={!narrow()}>
+                  <span class="tt-err" title={uploadErrorText(it())}>
+                    {uploadErrorText(it()) || t('task.st_failed')}
+                  </span>
+                </Show>
               }
             >
               <Show when={it().status !== 'pending'} fallback={<span class="tt-m">—</span>}>

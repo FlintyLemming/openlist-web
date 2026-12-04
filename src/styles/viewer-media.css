@@ -90,3 +90,21 @@
     margin: -6px -4px -6px 0;
   }
 }
+
+/* The narrowest phones (320px): name, four buttons and × only just fit, and the last button (⋯) was cut at the edge of
+   the button row. Tighter gaps keep every button whole. */
+@media (max-width: 767.98px) {
+  /* A Markdown file on a phone reads at 15px, as a folder's readme does (readme.css). */
+  .vw-doc > .md {
+    font-size: 15px;
+  }
+}
+@media (max-width: 359.98px) {
+  .vw .vw-bar {
+    gap: 4px;
+    padding-left: 10px;
+  }
+  .vw-bar .vw-acts {
+    gap: 2px;
+  }
+}

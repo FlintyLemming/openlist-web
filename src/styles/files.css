@@ -280,6 +280,11 @@
   .ft-head {
     height: 36px;
   }
+  /* A phone's list: the names read at 14px, the details beside them stay 13px. */
+  .ft-nm a,
+  .fg-name {
+    font-size: 14px;
+  }
   .fg-tile {
     padding: 6px 4px 4px;
   }

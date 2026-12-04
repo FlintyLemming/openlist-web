@@ -28,7 +28,8 @@ import { setBootInfo } from '~/shell/bootstate'
 import { initRouter, route } from '~/state/router'
 import { boot } from '~/state/session'
 import { initTheme } from '~/state/theme'
-import { initViewport } from '~/state/viewport'
+import { initViewport, trackAppHeight } from '~/state/viewport'
+import { installTapFence } from '~/ui/tapfence'
 import { prepareToasts } from '~/ui/Toast'
 
 // Not top-level await: Rolldown turns off its chunk merging for a graph with TLA, and modules shared with lazy chunks
@@ -36,6 +37,8 @@ import { prepareToasts } from '~/ui/Toast'
 async function start(): Promise<void> {
   initTheme()
   initViewport()
+  trackAppHeight()
+  installTapFence()
   await initI18n()
   initRouter(appConfig.basePath)
   const root = document.getElementById('root')!

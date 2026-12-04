@@ -5,6 +5,7 @@ import { fileKind } from '~/lib/filetype'
 import { formatClock } from '~/lib/format'
 import { createResumeStore } from '~/lib/resume'
 import { settingBool } from '~/state/session'
+import { narrow } from '~/state/viewport'
 import { Button } from '~/ui/Button'
 import { Select } from '~/ui/Field'
 import { FileIcon } from '~/ui/FileIcon'
@@ -121,10 +122,18 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
     releaseMedia(video)
   })
 
+  // A phone's bar keeps its room for the name: the subtitle choice moves into ⋯, as the text viewer's encoding does.
+  ctx.setMore?.(() =>
+    narrow() && !failed() && subs.files.length
+      ? subs.options().map((o) => ({ id: `sub-${o.value}`, label: o.label, checked: subs.pick() === o.value, radio: true, onSelect: () => subs.setPick(o.value) }))
+      : [],
+  )
+  onCleanup(() => ctx.setMore?.(null))
+
   return (
     <>
       <Tools at={ctx.tools}>
-        <Show when={!failed() && subs.files.length}>
+        <Show when={!failed() && subs.files.length && !narrow()}>
           <span title={t('viewer.subtitles')}>
             <Select aria-label={t('viewer.subtitles')} value={subs.pick()} options={subs.options()} onChange={subs.setPick} />
           </span>

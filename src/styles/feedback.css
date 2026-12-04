@@ -82,3 +82,12 @@
   background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--dot-off);
 }
+/* The site announcement on a phone: its first two lines, ending in an ellipsis (Announcement.tsx shows a chevron for the rest). */
+.ann.clip {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  max-height: 3.3em; /* two of .md's 1.65 lines, where line clamping is missing */
+  overflow: hidden;
+}

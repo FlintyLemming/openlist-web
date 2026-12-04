@@ -15,7 +15,7 @@ export function TransferStatus(props: { running: number; speed: number; error: s
         {t('transfer.total_speed')} <b>{props.speed > 0 ? `${formatSize(props.speed)}/s` : '—'}</b>
       </span>
       <span class="stat-sp" />
-      <Show when={props.error} fallback={<span>{t('transfer.auto_refresh')}</span>}>
+      <Show when={props.error} fallback={<span class="tt-auto">{t('transfer.auto_refresh')}</span>}>
         {(msg) => {
           const text = () => t('transfer.refresh_failed', { msg: msg() })
           return <span class="tt-stat-err" title={text()}>{text()}</span>

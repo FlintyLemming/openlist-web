@@ -4,7 +4,9 @@ import { basename } from '~/lib/path'
 import { navigate } from '~/state/router'
 import { filterText, setFilterText } from '~/state/search'
 import { setting } from '~/state/session'
+import { narrow } from '~/state/viewport'
 import { Icon } from '~/ui/Icon'
+import { swallowClick } from '~/ui/tapfence'
 
 /** Address-row search (spec §8.7): typing filters the open folder at once; with an index, a menu item searches below it. */
 export function SearchBox(props: { path: string; q: string }) {
@@ -47,7 +49,7 @@ export function SearchBox(props: { path: string; q: string }) {
         aria-haspopup="listbox"
         autocomplete="off"
         spellcheck={false}
-        placeholder={t('search.placeholder')}
+        placeholder={narrow() ? t('search.short') : t('search.placeholder')} // a phone's box is too narrow for the whole hint
         value={text()}
         onInput={(e) => {
           const v = e.currentTarget.value
@@ -77,7 +79,8 @@ export function SearchBox(props: { path: string; q: string }) {
       </Show>
       <Show when={open() && indexed() && text().trim()}>
         <div class="search-menu" role="listbox">
-          {/* pointerdown fires before the input's blur closes the menu on both mouse and iOS touch */}
+          {/* pointerdown fires before the input's blur closes the menu on both mouse and iOS touch; the menu is gone by the
+              time the press ends, so its click would land on what was under it (the toolbar's ⋯ on a phone) */}
           <button
             type="button"
             class="search-opt"
@@ -86,6 +89,7 @@ export function SearchBox(props: { path: string; q: string }) {
             onPointerDown={(e) => {
               e.preventDefault()
               run()
+              swallowClick()
             }}
             onMouseDown={(e) => e.preventDefault()}
           >

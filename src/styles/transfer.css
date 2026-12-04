@@ -260,17 +260,25 @@
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  .tt-exp {
-    width: 36px;
-    height: 36px;
-    margin-left: -6px;
-  }
+  /* Two lines in a 44px row: the name, and the state under it (with a failure's error); the progress beside both. */
+  .tt .ft-row { grid-template-rows: auto auto; align-content: center; row-gap: 2px; }
+  .tt .ft-row > .ft-ck { grid-row: 1 / 3; align-self: stretch; }
+  .tt .ft-row > :nth-child(3) { grid-column: 2; grid-row: 2; padding-left: 28px; /* under the name, past its icon */ }
+  .tt-row.sub > :nth-child(3) { padding-left: 44px; }
+  .tt .ft-row > :nth-child(4) { grid-column: 3; grid-row: 1 / 3; }
+  .tt .ft-head > .ft-h:nth-child(3) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tt-note { margin-left: 6px; font-size: 12px; color: var(--danger); }
+  /* The group's chevron fits the name's line; its target reaches into the row above and below. */
+  .tt-exp { position: relative; width: 28px; height: 20px; margin-left: -6px; }
+  .tt-exp::after { content: ''; position: absolute; inset: -12px -4px; }
   .tt-pb {
     gap: 4px;
   }
   .tt-pb .p {
     width: 30px;
   }
+  /* A phone's status bar keeps the count and the speed whole: the refresh note is the one that goes (an error stays). */
+  .tt-auto { display: none; }
 }
 
 @media (max-width: 767.98px) and (pointer: coarse) {

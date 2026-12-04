@@ -1,5 +1,6 @@
 import { createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js'
 import { t } from '~/i18n'
+import { narrow } from '~/state/viewport'
 import { Spinner } from '~/ui/Feedback'
 import type { ViewCtx } from './context'
 import { Failed, ToolButton, Tools } from './parts'
@@ -213,8 +214,11 @@ export function ImageView(props: { ctx: ViewCtx }) {
   return (
     <>
       <Tools at={ctx.tools}>
-        <ToolButton icon="zoom-out" label={t('viewer.zoom_out')} disabled={!nat()} onClick={() => zoomTo(scale() / STEP)} />
-        <ToolButton icon="zoom-in" label={t('viewer.zoom_in')} disabled={!nat()} onClick={() => zoomTo(scale() * STEP)} />
+        {/* A phone zooms with two fingers or a double tap: its bar keeps the room for the name. */}
+        <Show when={!narrow()}>
+          <ToolButton icon="zoom-out" label={t('viewer.zoom_out')} disabled={!nat()} onClick={() => zoomTo(scale() / STEP)} />
+          <ToolButton icon="zoom-in" label={t('viewer.zoom_in')} disabled={!nat()} onClick={() => zoomTo(scale() * STEP)} />
+        </Show>
         <ToolButton icon="rotate" label={t('viewer.rotate')} disabled={!nat()} onClick={rotate} />
       </Tools>
       <div

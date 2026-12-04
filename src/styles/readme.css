@@ -35,3 +35,10 @@
     height: 40px;
   }
 }
+@media (max-width: 767.98px) {
+  /* Prose on a phone reads at 15px, not the list's 13px. */
+  .rm-head .md,
+  .rm-body .md {
+    font-size: 15px;
+  }
+}

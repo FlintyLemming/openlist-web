@@ -240,6 +240,11 @@
   }
   .mg-ab-links { gap: 2px; }
   .mg-ab-links .mg-link { display: inline-block; padding: 8px 0; }
+  /* Choosing a driver is all the page shows yet: the list takes the screen's height, not a desktop's 210px. */
+  .mg-dp-list {
+    max-height: max(210px, calc(var(--app-h, 100vh) - 330px));
+    max-height: max(210px, calc(100dvh - 330px));
+  }
   .dlg-row > .dlg-label { flex: 1 1 100%; min-width: 0; }
 }
 

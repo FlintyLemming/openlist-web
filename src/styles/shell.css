@@ -2,7 +2,10 @@
 .app-shell {
   display: flex;
   flex-direction: column;
+  /* Without dvh (Chrome before 108, Safari before 15.4, many in-app and phone-maker browsers) 100vh is the height with
+     the browser's bars hidden, and the status bar would sit under them: --app-h is the real one (src/state/viewport.ts). */
   height: 100vh;
+  height: var(--app-h, 100vh);
   height: 100dvh;
   background: var(--canvas);
   color: var(--t1);

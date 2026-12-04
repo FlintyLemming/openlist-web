@@ -102,6 +102,7 @@
   z-index: 110;
   min-width: 168px;
   max-width: min(320px, calc(100vw - 8px));
+  max-height: calc(var(--app-h, 100vh) - 16px); /* no dvh: see .app-shell */
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
   overscroll-behavior: contain;

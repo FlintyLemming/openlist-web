@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, Show, type ParentProps } from 'solid-js'
+import { createSignal, onCleanup, Show, type JSX, type ParentProps } from 'solid-js'
 import { t } from '~/i18n'
 import { IconButton } from './Button'
 import { Icon } from './Icon'
@@ -38,11 +38,12 @@ export function ProgressBar(props: { value: number; tone?: 'blue' | 'teal' | 'gr
  * Light-blue notice strip with an info icon; closable when `onClose` is given. `role="alert"` for a failure that appears in
  * answer to something the user did: screen readers read it out at once.
  */
-export function InfoBar(props: ParentProps<{ onClose?: () => void; role?: 'alert' | 'status' }>) {
+export function InfoBar(props: ParentProps<{ onClose?: () => void; role?: 'alert' | 'status'; actions?: JSX.Element }>) {
   return (
     <div class="infobar" role={props.role}>
       <Icon name="info" />
       <div class="infobar-body">{props.children}</div>
+      {props.actions}
       <Show when={props.onClose}>
         <IconButton icon="close" label={t('common.close')} variant="ghost" onClick={() => props.onClose?.()} />
       </Show>

@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('~/api/fs', async (orig) => ({ ...(await orig<object>()), ...(await import('./media/mocks')).api }))
 vi.mock('~/state/session', async (orig) => {
@@ -15,9 +15,16 @@ vi.mock('~/state/session', async (orig) => {
 vi.mock('~/ui/Toast', async (orig) => ({ ...(await orig<object>()), toast: (await import('./media/mocks')).toasts }))
 
 import { ASS, blobs, GBK_SRT, obj, prep, readBlob, revoked, show, video } from './media/helpers'
-import { toasts } from './media/mocks'
+import { settings, toasts } from './media/mocks'
+import { initViewport } from '~/state/viewport'
+import { closeMenu } from '~/ui/Menu'
+import { useNarrow } from '../viewport'
 
 describe('subtitles', () => {
+  afterEach(() => {
+    closeMenu()
+    initViewport(undefined)
+  })
   const track = () => document.querySelector('track') as HTMLTrackElement | null
   const pick = () => screen.getByRole('combobox', { name: '字幕' }) as HTMLSelectElement
 
@@ -72,6 +79,43 @@ describe('subtitles', () => {
     await waitFor(() => expect(toasts.error).toHaveBeenCalledWith('无法加载字幕'))
     expect(track()).toBeNull()
     expect(document.querySelector('video')).toBeTruthy()
+  })
+
+  it('on a phone the choice is in ⋯, so the bar keeps its room for the name', async () => {
+    useNarrow()
+    show('/a/ep.mp4')
+    await video()
+    await waitFor(() => expect(track()?.getAttribute('src')).toBe('blob:t1'))
+    expect(screen.queryByRole('combobox', { name: '字幕' })).toBeNull()
+    const choices = () => {
+      fireEvent.click(screen.getByRole('button', { name: '更多' }))
+      return screen.getAllByRole('menuitemradio')
+    }
+    expect(choices().map((m) => [m.textContent, m.getAttribute('aria-checked')])).toEqual([
+      ['字幕：关闭', 'false'],
+      ['字幕：chs.srt', 'true'],
+      ['字幕：eng.ass', 'false'],
+    ])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '字幕：关闭' }))
+    await waitFor(() => expect(track()).toBeNull())
+    closeMenu()
+    expect(choices().find((m) => m.getAttribute('aria-checked') === 'true')!.textContent).toBe('字幕：关闭')
+  })
+
+  it('on a phone the previewer is chosen in ⋯ too', async () => {
+    useNarrow()
+    settings.map.iframe_previews = JSON.stringify({ mp4: { custom: 'https://preview.test/?url=$url' } })
+    show('/a/ep2.mp4')
+    await video()
+    expect(screen.queryByRole('combobox', { name: '预览方式' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '更多' }))
+    expect(screen.getAllByRole('menuitemradio').map((m) => [m.textContent, m.getAttribute('aria-checked')])).toEqual([
+      ['内置预览', 'true'],
+      ['用 custom 预览', 'false'],
+    ])
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '用 custom 预览' }))
+    await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
+    expect(document.querySelector('video')).toBeNull()
   })
 
   it('has no subtitle control for a video without subtitles', async () => {

@@ -16,7 +16,9 @@ function Counted(props: { k: DictKey; values: Record<string, string | number> })
           const name = /^\{(\w+)\}$/.exec(part)?.[1]
           if (name === undefined) return part
           const value = () => props.values[name] ?? part
-          return name === 'n' ? <b>{value()}</b> : <>{value()}</>
+          if (name === 'n') return <b>{value()}</b>
+          // A size in one piece: a selection bar that wraps (a phone's) breaks before "46 B", not inside it.
+          return name === 'size' ? <span class="nobr">{value()}</span> : <>{value()}</>
         }}
       </For>
     </span>

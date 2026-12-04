@@ -271,6 +271,14 @@ describe('Viewer bar on a phone', () => {
     expect(screen.getAllByRole('menuitemradio').map((m) => m.textContent)).toContain('编码: UTF-8')
   })
 
+  it('an image keeps 旋转 but leaves zooming to two fingers and a double tap', async () => {
+    useNarrow()
+    await show(['a.jpg', 'b.jpg'], 'a.jpg')
+    await waitFor(() => expect(bar().getByRole('button', { name: '旋转' })).toBeTruthy())
+    expect(bar().queryByRole('button', { name: '放大' })).toBeNull()
+    expect(bar().queryByRole('button', { name: '缩小' })).toBeNull()
+  })
+
   it('a desktop bar keeps both buttons and its short menu', async () => {
     await show(['a.bin', 'b.bin'], 'a.bin')
     expect(bar().getByRole('button', { name: '复制直链' })).toBeTruthy()
