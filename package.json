@@ -10,6 +10,7 @@
   },
   "license": "MIT",
   "type": "module",
+  "packageManager": "pnpm@12.26.0",
   "dependencies": {
     "dompurify": "^3.5.0",
     "hls.js": "^1.7.4",
