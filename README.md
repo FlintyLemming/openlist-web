@@ -188,13 +188,14 @@ uci commit openlist
 
 ### 前置步骤：构建前端产物（仅方式二或自定义源码构建需要）
 
-> 使用**方式一**的用户可直接跳过本节，从 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 拉取预构建产物即可；仅在使用**方式二（嵌入 Go 二进制编译）**或需要修改源码自定义构建时，才需安装 Node.js 与 npm 执行以下步骤：
+> 使用**方式一**的用户可直接跳过本节，从 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 拉取预构建产物即可；仅在使用**方式二（嵌入 Go 二进制编译）**或需要修改源码自定义构建时，才需安装 Node.js 与 pnpm 执行以下步骤：
 
 ```bash
 git clone https://github.com/FlintyLemming/openlist-web.git
 cd openlist-web
-npm install
-npm run build
+corepack enable        # 首次使用：启用 package.json 中锁定的 pnpm 版本
+pnpm install
+pnpm run build
 ```
 
 构建完成后会在项目根目录生成 `dist/` 目录（包含 `index.html`、`assets/` 以及后端依赖的 `images/`、`static/`、`streamer/` 目录），并自动完成后端契约与体积校验。
@@ -205,7 +206,7 @@ npm run build
 
 如果你希望自行编译单文件 OpenList 二进制并将新前端直接内嵌其中：
 
-1. 先按上方前置步骤在本仓库执行 `npm run build` 生成 `dist/`。
+1. 先按上方前置步骤在本仓库执行 `pnpm run build` 生成 `dist/`。
 2. 清空原版仓库中的 `OpenList/public/dist/`，将本仓库 `dist/` 下的全部文件复制进去。
 3. 按原版 OpenList 文档重新执行 Go 编译（静态资源会被直接打包进可执行文件）。
 
@@ -216,7 +217,7 @@ npm run build
 如果想先体验或二次开发，又不想修改线上 OpenList 配置，可以直接通过开发代理连接现有的 OpenList 实例：
 
 ```bash
-OPENLIST_BACKEND=http://你的OpenList地址:5244 npm run dev
+OPENLIST_BACKEND=http://你的OpenList地址:5244 pnpm run dev
 ```
 
 Vite 开发服务器默认代理至 `http://localhost:5299`，会自动将 `/api`、`/d`、`/p`、`/sd`、`/ad`、`/ae`、`/ap` 请求转发到目标 OpenList 后端。
@@ -232,11 +233,11 @@ Vite 开发服务器默认代理至 `http://localhost:5299`，会自动将 `/api
 ## 本地开发与构建
 
 ```bash
-npm install        # 安装依赖
-npm run dev        # 启动 Vite 开发服务器（支持 OPENLIST_BACKEND 指定后端地址）
-npm run build      # 生产构建并运行 build/check-dist.mjs 校验契约与首屏体积
-npm test           # 运行 Vitest 单元测试（TZ=UTC）
-npm run typecheck  # TypeScript 类型检查
+pnpm install       # 安装依赖（首次使用先执行 corepack enable）
+pnpm run dev       # 启动 Vite 开发服务器（支持 OPENLIST_BACKEND 指定后端地址）
+pnpm run build     # 生产构建并运行 build/check-dist.mjs 校验契约与首屏体积
+pnpm test          # 运行 Vitest 单元测试（TZ=UTC）
+pnpm run typecheck # TypeScript 类型检查
 ```
 
 ### 本地联调后端脚本
@@ -244,7 +245,7 @@ npm run typecheck  # TypeScript 类型检查
 如果你在本地同级目录检出了原版 OpenList 源码（默认路径 `../OpenList`，可通过 `OPENLIST_SRC` 指定），可以使用内置脚本在 `5299` 端口快速拉起一个独立测试实例（数据位于 `.dev-backend/`，自动将 `dist_dir` 指向本项目的 `dist/`）：
 
 ```bash
-npm run build                              # 首次启动前先构建 dist/
+pnpm run build                             # 首次启动前先构建 dist/
 scripts/dev-backend.sh start [--rebuild]   # 启动测试后端（默认 admin / admin，并挂载 /本地存储）
 scripts/dev-backend.sh status              # 查看运行状态
 scripts/dev-backend.sh stop                # 停止服务
