@@ -36,7 +36,7 @@ start() {
 JSON
   fi
   if [ ! -f "$ROOT/dist/index.html" ]; then
-    echo "dist/index.html is missing; run 'npm run build' first" >&2
+    echo "dist/index.html is missing; run 'pnpm run build' first" >&2
     return 1
   fi
   if [ "${INIT_WIZARD:-}" = 1 ]; then
