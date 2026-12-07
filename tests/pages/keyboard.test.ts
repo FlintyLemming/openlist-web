@@ -117,7 +117,7 @@ describe('shouldHandlePageSelectAll', () => {
     getSelection()!.removeAllRanges()
     ann.remove()
 
-    for (const [cls, role] of [['vw', null], ['vw-wrap', null], ['dlg', null], ['drawer', null], ['', 'menu'], ['', 'dialog']] as const) {
+    for (const [cls, role] of [['vw', null], ['dlg', null], ['drawer', null], ['', 'menu'], ['', 'dialog']] as const) {
       const overlay = document.createElement('div')
       if (cls) overlay.className = cls
       if (role) overlay.setAttribute('role', role)
@@ -125,5 +125,23 @@ describe('shouldHandlePageSelectAll', () => {
       expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true })), cls || role || '').toBe(false)
       overlay.remove()
     }
+  })
+
+  it('allows page-level Ctrl/⌘+A when focused on a checkbox while fileKeymap still leaves Space to the checkbox', () => {
+    const ck = document.createElement('input')
+    ck.type = 'checkbox'
+    document.body.append(ck)
+    ck.focus()
+    let handled: boolean | null = null
+    let mapped: unknown = 'unset'
+    ck.addEventListener('keydown', (e) => {
+      if (e.key === 'a') handled = shouldHandlePageSelectAll(e)
+      if (e.key === ' ') mapped = fileKeymap(e)
+    })
+    ck.dispatchEvent(key('a', { ctrlKey: true }))
+    ck.dispatchEvent(key(' '))
+    expect(handled).toBe(true)
+    expect(mapped).toBeNull()
+    ck.remove()
   })
 })

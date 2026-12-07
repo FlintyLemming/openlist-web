@@ -21,7 +21,7 @@ export interface ActionCtx {
   /** The folder's meta allows writing (`/fs/list` -> `write`), regardless of the user's write bit. */
   write: boolean
   can: (p: Perm) => boolean
-  /** Raw permission bit (even for admins: backend checks OfflineDownload and Share bits directly); defaults to `can`. */
+  /** Raw permission bit (even for admins: backend checks OfflineDownload, Decompress, and Share bits directly); defaults to `can`. */
   has?: (p: Perm) => boolean
   /** Site setting `package_download`; defaults to true when omitted. */
   packageDownload?: boolean
@@ -99,7 +99,7 @@ const DEFS: Def[] = [
   { id: 'delete', label: 'act.delete', icon: 'delete', shortcut: 'Del', perm: (c) => c.can(Perm.Remove), shape: some, run: ops.remove },
   { id: 'share', label: 'act.share', icon: 'share', perm: (c) => (c.has ?? c.can)(Perm.Share), shape: some, run: lazyOps.shareSelection },
   {
-    id: 'decompress', label: 'act.decompress', perm: (c) => c.can(Perm.Decompress),
+    id: 'decompress', label: 'act.decompress', perm: (c) => (c.has ?? c.can)(Perm.Decompress),
     shape: (c) => c.target === 'file' && c.selection.length === 1 && fileKind(c.selection[0]!) === 'archive', run: ops.decompress,
   },
   { id: 'details', label: 'act.details', icon: 'info', perm: always, shape: single, run: ops.details },

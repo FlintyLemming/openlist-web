@@ -301,12 +301,10 @@ describe('Inner-file nested Viewer reuse & safety guards', () => {
       expect.objectContaining({ cache: 'no-cache', signal: expect.any(AbortSignal) }),
     )
 
-    // Open in new tab is hidden inside inner Viewer
+    // Open in new tab is hidden inside inner Viewer and empty More button is omitted on desktop
     const dialogs = screen.getAllByRole('dialog')
     const innerDialog = dialogs[dialogs.length - 1]!
-    const moreBtn = innerDialog.querySelector('button[aria-label="更多"]') as HTMLButtonElement
-    fireEvent.click(moreBtn)
-    expect(screen.queryByRole('menuitem', { name: '在新标签页打开' })).toBeNull()
+    expect(innerDialog.querySelector('button[aria-label="更多"]')).toBeNull()
 
     // Esc closes inner Viewer and restores focus to ArchiveView's list
     fireEvent.keyDown(innerDialog, { key: 'Escape' })
@@ -395,5 +393,106 @@ describe('Inner-file nested Viewer reuse & safety guards', () => {
     expect(document.querySelector('audio')?.getAttribute('src')).toBe(
       'http://localhost:3000/ae/dir/bundle.zip?inner=%2Fsong.mp3&sign=arch-sign',
     )
+  })
+
+  it('does not hijack Enter on focused buttons or modified keys in ArchiveView, while Enter on the list opens cursored item', async () => {
+    render(() => <Viewer path="/dir/bundle.zip" initial={archiveObj('bundle.zip')} writable onSwitch={vi.fn()} onClose={vi.fn()} />)
+    expect(await screen.findByText('docs')).toBeTruthy()
+    const dlg = screen.getByRole('dialog')
+    const list = document.querySelector('.vw-arc-list') as HTMLElement
+
+    // Move cursor onto the first item ('docs')
+    fireEvent.keyDown(list, { key: 'ArrowDown' })
+    expect(document.querySelector('.vw-arc-row.sel')?.textContent).toContain('docs')
+
+    // Pressing Enter while focused on a button must NOT be intercepted or open 'docs'
+    const refreshBtn = screen.getByRole('button', { name: '刷新' })
+    refreshBtn.focus()
+    const enterOnBtn = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    refreshBtn.dispatchEvent(enterOnBtn)
+    expect(enterOnBtn.defaultPrevented).toBe(false)
+    expect(screen.queryByText('note.txt')).toBeNull()
+
+    // Modified keys (Ctrl+End, Meta+ArrowDown) are not intercepted
+    const ctrlEnd = new KeyboardEvent('keydown', { key: 'End', ctrlKey: true, bubbles: true, cancelable: true })
+    list.dispatchEvent(ctrlEnd)
+    expect(ctrlEnd.defaultPrevented).toBe(false)
+    expect(document.querySelector('.vw-arc-row.sel')?.textContent).toContain('docs')
+
+    // Plain Enter on the list opens the cursored folder ('docs')
+    fireEvent.keyDown(list, { key: 'Enter' })
+    expect(await screen.findByText('note.txt')).toBeTruthy()
+
+    // Alt+Backspace is not intercepted inside a subfolder
+    const altBack = new KeyboardEvent('keydown', { key: 'Backspace', altKey: true, bubbles: true, cancelable: true })
+    dlg.dispatchEvent(altBack)
+    expect(altBack.defaultPrevented).toBe(false)
+    expect(screen.getByText('note.txt')).toBeTruthy()
+  })
+
+  it('keeps the user in their current subfolder when refreshing inside an ISO or lazy .tar.gz subdir', async () => {
+    // 1. ISO (meta.content === null)
+    const subDir: Obj = { name: 'sub', size: 0, is_dir: true, modified: '', created: '', sign: '', thumb: '', type: 1 }
+    const innerFile: Obj = { name: 'iso.txt', size: 8, is_dir: false, modified: '', created: '', sign: '', thumb: '', type: 4 }
+    mocks.fsArchiveMeta.mockResolvedValue(ok(sampleMeta({ content: null })))
+    mocks.fsArchiveList
+      .mockResolvedValueOnce(ok({ content: [subDir], total: 1 }))
+      .mockResolvedValueOnce(ok({ content: [innerFile], total: 1 }))
+      .mockResolvedValueOnce(ok({ content: [{ ...innerFile, name: 'iso-refreshed.txt' }], total: 1 }))
+
+    render(() => <Viewer path="/dir/disk.iso" initial={archiveObj('disk.iso')} writable onSwitch={vi.fn()} onClose={vi.fn()} />)
+    fireEvent.dblClick(await screen.findByText('sub'))
+    expect(await screen.findByText('iso.txt')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+    expect(await screen.findByText('iso-refreshed.txt')).toBeTruthy()
+    expect(mocks.fsArchiveList).toHaveBeenLastCalledWith('/dir/disk.iso', '', '', '/sub', true, expect.any(Object))
+
+    // 2. Lazy .tar.gz subfolder (children: null)
+    cleanup()
+    mocks.fsArchiveMeta.mockResolvedValue(
+      ok(sampleMeta({ content: [{ name: 'lazy', size: 0, is_dir: true, children: null }] })),
+    )
+    mocks.fsArchiveList
+      .mockResolvedValueOnce(ok({ content: [{ ...innerFile, name: 'tar.txt' }], total: 1 }))
+      .mockResolvedValueOnce(ok({ content: [{ ...innerFile, name: 'tar-refreshed.txt' }], total: 1 }))
+
+    render(() => <Viewer path="/dir/pkg.tar.gz" initial={archiveObj('pkg.tar.gz')} writable onSwitch={vi.fn()} onClose={vi.fn()} />)
+    fireEvent.dblClick(await screen.findByText('lazy'))
+    expect(await screen.findByText('tar.txt')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: '刷新' }))
+    expect(await screen.findByText('tar-refreshed.txt')).toBeTruthy()
+    expect(mocks.fsArchiveList).toHaveBeenLastCalledWith('/dir/pkg.tar.gz', '', '', '/lazy', true, expect.any(Object))
+  })
+
+  it('namespaces resumeStore keys for native /ad inner videos without leaking query params', async () => {
+    localStorage.clear()
+    mocks.fsArchiveMeta.mockResolvedValue(
+      ok(
+        sampleMeta({
+          raw_url: 'http://localhost:3000/ad/dir/movie-box.zip',
+          sign: 'secret-sign',
+          content: [{ name: 'clip.mp4', size: 2048, is_dir: false, modified: '', type: 2 }],
+        }),
+      ),
+    )
+    render(() => <Viewer path="/dir/movie-box.zip" initial={archiveObj('movie-box.zip')} writable onSwitch={vi.fn()} onClose={vi.fn()} />)
+    fireEvent.dblClick(await screen.findByText('clip.mp4'))
+    const video = await waitFor(() => {
+      const v = document.querySelector('video')
+      if (!v) throw new Error('no video')
+      return v
+    })
+    Object.defineProperty(video, 'duration', { value: 120, configurable: true })
+    Object.defineProperty(video, 'currentTime', { value: 30, writable: true, configurable: true })
+    fireEvent.loadedMetadata(video)
+    fireEvent.pause(video)
+
+    const saved = localStorage.getItem('olw.resume') ?? ''
+    expect(saved).toContain('archive:/ad/dir/movie-box.zip#/clip.mp4')
+    expect(saved).not.toContain('secret-sign')
+    expect(saved).not.toContain('pass=')
+    localStorage.clear()
   })
 })

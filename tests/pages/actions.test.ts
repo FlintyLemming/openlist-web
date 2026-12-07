@@ -39,9 +39,11 @@ describe('actionsFor', () => {
     ])
   })
 
-  it('offers decompress only for a single archive', () => {
+  it('offers decompress only for a single archive and requires raw bit 13 (admins too)', () => {
     expect(ids({ target: 'file', selection: [obj('a.txt')] })).not.toContain('decompress')
     expect(ids({ target: 'multi', selection: [zip, obj('b.zip')] })).not.toContain('decompress')
+    expect(ids({ target: 'file', selection: [zip], can: () => true, has: () => false })).not.toContain('decompress')
+    expect(ids({ target: 'file', selection: [zip], can: () => false, has: (p) => p === Perm.Decompress })).toContain('decompress')
   })
 
   it('has folder and multi-selection menus', () => {

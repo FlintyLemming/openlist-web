@@ -133,7 +133,7 @@ export function Viewer(props: ViewerProps) {
 
   let guard: LeaveGuard | null = null
   let viewKey: ((e: KeyboardEvent, typing: boolean) => boolean) | null = null
-  let viewMore: (() => MenuItem[]) | null = null
+  const [viewMore, setViewMore] = createSignal<(() => MenuItem[]) | null>(null)
   let swipeDisabled = false
   const canLeave: LeaveGuard = () => (guard ? guard() : true)
   const leave = async () => {
@@ -202,7 +202,7 @@ export function Viewer(props: ViewerProps) {
     playNext = ''
     return buildViewCtx({
       source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
-      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn),
+      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => setViewMore(() => fn),
       setSwipeDisabled: (v) => (swipeDisabled = v), iframes: iframes(),
       showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
     })
@@ -216,14 +216,14 @@ export function Viewer(props: ViewerProps) {
     void copyLines([src().link(props.path, data()!)])
   }
   const download = () => saveLink(src().link(props.path, data()!), data()!.name)
-  const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+  const moreItems = (): MenuItem[] => {
     const d = data()
     const s = src()
     // The details dialog is its own root and outlives the viewer (Back closes both): it gets plain values.
     const dirNow = folder()
     const tabHref = frameSrc() ?? (s.href ? s.href(props.path) : hrefFor(appConfig.basePath, props.path))
-    const extraItems = viewMore?.() ?? []
-    const items: MenuItem[] = [
+    const extraItems = viewMore()?.() ?? []
+    const base: MenuItem[] = [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
       ...(d && narrow()
         ? [
@@ -239,8 +239,12 @@ export function Viewer(props: ViewerProps) {
       ...(narrow() && selectOpts().length > 1
         ? [{ separator: true } as const, ...selectOpts().map((o) => ({ id: `pv-${o.value}`, label: o.label, checked: picked() === o.value, radio: true, onSelect: () => void choose(o.value) }))]
         : []),
-      ...(extraItems.length ? [{ separator: true } as const, ...extraItems] : []),
     ]
+    return extraItems.length ? [...base, ...(base.length ? [{ separator: true } as const] : []), ...extraItems] : base
+  }
+  const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
+    const items = moreItems()
+    if (!items.length) return
     if (narrow()) openSheet(items, t('tool.more'), e.currentTarget)
     else openMenuFrom(e, items)
   }
@@ -273,7 +277,9 @@ export function Viewer(props: ViewerProps) {
             <Show when={selectOpts().length > 1 && !narrow()}>
               <Select aria-label={t('viewer.preview_by')} value={picked()} options={selectOpts()} onChange={(v) => void choose(v)} />
             </Show>
-            <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
+            <Show when={moreItems().length > 0}>
+              <ToolButton icon="more" label={t('tool.more')} menu onClick={more} />
+            </Show>
           </div>
           <button type="button" class="vw-btn ico vw-x" title={t('common.close')} aria-label={t('common.close')} onClick={() => void close(false)}>
             <Icon name="close" size={16} />

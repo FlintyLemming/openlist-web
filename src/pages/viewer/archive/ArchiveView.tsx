@@ -188,10 +188,20 @@ export function ArchiveView(props: { ctx: ViewCtx }) {
       setStage({ kind: 'ready' })
 
       const want = o.keepDir ? normalizeInnerPath(o.keepDir) : '/'
-      if (want !== '/' && tree.get(want)?.loaded) {
+      const isLazyTarget = (target: string) => {
+        if (m.content === null) return true
+        let cur = target
+        while (cur !== '/') {
+          const entry = tree.get(cur)
+          if (entry && !entry.loaded) return true
+          cur = dirname(cur)
+        }
+        return false
+      }
+      if (tree.get(want)?.loaded) {
         await openDir(want, false)
-      } else if (m.content === null && verifiedRoot === null) {
-        await openDir('/', o.refresh)
+      } else if (isLazyTarget(want)) {
+        await openDir(want, o.refresh)
       } else {
         await openDir('/', false)
       }
@@ -277,7 +287,7 @@ export function ArchiveView(props: { ctx: ViewCtx }) {
   }
 
   ctx.onKey((e, typing) => {
-    if (typing || stage().kind !== 'ready' || previewPath() !== null) return false
+    if (typing || e.ctrlKey || e.metaKey || e.altKey || stage().kind !== 'ready' || previewPath() !== null) return false
     const list = displayedObjs()
     if (e.key === 'Backspace') {
       if (innerPath() === '/') return false
@@ -310,6 +320,7 @@ export function ArchiveView(props: { ctx: ViewCtx }) {
       return true
     }
     if (e.key === 'Enter' && idx >= 0) {
+      if (e.target instanceof Element && e.target.closest('button, a')) return false
       openEntry(list[idx]!)
       return true
     }

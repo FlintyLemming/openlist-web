@@ -27,9 +27,19 @@ function resumeStore() {
   }
 }
 
+function resumeKeyOf(ctx: ViewCtx): string {
+  if (!ctx.inArchive) return ctx.path
+  try {
+    return `archive:${new URL(ctx.link, location.origin).pathname}#${ctx.path}`
+  } catch {
+    return `archive:${ctx.path}`
+  }
+}
+
 export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () => void }) {
   const ctx = props.ctx
   const store = ctx.noSeek ? null : resumeStore()
+  const resumeKey = resumeKeyOf(ctx)
   const subs = createSubtitles(ctx)
   let video: HTMLVideoElement | undefined
   let ready = false // metadata is in and the jump to the saved position is done: only then is a position worth saving
@@ -40,7 +50,7 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
   const [resumedAt, setResumedAt] = createSignal<number | null>(null)
 
   const save = () => {
-    if (ready && !gone && video) store?.set(ctx.path, video.currentTime, video.duration)
+    if (ready && !gone && video) store?.set(resumeKey, video.currentTime, video.duration)
   }
   const stopSaving = () => {
     clearInterval(saver)
@@ -54,7 +64,7 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
     if (previous) {
       v.currentTime = Math.min(previous.time, v.duration)
     } else {
-      const at = store?.get(ctx.path) ?? null
+      const at = store?.get(resumeKey) ?? null
       if (at !== null && at <= v.duration * 0.95) {
         v.currentTime = at
         setResumedAt(at)
@@ -182,7 +192,7 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
             }}
             onEnded={() => {
               stopSaving()
-              if (ready && !gone && video) store?.set(ctx.path, video.duration, video.duration) // watched to the end: forget it
+              if (ready && !gone && video) store?.set(resumeKey, video.duration, video.duration) // watched to the end: forget it
             }}
             onError={(e) => fail(e.currentTarget)}
           >

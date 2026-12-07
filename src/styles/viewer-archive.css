@@ -154,8 +154,10 @@
   cursor: pointer;
   user-select: none;
 }
-.vw-arc-row:hover {
-  background: var(--hover);
+@media (hover: hover) and (pointer: fine) {
+  .vw-arc-row:hover {
+    background: var(--hover);
+  }
 }
 .vw-arc-row.sel {
   background: var(--sel);

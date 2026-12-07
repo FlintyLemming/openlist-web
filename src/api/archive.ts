@@ -220,18 +220,38 @@ export function indexArchiveTree(nodes: readonly ArchiveContentNode[] | null | u
   return out
 }
 
-function apiPrefix(): string {
+function resolveApiBase(): { baseUrl: URL; prefix: string } {
+  const fallback =
+    typeof location !== 'undefined' && location.origin && location.origin !== 'null'
+      ? location.origin
+      : 'http://localhost'
   try {
-    const base = appConfig.apiBase || (typeof location !== 'undefined' ? location.origin : 'http://localhost')
-    const p = new URL(base).pathname.replace(/\/+$/, '')
-    return p === '/' ? '' : p
+    const raw = appConfig.apiBase
+    const baseUrl = raw ? new URL(raw, fallback) : new URL(fallback)
+    const p = baseUrl.pathname.replace(/\/+$/, '')
+    return { baseUrl, prefix: p === '/' ? '' : p }
   } catch {
-    return ''
+    return { baseUrl: new URL(fallback), prefix: '' }
   }
 }
 
-function rewriteAdToAp(pathname: string): string {
-  const prefix = apiPrefix()
+function hasPathPrefix(value: string, prefix: string): boolean {
+  return value === prefix || value.startsWith(`${prefix}/`) || value.startsWith(`${prefix}?`) || value.startsWith(`${prefix}#`)
+}
+
+function resolveArchiveUrl(metaRawUrl: string): { url: URL; prefix: string } | null {
+  if (!metaRawUrl) return null
+  const { baseUrl, prefix } = resolveApiBase()
+  const target = prefix && /^\/(?!\/)/.test(metaRawUrl) && !hasPathPrefix(metaRawUrl, prefix) ? prefix + metaRawUrl : metaRawUrl
+  try {
+    const baseHref = baseUrl.href.endsWith('/') ? baseUrl.href : `${baseUrl.href}/`
+    return { url: new URL(target, baseHref), prefix }
+  } catch {
+    return null
+  }
+}
+
+function rewriteAdToAp(pathname: string, prefix: string): string {
   if (prefix && pathname.startsWith(`${prefix}/ad/`)) {
     return `${prefix}/ap/${pathname.slice(prefix.length + 4)}`
   }
@@ -244,7 +264,8 @@ function rewriteAdToAp(pathname: string): string {
 /**
  * Builds the extraction URL for an inner archive entry from `meta.raw_url` (`/ae`, `/ad`, `/sad`).
  * Preserves existing query parameters (such as share `pwd`), uses `meta.sign` (not regular `Obj.sign`),
- * and rewrites `/ad/` → `/ap/` when `mode === 'proxy'` so JS byte reads avoid cross-origin CORS failures.
+ * preserves subpath `apiBase` prefixes on relative URLs, and rewrites `/ad/` → `/ap/` when `mode === 'proxy'`
+ * so JS byte reads avoid cross-origin CORS failures.
  */
 export function archiveInnerUrl(
   metaRawUrl: string,
@@ -253,10 +274,10 @@ export function archiveInnerUrl(
   archivePass = '',
   opts?: { mode?: 'direct' | 'proxy'; sharePwd?: string },
 ): string {
-  if (!metaRawUrl) return ''
-  const origin = appConfig.apiBase || (typeof location !== 'undefined' ? location.origin : 'http://localhost')
-  const url = new URL(metaRawUrl, origin.endsWith('/') ? origin : `${origin}/`)
-  if (opts?.mode === 'proxy') url.pathname = rewriteAdToAp(url.pathname)
+  const resolved = resolveArchiveUrl(metaRawUrl)
+  if (!resolved) return ''
+  const { url, prefix } = resolved
+  if (opts?.mode === 'proxy') url.pathname = rewriteAdToAp(url.pathname, prefix)
   url.searchParams.set('inner', normalizeInnerPath(innerPath))
   if (metaSign) url.searchParams.set('sign', metaSign)
   if (archivePass) url.searchParams.set('pass', archivePass)
@@ -267,13 +288,10 @@ export function archiveInnerUrl(
 
 /** True when `metaRawUrl` uses `/ae` or `/sad`, which stream HTTP 200 without byte-range seeking. */
 export function isNoSeekArchiveUrl(metaRawUrl: string): boolean {
-  try {
-    const origin = appConfig.apiBase || (typeof location !== 'undefined' ? location.origin : 'http://localhost')
-    const pathname = new URL(metaRawUrl, origin.endsWith('/') ? origin : `${origin}/`).pathname
-    const prefix = apiPrefix()
-    const rel = prefix && pathname.startsWith(prefix) ? pathname.slice(prefix.length) : pathname
-    return rel.startsWith('/ae/') || rel === '/sad' || rel.startsWith('/sad/')
-  } catch {
-    return false
-  }
+  const resolved = resolveArchiveUrl(metaRawUrl)
+  if (!resolved) return false
+  const { url, prefix } = resolved
+  const { pathname } = url
+  const rel = prefix && (pathname === prefix || pathname.startsWith(`${prefix}/`)) ? pathname.slice(prefix.length) : pathname
+  return rel.startsWith('/ae/') || rel === '/sad' || rel.startsWith('/sad/')
 }

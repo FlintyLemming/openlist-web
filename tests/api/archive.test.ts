@@ -24,6 +24,7 @@ import {
   resetArchiveExtensionsCache,
 } from '~/api/archive'
 import { fsDecompress } from '~/api/fs'
+import { appConfig } from '~/config'
 import { setLocale } from '~/i18n'
 import { isArchivePreviewable } from '~/lib/filetype'
 import { ensureArchiveDict, ta, type ArchiveKey } from '~/pages/viewer/archive/dict'
@@ -109,6 +110,54 @@ describe('archiveInnerUrl and isNoSeekArchiveUrl', () => {
     const sad2 = archiveInnerUrl('/sad/SID123', '', '/pic.png', '', { sharePwd: 'c2' })
     expect(sad2).toBe(`${location.origin}/sad/SID123?inner=%2Fpic.png&pwd=c2`)
     expect(isNoSeekArchiveUrl(sad2)).toBe(true)
+  })
+
+  it('preserves subpath apiBase, handles relative apiBase, enforces /a vs /ae boundary, and guards malformed URLs', () => {
+    const prevBase = appConfig.apiBase
+    try {
+      // Subpath absolute apiBase: preserves /alist on root-relative URLs without double-prefixing
+      appConfig.apiBase = 'https://host.example/alist'
+      expect(archiveInnerUrl('/ae/dir/a.zip', 's1', '/note.txt')).toBe(
+        'https://host.example/alist/ae/dir/a.zip?inner=%2Fnote.txt&sign=s1',
+      )
+      expect(archiveInnerUrl('/alist/ae/dir/a.zip', 's1', '/note.txt')).toBe(
+        'https://host.example/alist/ae/dir/a.zip?inner=%2Fnote.txt&sign=s1',
+      )
+      expect(archiveInnerUrl('/ad/dir/a.zip', 's1', '/note.txt', '', { mode: 'proxy' })).toBe(
+        'https://host.example/alist/ap/dir/a.zip?inner=%2Fnote.txt&sign=s1',
+      )
+      expect(archiveInnerUrl('/sad/SID123', '', '/pic.png', '', { sharePwd: 'pw' })).toBe(
+        'https://host.example/alist/sad/SID123?inner=%2Fpic.png&pwd=pw',
+      )
+      expect(isNoSeekArchiveUrl('/ae/dir/a.zip')).toBe(true)
+      expect(isNoSeekArchiveUrl('/sad/SID123')).toBe(true)
+      expect(isNoSeekArchiveUrl('/ad/dir/a.zip')).toBe(false)
+
+      // Relative apiBase (e.g. resolveConfig({ api: '/alist' })): resolves against location.origin without throwing
+      appConfig.apiBase = '/alist'
+      expect(archiveInnerUrl('/ae/dir/a.zip', 's2', '/a.txt')).toBe(
+        `${location.origin}/alist/ae/dir/a.zip?inner=%2Fa.txt&sign=s2`,
+      )
+      expect(archiveInnerUrl('/ad/dir/a.zip', 's2', '/a.txt', '', { mode: 'proxy' })).toBe(
+        `${location.origin}/alist/ap/dir/a.zip?inner=%2Fa.txt&sign=s2`,
+      )
+      expect(isNoSeekArchiveUrl('/ae/dir/a.zip')).toBe(true)
+      expect(isNoSeekArchiveUrl('/ad/dir/a.zip')).toBe(false)
+
+      // Prefix boundary: /a must NOT falsely strip /a from /ae/...
+      appConfig.apiBase = 'https://host.example/a'
+      expect(isNoSeekArchiveUrl('https://host.example/ae/x.zip')).toBe(true)
+      expect(archiveInnerUrl('/ae/x.zip', 's3', '/f.txt')).toBe(
+        'https://host.example/a/ae/x.zip?inner=%2Ff.txt&sign=s3',
+      )
+      expect(isNoSeekArchiveUrl('/ae/x.zip')).toBe(true)
+
+      // Malformed URLs do not throw
+      expect(archiveInnerUrl('http://[bad', 's', '/a.txt')).toBe('')
+      expect(isNoSeekArchiveUrl('http://[bad')).toBe(false)
+    } finally {
+      appConfig.apiBase = prevBase
+    }
   })
 })
 
