@@ -60,6 +60,9 @@ export function AudioView(props: { ctx: ViewCtx }) {
           }}
         />
         <Checkbox checked={auto()} onChange={toggle} label={t('viewer.auto_next')} />
+        <Show when={ctx.noSeek && ctx.noSeekHint}>
+          <div class="vw-audio-hint" role="status">{ctx.noSeekHint}</div>
+        </Show>
       </div>
     </Show>
   )

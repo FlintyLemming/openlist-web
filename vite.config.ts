@@ -7,7 +7,7 @@ import { assetLoader } from './build/asset-loader.ts'
 import pkg from './package.json' with { type: 'json' }
 
 const backend = process.env.OPENLIST_BACKEND ?? 'http://localhost:5299'
-const proxied = ['/api', '/d', '/p', '/sd', '/ad', '/ae', '/ap']
+const proxied = ['/api', '/d', '/p', '/sd', '/ad', '/ae', '/ap', '/sad']
 
 // The backend expects these directories to exist inside dist/.
 function keepDirs(): Plugin {

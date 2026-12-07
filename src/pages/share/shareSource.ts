@@ -12,6 +12,7 @@ import type { PackageSource } from '~/pages/files/package/PackageDialog'
 import { readmeSelection, type FileViewApi } from '~/pages/files/view'
 import type { ViewerSource } from '~/pages/viewer/source'
 import { hrefFor } from '~/state/router'
+import { settingBool } from '~/state/session'
 import type { MenuItem } from '~/ui/Menu'
 import { sharePath } from './shareStore'
 
@@ -37,6 +38,15 @@ export function shareViewerSource(o: { sid: string; code: () => string; listing:
     details: false,
     paged: false,
     href: (p) => hrefFor(appConfig.basePath, sharePath(o.sid, p)),
+    archive: {
+      canRead: () => settingBool('share_archive_preview'),
+      previewByDefault: () => settingBool('share_preview_archives_by_default'),
+      canDecompress: () => false,
+      anonymous: true,
+      apiPath: (p) => sharePath(o.sid, p),
+      password: () => o.code(),
+      sharePwd: () => o.code(),
+    },
   }
 }
 

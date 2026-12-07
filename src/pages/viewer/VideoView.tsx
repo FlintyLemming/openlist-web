@@ -29,7 +29,7 @@ function resumeStore() {
 
 export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () => void }) {
   const ctx = props.ctx
-  const store = resumeStore()
+  const store = ctx.noSeek ? null : resumeStore()
   const subs = createSubtitles(ctx)
   let video: HTMLVideoElement | undefined
   let ready = false // metadata is in and the jump to the saved position is done: only then is a position worth saving
@@ -138,13 +138,15 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
             <Select aria-label={t('viewer.subtitles')} value={subs.pick()} options={subs.options()} onChange={subs.setPick} />
           </span>
         </Show>
-        <ToolButton
-          icon="external"
-          label={t('viewer.players')}
-          text
-          menu
-          onClick={(e) => openPlayersMenu(e, ctx, () => video?.pause())}
-        />
+        <Show when={!ctx.archivePass}>
+          <ToolButton
+            icon="external"
+            label={t('viewer.players')}
+            text
+            menu
+            onClick={(e) => openPlayersMenu(e, ctx, () => video?.pause())}
+          />
+        </Show>
       </Tools>
       <Show
         when={!failed()}
@@ -153,8 +155,10 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
             <Show when={props.hlsUrl}>
               <Button onClick={() => { setFailed(false); props.onRetry?.() }}>{t('common.retry')}</Button>
             </Show>
-            <PlayerLinks ctx={ctx} />
-            <Button icon="link" onClick={() => ctx.copyLink()}>{t('act.copyLink')}</Button>
+            <Show when={!ctx.archivePass}>
+              <PlayerLinks ctx={ctx} />
+              <Button icon="link" onClick={() => ctx.copyLink()}>{t('act.copyLink')}</Button>
+            </Show>
             <Button variant="primary" icon="download" onClick={() => ctx.download()}>{t('act.download')}</Button>
           </Notice>
         }
@@ -193,6 +197,11 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
                 <button type="button" onClick={restart}>{t('viewer.restart')}</button>
               </div>
             )}
+          </Show>
+          <Show when={ctx.noSeek && ctx.noSeekHint && !resumedAt()}>
+            <div class="vw-note" role="status">
+              <span>{ctx.noSeekHint}</span>
+            </div>
           </Show>
         </div>
       </Show>

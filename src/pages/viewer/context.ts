@@ -10,6 +10,23 @@ import type { IframePreview } from './kind'
 
 export { HttpError }
 
+export interface ArchivePolicy {
+  /** Whether the user/share may preview archives (`permBit(Perm.ReadArchives)` or `share_archive_preview`). */
+  canRead: () => boolean
+  /** Whether archive contents load immediately (`preview_archives_by_default` / `share_preview_archives_by_default`). */
+  previewByDefault: () => boolean
+  /** Whether selective extraction to storage is permitted (`!isShare && permBit(Perm.Decompress)`). */
+  canDecompress: () => boolean
+  /** True for anonymous share routes (`/@s`). */
+  anonymous?: boolean
+  /** Backend path passed to `/api/fs/archive/meta` & `/list` (e.g. `/dir/a.zip` or `/@s/{sid}/a.zip`). */
+  apiPath: (path: string) => string
+  /** Folder password (file space) or share access code (share space). */
+  password: (path: string) => string
+  /** Share access code to preserve on `/sad` URLs. */
+  sharePwd?: () => string
+}
+
 /** What the viewer hands each view (one per file; a new file gets a fresh view). */
 export interface ViewCtx {
   /** Path below the user's base path. */
@@ -34,6 +51,8 @@ export interface ViewCtx {
   onKey(fn: ((e: KeyboardEvent, typing: boolean) => boolean) | null): void
   /** Extra items appended to the viewer's ⋯ menu / bottom sheet (e.g. text encoding on narrow screens). */
   setMore?(fn: (() => MenuItem[]) | null): void
+  /** Disables outer horizontal swipe navigation while an interactive sub-view (such as ArchiveView) is mounted. */
+  setSwipeDisabled?(disabled: boolean): void
   iframes: IframePreview[]
   showIframe(i: number): void
   /** The files of the list underneath, in its order (folders included), for views that move on by themselves. */
@@ -42,6 +61,16 @@ export interface ViewCtx {
   switchTo(o: Obj, play?: boolean): void
   /** This file was reached by `switchTo(…, true)`: start playing whatever the autoplay setting says. */
   autoplay: boolean
+  /** Archive preview policy when viewing an archive in file space or share space. */
+  archive?: ArchivePolicy
+  /** True when rendering an inner file extracted from an archive. */
+  inArchive?: boolean
+  /** Non-empty when the enclosing archive required a password (suppresses links/iframes/players that would leak `pass=`). */
+  archivePass?: string
+  /** True when the underlying media URL does not support HTTP Range seeking (`/ae`, `/sad`). */
+  noSeek?: boolean
+  /** Localized hint displayed for non-seekable archive media streams. */
+  noSeekHint?: string
 }
 
 /**

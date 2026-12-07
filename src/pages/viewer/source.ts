@@ -6,11 +6,12 @@ import { copyLines, linkOf, saveLink } from '~/pages/files/fileOps'
 import type { LeaveGuard } from '~/pages/files/location'
 import { dir, storedPasswordFor } from '~/state/files'
 import { visibleObjs } from '~/state/selection'
+import { Perm, permBit, setting, settingBool } from '~/state/session'
 import type { MenuItem } from '~/ui/Menu'
-import { fetchBytes, type ViewCtx } from './context'
+import { fetchBytes, type ArchivePolicy, type ViewCtx } from './context'
 import type { IframePreview } from './kind'
 
-/** Data source backing `Viewer` (file manager space by default, or anonymous share space). */
+/** Data source backing `Viewer` (file manager space by default, anonymous share space, or inner archive space). */
 export interface ViewerSource {
   get(path: string, signal: AbortSignal): Promise<Resp<FsGetData>>
   bytes(path: string, d: FsGetData, signal: AbortSignal): Promise<ArrayBuffer>
@@ -23,6 +24,18 @@ export interface ViewerSource {
   paged: boolean
   /** Optional address for "Open in new tab" when distinct from `props.path` (share pages). */
   href?(path: string): string
+  /** Set `false` to hide "Open in new tab" (inner archive files have no app route). */
+  openInTab?: boolean
+  /** Archive preview policy when opening archives in this space. */
+  archive?: ArchivePolicy
+  /** True when rendering a file from inside an archive. */
+  inArchive?: boolean
+  /** Non-empty when the enclosing archive required a password. */
+  archivePass?: string
+  /** True when media streaming cannot seek (`/ae`, `/sad`). */
+  noSeek?: boolean
+  /** Localized hint for non-seekable archive media streams. */
+  noSeekHint?: string
 }
 
 /** Default viewer source for the file manager space (identical behavior to Phase 1). */
@@ -40,6 +53,14 @@ export function fileSource(): ViewerSource {
     writable: true,
     details: true,
     paged: true,
+    archive: {
+      // Backend checks raw bit 12 / 13 directly (even for admins); guests default to 0.
+      canRead: () => permBit(Perm.ReadArchives),
+      previewByDefault: () => (setting('preview_archives_by_default') === '' ? true : settingBool('preview_archives_by_default')),
+      canDecompress: () => permBit(Perm.Decompress),
+      apiPath: (path) => path,
+      password: (path) => storedPasswordFor(path),
+    },
   }
 }
 
@@ -53,6 +74,7 @@ export interface BuildViewCtxOpts {
   setGuard: (fn: LeaveGuard | null) => void
   onKey: (fn: ((e: KeyboardEvent, typing: boolean) => boolean) | null) => void
   setMore?: (fn: (() => MenuItem[]) | null) => void
+  setSwipeDisabled?: (disabled: boolean) => void
   iframes: IframePreview[]
   showIframe: (i: number) => void
   switchTo: (o: Obj, play?: boolean) => void
@@ -74,14 +96,22 @@ export function buildViewCtx(o: BuildViewCtxOpts): ViewCtx {
     videoPreview: source.videoPreview ? (signal) => source.videoPreview!(path, signal) : undefined,
     link,
     download: () => saveLink(link, data.name),
-    copyLink: () => void copyLines([link]),
+    copyLink: () => {
+      if (!source.archivePass) void copyLines([link])
+    },
     setGuard: o.setGuard,
     onKey: o.onKey,
     setMore: o.setMore,
+    setSwipeDisabled: o.setSwipeDisabled,
     iframes: o.iframes,
     showIframe: o.showIframe,
     listing: () => source.listing(),
     switchTo: o.switchTo,
     autoplay: o.autoplay,
+    archive: source.archive,
+    inArchive: source.inArchive,
+    archivePass: source.archivePass,
+    noSeek: source.noSeek,
+    noSeekHint: source.noSeekHint,
   }
 }

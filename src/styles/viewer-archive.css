@@ -1,0 +1,254 @@
+/* Archive preview panel inside Viewer (DSM-7 tokens; separate sheet so viewer.css stays <= 300 lines). */
+.vw-arc {
+  min-height: 0;
+}
+
+.vw-arc-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line2);
+  background: var(--head);
+}
+
+.vw-arc-crumbs {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.vw-arc-crumb {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--t2);
+  font-size: inherit;
+  cursor: pointer;
+}
+.vw-arc-crumb:hover {
+  background: var(--hover);
+  color: var(--t1);
+}
+.vw-arc-crumb.cur {
+  color: var(--t1);
+  font-weight: 600;
+}
+.vw-arc-sep {
+  color: var(--t3);
+  user-select: none;
+}
+
+.vw-arc-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vw-arc-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--canvas);
+  color: var(--t3);
+}
+.vw-arc-filter input {
+  width: 150px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--t1);
+  font-size: 12.5px;
+}
+
+.vw-arc-comment {
+  border-bottom: 1px solid var(--line2);
+  background: var(--panel);
+}
+.vw-arc-comment-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--t2);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.vw-arc-comment-toggle:hover {
+  color: var(--t1);
+}
+.vw-arc-comment-body {
+  margin: 0;
+  padding: 0 12px 10px 30px;
+  max-height: 120px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--t1);
+}
+
+.vw-arc-head,
+.vw-arc-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) 96px 140px 76px;
+  align-items: center;
+  padding: 0 12px;
+}
+
+.vw-arc-head {
+  height: 30px;
+  border-bottom: 1px solid var(--line2);
+  background: var(--head);
+  color: var(--t2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.vw-arc-col {
+  border: 0;
+  padding: 0 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.vw-arc-col.size {
+  text-align: right;
+}
+.vw-arc-col.acts {
+  cursor: default;
+}
+
+.vw-arc-list {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+.vw-arc-list > .vlist {
+  flex: 1;
+  min-height: 0;
+}
+
+.vw-arc-row {
+  border-bottom: 1px solid var(--row-line);
+  cursor: pointer;
+  user-select: none;
+}
+.vw-arc-row:hover {
+  background: var(--hover);
+}
+.vw-arc-row.sel {
+  background: var(--sel);
+}
+
+.vw-arc-cell {
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 13px;
+}
+.vw-arc-cell.name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--t1);
+}
+.vw-arc-name {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vw-arc-cell.size,
+.vw-arc-cell.date {
+  color: var(--t2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.vw-arc-cell.size {
+  text-align: right;
+}
+.vw-arc-cell.acts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  opacity: 0;
+}
+.vw-arc-row:hover .vw-arc-cell.acts,
+.vw-arc-row.sel .vw-arc-cell.acts,
+.vw-arc-row:focus-within .vw-arc-cell.acts {
+  opacity: 1;
+}
+
+.vw-arc-state {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--t3);
+  font-size: 13px;
+}
+
+.vw-arc-foot {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  border-top: 1px solid var(--line2);
+  background: var(--head);
+  color: var(--t3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vw-arc-pwd {
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.vw-arc-pwd-cancel {
+  padding-bottom: 16px;
+}
+
+@media (pointer: coarse) {
+  .vw-arc-cell.acts {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .vw-arc-head,
+  .vw-arc-row {
+    grid-template-columns: minmax(120px, 1fr) 76px 76px;
+    padding: 0 8px;
+  }
+  .vw-arc-filter input {
+    width: 110px;
+  }
+  .vw-arc-cell.acts {
+    opacity: 1;
+  }
+}

@@ -1,12 +1,16 @@
-import { createEffect, createSignal, Match, on, onCleanup, Switch } from 'solid-js'
+import { createEffect, createSignal, Match, on, onCleanup, Show, Switch } from 'solid-js'
 import { t } from '~/i18n'
+import { formatSize } from '~/lib/format'
+import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
 import { HttpError, type ViewCtx } from './context'
 import { webPage } from './kind'
-import { Failed } from './parts'
+import { Failed, Notice } from './parts'
 
 /** How long the storage's own link gets to show something in the frame. */
 export const PDF_WAIT_MS = 8000
+/** Inner-archive PDFs larger than this ask before buffering into a Blob URL (prevents mobile OOM). */
+export const BIG_ARCHIVE_PDF = 24 * 1024 * 1024
 
 /**
  * A PDF in the browser's own reader (spec §9.2). OpenList sends every file as an attachment, which a frame would
@@ -17,6 +21,7 @@ export const PDF_WAIT_MS = 8000
  */
 export function PdfView(props: { ctx: ViewCtx }) {
   const ctx = props.ctx
+  const [agreed, setAgreed] = createSignal(!ctx.inArchive || ctx.data.size <= BIG_ARCHIVE_PDF)
   const [blob, setBlob] = createSignal<string | null>(null)
   const [direct, setDirect] = createSignal(false)
   const [loaded, setLoaded] = createSignal(false)
@@ -25,7 +30,8 @@ export function PdfView(props: { ctx: ViewCtx }) {
   const [attempt, setAttempt] = createSignal(0)
 
   createEffect(
-    on(attempt, () => {
+    on([attempt, agreed], ([, ok]) => {
+      if (!ok) return
       const ctrl = new AbortController()
       let url = ''
       onCleanup(() => {
@@ -60,20 +66,30 @@ export function PdfView(props: { ctx: ViewCtx }) {
   const src = () => blob() ?? (direct() ? storageLink || null : null)
 
   return (
-    <Switch fallback={<div class="vw-wait"><Spinner /></div>}>
-      <Match when={stuck()}>
-        <Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />
-      </Match>
-      <Match when={failed()}>
-        <Failed title={t('viewer.read_failed')} download={ctx.download} retry={() => setAttempt((n) => n + 1)} />
-      </Match>
-      <Match when={src()}>
-        {(s) => (
-          <div class="vw-panel">
-            <iframe class="vw-frame" src={s()} title={ctx.data.name} onLoad={() => setLoaded(true)} />
-          </div>
-        )}
-      </Match>
-    </Switch>
+    <Show
+      when={agreed()}
+      fallback={
+        <Notice title={t('viewer.big', { size: formatSize(ctx.data.size) })}>
+          <Button icon="download" onClick={() => ctx.download()}>{t('act.download')}</Button>
+          <Button variant="primary" onClick={() => setAgreed(true)}>{t('viewer.open_anyway')}</Button>
+        </Notice>
+      }
+    >
+      <Switch fallback={<div class="vw-wait"><Spinner /></div>}>
+        <Match when={stuck()}>
+          <Failed title={t('viewer.pdf_unsupported')} download={ctx.download} />
+        </Match>
+        <Match when={failed()}>
+          <Failed title={t('viewer.read_failed')} download={ctx.download} retry={() => setAttempt((n) => n + 1)} />
+        </Match>
+        <Match when={src()}>
+          {(s) => (
+            <div class="vw-panel">
+              <iframe class="vw-frame" src={s()} title={ctx.data.name} onLoad={() => setLoaded(true)} />
+            </div>
+          )}
+        </Match>
+      </Switch>
+    </Show>
   )
 }

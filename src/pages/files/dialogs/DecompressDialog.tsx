@@ -13,10 +13,10 @@ export interface DecompressChoice {
 }
 
 /** Where to extract (default: the current folder), the archive password and the two toggles from spec §8.8. */
-export function decompressDialog(o: { name: string; dir: string }): Promise<DecompressChoice | null> {
+export function decompressDialog(o: { name: string; dir: string; initialPass?: string }): Promise<DecompressChoice | null> {
   return openModal<DecompressChoice | null>((done) => {
     const [dst, setDst] = createSignal(o.dir)
-    const [pass, setPass] = createSignal('')
+    const [pass, setPass] = createSignal(o.initialPass ?? '')
     const [newDir, setNewDir] = createSignal(false)
     const [overwrite, setOverwrite] = createSignal(false)
     const submit = () => done({ dst: dst(), pass: pass(), newDir: newDir(), overwrite: overwrite() })

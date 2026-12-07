@@ -1,4 +1,4 @@
-import { For } from 'solid-js'
+import { For, Show } from 'solid-js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { formatSize } from '~/lib/format'
@@ -12,7 +12,9 @@ export function Unsupported(props: { ctx: ViewCtx; title?: string }) {
   const d = props.ctx.data
   return (
     <Notice icon={<FileIcon kind={fileKind(d)} size={48} />} title={props.title ?? t('viewer.no_preview')} hint={formatSize(d.size)}>
-      <Button icon="link" onClick={() => props.ctx.copyLink()}>{t('act.copyLink')}</Button>
+      <Show when={!props.ctx.archivePass}>
+        <Button icon="link" onClick={() => props.ctx.copyLink()}>{t('act.copyLink')}</Button>
+      </Show>
       <Button variant="primary" icon="download" onClick={() => props.ctx.download()}>{t('act.download')}</Button>
       <For each={props.ctx.iframes}>
         {(f, i) => <Button icon="external" onClick={() => props.ctx.showIframe(i())}>{t('viewer.preview_with', { name: f.name })}</Button>}

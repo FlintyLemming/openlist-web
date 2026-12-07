@@ -68,7 +68,9 @@ export const fsDecompress = (o: {
   srcDir: string
   dstDir: string
   names: string[]
-  archivePass: string
+  archivePass?: string
+  innerPath?: string
+  cacheFull?: boolean
   putIntoNewDir: boolean
   overwrite: boolean
 }): Promise<Resp<unknown>> =>
@@ -76,9 +78,9 @@ export const fsDecompress = (o: {
     src_dir: o.srcDir,
     dst_dir: o.dstDir,
     name: o.names,
-    archive_pass: o.archivePass,
-    inner_path: '/',
-    cache_full: true,
+    archive_pass: o.archivePass ?? '',
+    inner_path: o.innerPath ?? '/',
+    cache_full: o.cacheFull ?? true,
     put_into_new_dir: o.putIntoNewDir,
     overwrite: o.overwrite,
   })

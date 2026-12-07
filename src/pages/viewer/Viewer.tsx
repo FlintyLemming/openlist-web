@@ -29,6 +29,7 @@ const VideoView = lazy(() => import('./VideoView').then((m) => ({ default: m.Vid
 const AliyunVideoView = lazy(() => import('./AliyunVideoView').then((m) => ({ default: m.AliyunVideoView })))
 const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.AudioView })))
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
+const ArchiveView = lazy(() => import('./archive/ArchiveView').then((m) => ({ default: m.ArchiveView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
 
@@ -75,9 +76,39 @@ export function Viewer(props: ViewerProps) {
     }),
   )
 
-  const iframes = createMemo(() => (data() ? parseIframePreviews(setting('iframe_previews'), data()!.name) : []))
-  const kind = createMemo(() => (data() ? openKind(viewKindOf(data()!, iframes()), !!props.edit) : null))
-  const aliyun = () => kind() === 'video' && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
+  const [archiveExts, setArchiveExts] = createSignal<readonly string[] | null>(null)
+  createEffect(() => {
+    const d = data()
+    const s = src()
+    if (!d || s.inArchive || !s.archive?.canRead() || archiveExts() !== null) return
+    if (viewKindOf(d, []) !== 'none') return
+    let cancelled = false
+    onCleanup(() => (cancelled = true))
+    void import('~/api/archive')
+      .then((m) => m.fsArchiveExtensions())
+      .then((exts) => {
+        if (!cancelled && exts !== null) setArchiveExts(exts)
+      })
+      .catch(() => {})
+  })
+
+  // Suppress third-party iframe previews when an archive password is active so plaintext `pass=` is never leaked.
+  const iframes = createMemo(() =>
+    data() && !src().archivePass ? parseIframePreviews(setting('iframe_previews'), data()!.name) : [],
+  )
+  const kind = createMemo(() =>
+    data()
+      ? openKind(
+          viewKindOf(data()!, iframes(), {
+            canArchive: !!src().archive?.canRead(),
+            inArchive: !!src().inArchive,
+            archiveExts: archiveExts(),
+          }),
+          !!props.edit,
+        )
+      : null,
+  )
+  const aliyun = () => kind() === 'video' && !src().inArchive && !!src().videoPreview && /^Aliyundrive(Open)?$/.test(data()?.provider ?? '')
   const [choice, setChoice] = createSignal<{ d: FsGetData; i: number | null } | null>(null)
   const pick = () => {
     const c = choice()
@@ -103,6 +134,7 @@ export function Viewer(props: ViewerProps) {
   let guard: LeaveGuard | null = null
   let viewKey: ((e: KeyboardEvent, typing: boolean) => boolean) | null = null
   let viewMore: (() => MenuItem[]) | null = null
+  let swipeDisabled = false
   const canLeave: LeaveGuard = () => (guard ? guard() : true)
   const leave = async () => {
     const ok = canLeave()
@@ -160,7 +192,7 @@ export function Viewer(props: ViewerProps) {
     mo.observe(root, { childList: true, subtree: true })
     onCleanup(() => mo.disconnect())
     // Phones (spec §15): a swipe to the left shows the next file, to the right the previous one.
-    onCleanup(attachSwipe(stage, (d) => void step(d === 'left' ? 1 : -1)))
+    onCleanup(attachSwipe(stage, (d) => !swipeDisabled && void step(d === 'left' ? 1 : -1)))
   })
 
   // Plain values: a view's late callbacks must never read the path of a viewer that has closed.
@@ -170,14 +202,19 @@ export function Viewer(props: ViewerProps) {
     playNext = ''
     return buildViewCtx({
       source: src(), path, data: d, writable: () => props.writable, edit: !!props.edit, tools,
-      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn), iframes: iframes(),
+      setGuard: (fn) => (guard = fn), onKey: (fn) => (viewKey = fn), setMore: (fn) => (viewMore = fn),
+      setSwipeDisabled: (v) => (swipeDisabled = v), iframes: iframes(),
       showIframe: (i) => void choose(String(i)), switchTo: (o, play) => void go(o, play), autoplay,
     })
   }
 
   // The listing's copy is fresher than `data` after a save (size, modified).
   const info = () => src().listed(props.path) ?? data()
-  const copy = () => void copyLines([src().link(props.path, data()!)])
+  const canCopyLink = () => !src().archivePass
+  const copy = () => {
+    if (!canCopyLink()) return
+    void copyLines([src().link(props.path, data()!)])
+  }
   const download = () => saveLink(src().link(props.path, data()!), data()!.name)
   const more = (e: MouseEvent & { currentTarget: HTMLElement }) => {
     const d = data()
@@ -188,9 +225,16 @@ export function Viewer(props: ViewerProps) {
     const extraItems = viewMore?.() ?? []
     const items: MenuItem[] = [
       // A phone's bar keeps its room for the name: copy and download move in here (spec §15).
-      ...(d && narrow() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }, { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download }] : []),
+      ...(d && narrow()
+        ? [
+            ...(canCopyLink() ? [{ id: 'link', label: t('act.copyLink'), icon: 'link' as const, onSelect: copy }] : []),
+            { id: 'download', label: t('act.download'), icon: 'download' as const, onSelect: download },
+          ]
+        : []),
       ...(d && s.details ? [{ id: 'details', label: t('act.details'), icon: 'info' as const, onSelect: () => void detailsDialog({ dir: dirNow, name: d.name, linkOf: (sign) => linkOf(dirNow, { name: d.name, sign }) }) }] : []),
-      { id: 'tab', label: t('act.openNewTab'), icon: 'external', onSelect: () => void window.open(tabHref, '_blank', 'noopener') },
+      ...(s.openInTab !== false && !s.inArchive
+        ? [{ id: 'tab', label: t('act.openNewTab'), icon: 'external' as const, onSelect: () => void window.open(tabHref, '_blank', 'noopener') }]
+        : []),
       // ...and so does the choice of previewer.
       ...(narrow() && selectOpts().length > 1
         ? [{ separator: true } as const, ...selectOpts().map((o) => ({ id: `pv-${o.value}`, label: o.label, checked: picked() === o.value, radio: true, onSelect: () => void choose(o.value) }))]
@@ -220,7 +264,9 @@ export function Viewer(props: ViewerProps) {
           </div>
           <div class="vw-acts">
             <Show when={!narrow()}>
-              <ToolButton icon="link" label={t('act.copyLink')} text disabled={!data()} onClick={copy} />
+              <Show when={canCopyLink()}>
+                <ToolButton icon="link" label={t('act.copyLink')} text disabled={!data()} onClick={copy} />
+              </Show>
               <ToolButton icon="download" label={t('act.download')} text disabled={!data()} onClick={download} />
             </Show>
             <div ref={tools} class="vw-tools" />
@@ -265,6 +311,9 @@ export function Viewer(props: ViewerProps) {
                       </Match>
                       <Match when={kind() === 'pdf'}>
                         <PdfView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'archive'}>
+                        <ArchiveView ctx={ctx} />
                       </Match>
                     </Switch>
                   </Suspense>

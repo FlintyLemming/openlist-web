@@ -8,7 +8,8 @@ import { extname } from './path'
 
 export type FileKind = 'folder' | 'video' | 'audio' | 'image' | 'archive' | 'pdf' | 'doc' | 'text' | 'other'
 
-const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'iso', 'dmg'])
+const ARCHIVE_EXTS = new Set(['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'iso', 'dmg', 'livp', 'tbz2', 'txz', 'tzst'])
+export { DEFAULT_ARCHIVE_EXTS, isArchivePreviewable } from './archive-ext'
 const DOC_EXTS = new Set(['md', 'markdown', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'rtf', 'epub'])
 
 export const TEXT_EXTS: ReadonlySet<string> = new Set([
