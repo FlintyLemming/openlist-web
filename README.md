@@ -1,8 +1,15 @@
 # openlist-web
 
+[![OpenList 生态文档收录](https://img.shields.io/badge/OpenList-%E7%94%9F%E6%80%81%E6%96%87%E6%A1%A3%E6%94%B6%E5%BD%95-2563eb)](https://doc.oplist.org/ecosystem)
+[![GitHub Release](https://img.shields.io/github/v/release/FlintyLemming/openlist-web)](https://github.com/FlintyLemming/openlist-web/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-2ea44f)](LICENSE)
+
 为 [OpenList](https://github.com/OpenListTeam/OpenList) 打造的全新轻量前端，采用 **SolidJS + Vite + TypeScript** 构建，提供桌面网盘级的清爽交互与完整管理体验，同时保持与原版后端的完全兼容（零后端改动、开箱即用）。
 
 > 仅包含 4 个运行时依赖（`solid-js`、`marked`、`dompurify`、`hls.js`） · 首屏 gzip 体积严格控制在 **JS ≤ 80 KB / CSS ≤ 20 KB** · 支持浅色 / 深色主题与中英双语 · MIT 开源
+
+> [!NOTE]
+> 本项目已作为第三方开源项目收录于 [OpenList 官方文档 · 生态项目](https://doc.oplist.org/ecosystem)。本项目为独立维护的纯前端开源实现，所有 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 预构建产物均由 [GitHub Actions](.github/workflows/release.yml) 从公开源码自动编译，并附带 `SHA256SUMS.txt` 校验文件，支持自行核验或从源码构建。
 
 ## 界面预览
 
