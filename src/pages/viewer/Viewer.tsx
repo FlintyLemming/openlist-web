@@ -171,8 +171,13 @@ export function Viewer(props: ViewerProps) {
   }
   props.ref?.({ canLeave })
 
+  const isTop = () => {
+    const vws = document.querySelectorAll('.vw')
+    return !vws.length || vws[vws.length - 1] === root
+  }
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.isComposing) return
+    if (!isTop() || e.isComposing) return
+    if (src().inArchive) e.stopPropagation()
     const typing = inField(e.target)
     if (viewKey?.(e, typing)) return void e.preventDefault()
     if (e.key === 'Tab') return trapTab(e, root)
@@ -188,7 +193,7 @@ export function Viewer(props: ViewerProps) {
     root.focus({ preventScroll: true })
     // A focused control that goes away (a side arrow at either end, 仍要打开, a view replaced by the next file's) leaves
     // focus on the page itself, where Esc and ← → would no longer reach the viewer: take it back.
-    const mo = new MutationObserver(() => document.activeElement === document.body && root.focus({ preventScroll: true }))
+    const mo = new MutationObserver(() => isTop() && document.activeElement === document.body && root.focus({ preventScroll: true }))
     mo.observe(root, { childList: true, subtree: true })
     onCleanup(() => mo.disconnect())
     // Phones (spec §15): a swipe to the left shows the next file, to the right the previous one.
@@ -257,7 +262,7 @@ export function Viewer(props: ViewerProps) {
 
   return (
     <Portal>
-      <div ref={root} class="vw" role="dialog" aria-modal="true" aria-label={t('viewer.title')} tabindex="-1" onKeyDown={onKeyDown}>
+      <div ref={root} class="vw" classList={{ 'vw-nested': !!src().inArchive }} role="dialog" aria-modal="true" aria-label={t('viewer.title')} tabindex="-1" onKeyDown={onKeyDown}>
         <div class="vw-bar">
           {/* Read out when ←/→ (or a swipe) shows another file: its name and where it is in the folder. */}
           <div class="vw-title" aria-live="polite" aria-atomic="true">

@@ -1,4 +1,11 @@
 /* Archive preview panel inside Viewer (DSM-7 tokens; separate sheet so viewer.css stays <= 300 lines). */
+/* Hide underlying outer Viewer chrome while a nested archive preview Viewer is mounted above it. */
+body:has(.vw.vw-nested) .vw:not(.vw-nested) > .vw-bar,
+body:has(.vw.vw-nested) .vw:not(.vw-nested) > .vw-info,
+body:has(.vw.vw-nested) .vw:not(.vw-nested) > .vw-stage > .vw-nav {
+  visibility: hidden;
+}
+
 .vw-arc {
   min-height: 0;
 }

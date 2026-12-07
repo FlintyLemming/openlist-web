@@ -10,6 +10,7 @@
   font-size: 13px;
   outline: none;
 }
+.vw.vw-nested { background: #11161c; }
 
 .vw-bar {
   height: 48px;

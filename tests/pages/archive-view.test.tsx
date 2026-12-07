@@ -68,6 +68,7 @@ import { setLocale } from '~/i18n'
 import { ensureArchiveDict } from '~/pages/viewer/archive/dict'
 import { BIG_ARCHIVE_PDF } from '~/pages/viewer/PdfView'
 import { Viewer } from '~/pages/viewer/Viewer'
+import { dir } from '~/state/files'
 
 const ok = <T,>(data: T) => ({ code: 200, message: 'success', data })
 const archiveObj = (name: string, provider = 'Local'): FsGetData => ({
@@ -114,6 +115,7 @@ beforeAll(async () => {
   await setLocale('zh-CN')
   await ensureArchiveDict('zh-CN')
   await import('~/pages/viewer/archive/ArchiveView')
+  await import('~/pages/viewer/ImageView')
   await import('~/pages/viewer/TextView')
   await import('~/pages/viewer/PdfView')
   await import('~/pages/viewer/VideoView')
@@ -494,5 +496,105 @@ describe('Inner-file nested Viewer reuse & safety guards', () => {
     expect(saved).not.toContain('secret-sign')
     expect(saved).not.toContain('pass=')
     localStorage.clear()
+  })
+
+  it('isolates nested Viewer keyboard navigation, subview keys, Escape, and marks it with .vw-nested', async () => {
+    const outerFiles: Obj[] = [
+      { name: 'alpha.txt', size: 10, is_dir: false, modified: '', created: '', sign: 's1', thumb: '', type: 4 },
+      { name: 'UI-Design-Kit-2026.zip', size: 135782, is_dir: false, modified: '', created: '', sign: 's2', thumb: '', type: 0 },
+      { name: 'zz-storage-sync.json', size: 2048, is_dir: false, modified: '', created: '', sign: 's3', thumb: '', type: 4 },
+    ]
+    mocks.fsList.mockResolvedValue(
+      ok({ content: outerFiles, total: outerFiles.length, readme: '', header: '', write: true, provider: 'Local' }),
+    )
+    await dir.open('/dir', { refresh: true })
+    try {
+      mocks.fsArchiveMeta.mockResolvedValue(
+        ok(
+          sampleMeta({
+            raw_url: 'http://localhost:3000/ae/dir/UI-Design-Kit-2026.zip',
+            content: [
+              { name: 'hero.jpg', size: 66457, is_dir: false, modified: '2026-12-01T00:00:00Z', type: 5 },
+              { name: 'thumb.png', size: 12000, is_dir: false, modified: '2026-12-01T00:00:00Z', type: 5 },
+            ],
+          }),
+        ),
+      )
+
+      const outerOnSwitch = vi.fn()
+      const outerOnClose = vi.fn()
+      render(() => (
+        <Viewer
+          path="/dir/UI-Design-Kit-2026.zip"
+          initial={archiveObj('UI-Design-Kit-2026.zip')}
+          writable
+          onSwitch={outerOnSwitch}
+          onClose={outerOnClose}
+        />
+      ))
+      expect(await screen.findByText('hero.jpg')).toBeTruthy()
+      expect(screen.getByText('2 / 3')).toBeTruthy()
+
+      // Open inner image in nested Viewer
+      fireEvent.dblClick(screen.getByText('hero.jpg'))
+      await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(2))
+      const [outerDlg, innerDlg] = screen.getAllByRole('dialog') as [HTMLElement, HTMLElement]
+      expect(outerDlg.classList.contains('vw-nested')).toBe(false)
+      expect(innerDlg.classList.contains('vw-nested')).toBe(true)
+
+      const innerImg = () => innerDlg.querySelector('img') as HTMLImageElement | null
+      await waitFor(() => expect(innerImg()?.getAttribute('alt')).toBe('hero.jpg'))
+
+      // Subview onKey (R rotates inner image once loaded) works on topmost nested Viewer
+      Object.defineProperty(innerImg()!, 'naturalWidth', { value: 400, configurable: true })
+      Object.defineProperty(innerImg()!, 'naturalHeight', { value: 300, configurable: true })
+      fireEvent.load(innerImg()!)
+      fireEvent.keyDown(innerDlg, { key: 'r' })
+      await waitFor(() => expect(innerImg()!.style.transform).toContain('rotate(90deg)'))
+
+      // ArrowLeft at start of inner images must NOT navigate outer Viewer to alpha.txt
+      fireEvent.keyDown(innerDlg, { key: 'ArrowLeft' })
+      await Promise.resolve()
+      expect(outerOnSwitch).not.toHaveBeenCalled()
+      expect(innerImg()?.getAttribute('alt')).toBe('hero.jpg')
+
+      // ArrowRight navigates ONLY inner images (hero.jpg -> thumb.png), never outer Viewer (storage-sync.json)
+      fireEvent.keyDown(innerDlg, { key: 'ArrowRight' })
+      await waitFor(() => expect(innerImg()?.getAttribute('alt')).toBe('thumb.png'))
+      expect(outerOnSwitch).not.toHaveBeenCalled()
+
+      // ArrowRight at end of inner images must NOT navigate outer Viewer
+      fireEvent.keyDown(innerDlg, { key: 'ArrowRight' })
+      await Promise.resolve()
+      expect(outerOnSwitch).not.toHaveBeenCalled()
+      expect(innerImg()?.getAttribute('alt')).toBe('thumb.png')
+
+      // ArrowLeft navigates ONLY inner images back to hero.jpg
+      fireEvent.keyDown(innerDlg, { key: 'ArrowLeft' })
+      await waitFor(() => expect(innerImg()?.getAttribute('alt')).toBe('hero.jpg'))
+      expect(outerOnSwitch).not.toHaveBeenCalled()
+
+      // Even events dispatched directly on outerDlg while nested Viewer is open are ignored
+      fireEvent.keyDown(outerDlg, { key: 'ArrowRight' })
+      fireEvent.keyDown(outerDlg, { key: 'Escape' })
+      await Promise.resolve()
+      expect(outerOnSwitch).not.toHaveBeenCalled()
+      expect(outerOnClose).not.toHaveBeenCalled()
+      expect(screen.getAllByRole('dialog')).toHaveLength(2)
+
+      // Escape closes ONLY inner Viewer and keeps outer ArchiveView open
+      fireEvent.keyDown(innerDlg, { key: 'Escape' })
+      await waitFor(() => expect(screen.getAllByRole('dialog')).toHaveLength(1))
+      expect(outerOnClose).not.toHaveBeenCalled()
+      expect(screen.getByText('hero.jpg')).toBeTruthy()
+      expect(screen.getByText('thumb.png')).toBeTruthy()
+
+      // Once inner Viewer is closed, outer Viewer handles Escape again
+      fireEvent.keyDown(outerDlg, { key: 'Escape' })
+      await waitFor(() => expect(outerOnClose).toHaveBeenCalledWith(true))
+    } finally {
+      mocks.fsList.mockResolvedValue(ok({ content: [], total: 0, readme: '', header: '', write: true, provider: 'Local' }))
+      await dir.open('/dir', { refresh: true })
+    }
   })
 })
