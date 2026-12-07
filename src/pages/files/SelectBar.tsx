@@ -1,7 +1,8 @@
 import { onCleanup } from 'solid-js'
 import type { Obj } from '~/api/types'
 import { t } from '~/i18n'
-import { dispatchSel, selectedObjs } from '~/state/selection'
+import { selSummary } from '~/lib/selection'
+import { dispatchSel, sel, selectedObjs, visibleOrder } from '~/state/selection'
 import { Button, IconButton } from '~/ui/Button'
 import { returnFocus } from '~/ui/focus'
 import { openSheet } from '~/ui/Menu'
@@ -24,13 +25,14 @@ export function SelectBar(props: { open: (o: Obj) => void }) {
   onCleanup(() => {
     if (bar.contains(document.activeElement)) returnFocus(null)
   })
+  const all = () => selSummary(sel().selected, visibleOrder()).all
   return (
     <div ref={bar} class="selbar" role="toolbar" aria-label={t('files.toolbar')}>
       <span class="selbar-count">
         <Selection objs={selectedObjs()} />
       </span>
-      <Button onMouseDown={keepFocus} onClick={() => dispatchSel({ t: 'all' })}>
-        {t('act.selectAll')}
+      <Button onMouseDown={keepFocus} onClick={() => dispatchSel({ t: all() ? 'clear' : 'all' })}>
+        {all() ? t('act.deselectAll') : t('act.selectAll')}
       </Button>
       <Button icon="more" aria-haspopup="menu" onMouseDown={keepFocus} onClick={more}>
         {t('tool.more')}

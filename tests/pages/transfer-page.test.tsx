@@ -286,6 +286,35 @@ describe('TransferPage', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(screen.getByText('没有任务')).toBeTruthy()
     expect(container.querySelector('.ft-head')).toBeTruthy()
+    const master = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    expect(master.disabled).toBe(true)
+    expect(master.checked).toBe(false)
+  })
+
+  it('TaskTable master header checkbox tracks tri-state and toggles all/clear', async () => {
+    const { container } = render(() => <TransferPage sub="" />)
+    await vi.advanceTimersByTimeAsync(0)
+    const master = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    expect(master.disabled).toBe(false)
+    expect(master.checked).toBe(false)
+    expect(master.indeterminate).toBe(false)
+
+    // Select one row -> indeterminate
+    fireEvent.click(dataRows(container)[0]!)
+    expect(master.indeterminate).toBe(true)
+    expect(master.checked).toBe(false)
+
+    // Click master -> selects all visible rows
+    fireEvent.click(master)
+    expect(container.querySelectorAll('.tt-row.sel')).toHaveLength(6)
+    expect(master.checked).toBe(true)
+    expect(master.indeterminate).toBe(false)
+    expect(master.getAttribute('aria-label')).toBe('取消全选')
+
+    // Click master again -> clears all
+    fireEvent.click(master)
+    expect(container.querySelectorAll('.tt-row.sel')).toHaveLength(0)
+    expect(master.checked).toBe(false)
   })
 
   it('a sub it does not know shows 全部', async () => {

@@ -125,7 +125,15 @@ export function FileTable(props: FileViewProps) {
 
   const header = (
     <div class="ft-head" role="row" aria-rowindex="1" onContextMenu={headMenu}>
-      <div class="ft-h" role="columnheader" />
+      <div
+        class="ft-h ft-ck"
+        role="columnheader"
+        onMouseDown={ev.masterCheckEvents.onMouseDown}
+        onClick={ev.masterCheckEvents.onClick}
+        onDblClick={ev.masterCheckEvents.onDblClick}
+      >
+        <input ref={ev.masterRef(true)} type="checkbox" class="ck" />
+      </div>
       <Head by="name" />
       <Show when={where()}>
         <div class="ft-h" role="columnheader">

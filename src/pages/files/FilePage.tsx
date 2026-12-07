@@ -20,6 +20,7 @@ import { EmptyState } from './EmptyState'
 import { FileGrid } from './FileGrid'
 import { FileTable } from './FileTable'
 import { runAction, type ActionId } from './actions'
+import { shouldHandlePageSelectAll } from './keyboard'
 import { createListKeys } from './listKeys'
 import { refreshDirs } from './ops'
 import { buildCtx, contextMenu } from './menus'
@@ -112,6 +113,16 @@ export function FilePage() {
   // Paste goes to the folder on screen, whatever is selected.
   const act = (id: ActionId) => void runAction(id, buildCtx(open, id === 'paste' ? 'blank' : undefined))
   const onKeyDown = createListKeys({ view: () => view, open, up, act })
+  const onPageKeyDown = (e: KeyboardEvent) => {
+    if (!shouldHandlePageSelectAll(e) || viewerPath()) return
+    const ready = searching() ? search.status().kind === 'ready' : !fl.place().error && dir.state().kind === 'ready'
+    if (!ready || visibleObjs().length === 0) return
+    e.preventDefault()
+    dispatchSel({ t: 'all' })
+    view?.focus()
+  }
+  window.addEventListener('keydown', onPageKeyDown)
+  onCleanup(() => window.removeEventListener('keydown', onPageKeyDown))
   // `at`: asked from the keyboard (the Menu key, Shift+F10), for the selection: it stays, and the menu starts on its first item.
   const onContextMenu = (e: MouseEvent, o: Obj | null, at?: { x: number; y: number }) => {
     if (o) {
@@ -180,6 +191,11 @@ export function FilePage() {
     },
   }
 
+  const loaded = () => {
+    const d = dir.data()
+    const partial = searching() ? search.hasMore() : !!(d?.hasMore || (mode() === 'pagination' && d && d.total > d.allObjs.length))
+    return partial ? visibleObjs().length : undefined
+  }
   const count = () => {
     if (searching()) return search.hasMore() ? search.total() : visibleObjs().length
     const d = dir.data()
@@ -265,7 +281,10 @@ export function FilePage() {
           </Switch>
         </section>
       </div>
-      <Show when={touchSelecting() && selectedObjs().length > 0} fallback={<StatusBar count={count()} selected={selectedObjs()} details={dir.mountDetails(path())} pager={pager()} />}>
+      <Show
+        when={touchSelecting() && selectedObjs().length > 0}
+        fallback={<StatusBar count={count()} selected={selectedObjs()} loaded={loaded()} details={dir.mountDetails(path())} pager={pager()} />}
+      >
         <SelectBar open={open} />
       </Show>
       <DropZone />

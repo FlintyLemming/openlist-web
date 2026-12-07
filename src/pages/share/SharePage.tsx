@@ -6,7 +6,7 @@ import { locale, t, type DictKey } from '~/i18n'
 import { typeLabel } from '~/lib/filetype'
 import { shareUrl } from '~/lib/links'
 import { basename, dirname, joinPath, normalizePath } from '~/lib/path'
-import { emptySel, reduceSel, type Sel, type SelAction } from '~/lib/selection'
+import { emptySel, reduceSel, selSummary, type Sel, type SelAction } from '~/lib/selection'
 import { sortObjs, type SortState } from '~/lib/sort'
 import type { DirData } from '~/state/files'
 import { prefs } from '~/state/prefs'
@@ -22,6 +22,7 @@ import { AddressBar } from '~/pages/files/AddressBar'
 import { FileGrid } from '~/pages/files/FileGrid'
 import { copyLines, saveLink } from '~/pages/files/fileOps'
 import { FileTable } from '~/pages/files/FileTable'
+import { shouldHandlePageSelectAll } from '~/pages/files/keyboard'
 import { loadChunk } from '~/pages/files/lazyOps'
 import { PasswordPrompt } from '~/pages/files/PasswordPrompt'
 import { HeaderBlock, ReadmeBlock } from '~/pages/files/ReadmePanel'
@@ -40,6 +41,7 @@ const isCoarsePointer = () => typeof matchMedia === 'function' && matchMedia('(p
 
 function ShareSelectBar(props: {
   selected: readonly Obj[]
+  allSelected: boolean
   canMore: boolean
   onSelectAll: () => void
   onMore: (e: MouseEvent) => void
@@ -55,8 +57,8 @@ function ShareSelectBar(props: {
       <span class="selbar-count">
         <Selection objs={props.selected} />
       </span>
-      <Button onMouseDown={keepFocus} onClick={props.onSelectAll}>
-        {t('act.selectAll')}
+      <Button onMouseDown={keepFocus} onClick={() => (props.allSelected ? props.onClear() : props.onSelectAll())}>
+        {props.allSelected ? t('act.deselectAll') : t('act.selectAll')}
       </Button>
       <Button icon="more" aria-haspopup="menu" disabled={!props.canMore} onMouseDown={keepFocus} onClick={props.onMore}>
         {t('tool.more')}
@@ -98,6 +100,7 @@ export default function SharePage(props: { sid: string; path: string }) {
     sortObjs(store.listing()?.objs ?? [], sort(), locale(), (o) => typeLabel(o, (k) => t(k as DictKey))),
   )
   const order = createMemo(() => sortedObjs().map((o) => o.name))
+  const summary = createMemo(() => selSummary(sel().selected, order()))
   const selectedObjs = createMemo(() => sortedObjs().filter((o) => sel().selected.has(o.name)))
   const dispatch = (a: SelAction) => setSel((s) => reduceSel(s, a, order()))
 
@@ -193,6 +196,15 @@ export default function SharePage(props: { sid: string; path: string }) {
   }
 
   const onKeyDown = createShareKeys({ view: () => view, sel, order, objs: sortedObjs, selected: selectedObjs, dispatch, onOpen: openObj, onUp: up })
+  const onPageKeyDown = (e: KeyboardEvent) => {
+    if (!shouldHandlePageSelectAll(e)) return
+    if (store.state().kind !== 'folder' || viewerPath() || singlePreview() || sortedObjs().length === 0) return
+    e.preventDefault()
+    dispatch({ t: 'all' })
+    view?.focus()
+  }
+  window.addEventListener('keydown', onPageKeyDown)
+  onCleanup(() => window.removeEventListener('keydown', onPageKeyDown))
 
   const menuItemsFor = (picked: readonly Obj[]) =>
     shareMenuItems({
@@ -317,6 +329,16 @@ export default function SharePage(props: { sid: string; path: string }) {
                 onPackage={() => void packObjs(selectedObjs())}
                 onCopyLinks={() => copyFileLinks(selectedObjs())}
                 onRefresh={refresh}
+                canSelectAll={sortedObjs().length > 0}
+                allSelected={summary().all}
+                onSelectAll={() => {
+                  dispatch({ t: 'all' })
+                  setTouchSelecting(selectedObjs().length > 0)
+                }}
+                onClearSelection={() => {
+                  dispatch({ t: 'clear' })
+                  setTouchSelecting(false)
+                }}
               />
               <div class="fp-main">
                 <Show
@@ -340,6 +362,7 @@ export default function SharePage(props: { sid: string; path: string }) {
               >
                 <ShareSelectBar
                   selected={selectedObjs()}
+                  allSelected={summary().all}
                   canMore={selectMenuItems().length > 0}
                   onSelectAll={() => dispatch({ t: 'all' })}
                   onMore={openSelectMore}

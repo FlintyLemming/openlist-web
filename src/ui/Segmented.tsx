@@ -28,6 +28,7 @@ export function Segmented<T extends string>(props: {
             aria-pressed={item.value === props.value}
             title={item.title}
             aria-label={item.label ? undefined : item.title}
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => props.onChange(item.value)}
           >
             <Show when={item.icon}>{(name) => <Icon name={name()} size={14} />}</Show>

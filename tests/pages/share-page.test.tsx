@@ -38,6 +38,7 @@ vi.mock('~/pages/files/package/PackageDialog', async (orig) => ({
 
 import SharePage from '~/pages/share/SharePage'
 import { locale, setLocale } from '~/i18n'
+import { setPref } from '~/state/prefs'
 import { initRouter, loc, route } from '~/state/router'
 import { closeMenu } from '~/ui/Menu'
 
@@ -83,6 +84,8 @@ afterEach(async () => {
   cleanup()
   closeMenu()
   sessionStorage.clear()
+  setPref('view', 'list')
+  getSelection()?.removeAllRanges()
   vi.restoreAllMocks()
   await setLocale('zh-CN')
 })
@@ -235,5 +238,46 @@ describe('SharePage', () => {
     fireEvent.click(screen.getByRole('button', { name: '切换语言' }))
     await waitFor(() => expect(locale()).toBe('en'))
     expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('supports page-level Ctrl+A, header/grid select-all, and yields Ctrl+A inside README text', async () => {
+    mocks.fsGet.mockResolvedValue(ok(G(F('影视', true))))
+    mocks.fsList.mockResolvedValue(listResp([F('a.txt'), F('b.txt')]))
+    const { container } = mount()
+    await screen.findByText('a.txt')
+
+    // Page-level Ctrl+A works without clicking the grid first
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    const ev = new KeyboardEvent('keydown', { key: 'a', ctrlKey: true, bubbles: true, cancelable: true })
+    window.dispatchEvent(ev)
+    expect(ev.defaultPrevented).toBe(true)
+    expect(container.querySelectorAll('.ft-row.sel')).toHaveLength(2)
+
+    // Master header checkbox toggles off
+    const master = screen.getByRole('checkbox', { name: '取消全选' }) as HTMLInputElement
+    expect(master.checked).toBe(true)
+    fireEvent.click(master)
+    expect(container.querySelectorAll('.ft-row.sel')).toHaveLength(0)
+
+    // Ctrl+A while text/caret is in share README yields to browser (both list and window handlers)
+    await waitFor(() => expect(container.querySelector('.rm-body')).toBeTruthy())
+    const rm = container.querySelector('.rm-body')!
+    const grid = container.querySelector<HTMLElement>('.ft')!
+    grid.focus()
+    const r = document.createRange()
+    r.selectNodeContents(rm)
+    r.collapse(true)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(r)
+    expect(fireEvent.keyDown(grid, { key: 'a', ctrlKey: true })).toBe(true)
+    expect(container.querySelectorAll('.ft-row.sel')).toHaveLength(0)
+    getSelection()!.removeAllRanges()
+
+    // Grid view shows .fg-bar select-all control
+    setPref('view', 'grid')
+    const gridMaster = await screen.findByRole('checkbox', { name: '全选' })
+    fireEvent.click(gridMaster)
+    expect(container.querySelectorAll('.fg-tile.sel')).toHaveLength(2)
+    expect(container.querySelector('.fg-bar-cnt')?.textContent).toBe('2 / 2')
   })
 })

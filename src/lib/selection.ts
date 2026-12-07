@@ -97,3 +97,18 @@ export function pointerAction(e: Pick<MouseEvent, 'shiftKey' | 'ctrlKey' | 'meta
   if (e.ctrlKey || e.metaKey) return { t: 'toggle', name }
   return { t: 'click', name }
 }
+
+export interface SelSummary {
+  total: number
+  selected: number
+  all: boolean
+  some: boolean
+}
+
+/** Counts how many items in `order` are currently selected; `all` is false when `order` is empty. */
+export function selSummary(selected: ReadonlySet<string>, order: readonly string[]): SelSummary {
+  const total = order.length
+  let count = 0
+  if (total && selected.size) for (const n of order) if (selected.has(n)) count++
+  return { total, selected: count, all: total > 0 && count === total, some: count > 0 && count < total }
+}

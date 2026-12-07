@@ -1,13 +1,17 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Obj } from '~/api/types'
+import { setLocale } from '~/i18n'
 import { StatusBar } from '~/pages/files/StatusBar'
 
 const f = (name: string, size: number): Obj => ({ name, size, is_dir: false, modified: '', created: '', sign: '', thumb: '', type: 0 })
 const d = (name: string): Obj => ({ ...f(name, 4096), is_dir: true })
 const text = (c: HTMLElement) => c.querySelector('.stat')!.textContent
 
-afterEach(cleanup)
+afterEach(async () => {
+  cleanup()
+  await setLocale('zh-CN')
+})
 
 describe('StatusBar', () => {
   it('shows the count and, with a selection, its file size plus how many folders it includes', () => {
@@ -31,5 +35,25 @@ describe('StatusBar', () => {
     expect((screen.getByRole('button', { name: '上一页' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(screen.getByRole('button', { name: '下一页' }))
     expect(go).toHaveBeenCalledWith(2)
+  })
+
+  it('shows the loaded-items hint when paginated/load-more and all loaded items are selected', async () => {
+    const items = [f('a', 1024), f('b', 2048)]
+    const r1 = render(() => <StatusBar count={50} loaded={2} selected={items} />)
+    expect(r1.container.querySelector('.stat-hint')?.textContent).toBe('已选当前已加载的 2 项 / 共 50 项')
+    r1.unmount()
+
+    // Partial selection or all items already loaded omits the hint
+    const r2 = render(() => <StatusBar count={50} loaded={2} selected={[items[0]!]} />)
+    expect(r2.container.querySelector('.stat-hint')).toBeNull()
+    r2.unmount()
+
+    const r3 = render(() => <StatusBar count={2} loaded={2} selected={items} />)
+    expect(r3.container.querySelector('.stat-hint')).toBeNull()
+    r3.unmount()
+
+    await setLocale('en')
+    const r4 = render(() => <StatusBar count={50} loaded={2} selected={items} />)
+    expect(r4.container.querySelector('.stat-hint')?.textContent).toBe('Selected 2 loaded of 50')
   })
 })

@@ -16,6 +16,10 @@ export interface ShareToolbarProps {
   onPackage: () => void
   onCopyLinks: () => void
   onRefresh?: () => void
+  canSelectAll?: boolean
+  allSelected?: boolean
+  onSelectAll?: () => void
+  onClearSelection?: () => void
 }
 
 /** Share page toolbar (spec §11.1): optional preview, download, package download, copy direct links, and view toggle. */
@@ -26,6 +30,16 @@ export function ShareToolbar(props: ShareToolbarProps) {
   const canPackNow = () => props.selected.length > 0 && (props.selected.length > 1 || props.selected.some((o) => o.is_dir))
 
   const openMore = (e: MouseEvent) => {
+    const folderItems: MenuItem[] = [
+      ...(props.onSelectAll
+        ? [
+            props.allSelected && props.onClearSelection
+              ? { id: 'deselectAll', label: t('act.deselectAll'), onSelect: props.onClearSelection }
+              : { id: 'selectAll', label: t('act.selectAll'), disabled: !props.canSelectAll, onSelect: props.onSelectAll },
+          ]
+        : []),
+      ...(props.onRefresh ? [{ id: 'refresh', label: t('act.refresh'), icon: 'refresh' as const, onSelect: props.onRefresh }] : []),
+    ]
     const items: MenuItem[] = [
       ...(props.canPreview && props.onPreview
         ? [{ id: 'preview', label: t('share.preview'), disabled: !singleFile(), onSelect: props.onPreview }]
@@ -38,9 +52,7 @@ export function ShareToolbar(props: ShareToolbarProps) {
       { separator: true },
       { id: 'list', label: t('view.list'), checked: prefs.view === 'list', radio: true, onSelect: () => setPref('view', 'list') },
       { id: 'grid', label: t('view.grid'), checked: prefs.view === 'grid', radio: true, onSelect: () => setPref('view', 'grid') },
-      ...(props.onRefresh
-        ? [{ separator: true as const }, { id: 'refresh', label: t('act.refresh'), icon: 'refresh' as const, onSelect: props.onRefresh }]
-        : []),
+      ...(folderItems.length ? [{ separator: true as const }, ...folderItems] : []),
     ]
     openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
   }

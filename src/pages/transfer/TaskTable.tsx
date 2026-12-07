@@ -1,7 +1,7 @@
-import { createEffect, createMemo, createSelector, createSignal, createUniqueId, Match, Show, Switch, type JSX } from 'solid-js'
+import { createEffect, createMemo, createRenderEffect, createSelector, createSignal, createUniqueId, Match, Show, Switch, type JSX } from 'solid-js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
-import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
+import { pointerAction, selSummary, type Sel, type SelAction } from '~/lib/selection'
 import { createTouchPress } from '~/pages/files/touch'
 import type { UploadItem } from '~/state/uploads'
 import { narrow } from '~/state/viewport'
@@ -89,10 +89,46 @@ export function TaskTable(props: TaskTableProps) {
         : '32px minmax(160px, 1fr) 92px 150px 92px 72px 110px 118px'
   const minW = () => (narrow() ? 280 : props.admin ? 902 : 814)
   const cursorIdx = () => (props.sel.cursor ? props.rows.findIndex((v) => v.row.key === props.sel.cursor) : -1)
+  const rowKeys = createMemo(() => props.rows.map((v) => v.row.key))
+  const summary = createMemo(() => selSummary(props.sel.selected, rowKeys()))
+  let master: HTMLInputElement | undefined
+  const syncMaster = () => {
+    const s = summary()
+    const lbl = t(s.all ? 'act.deselectAll' : 'act.selectAll')
+    if (!master) return
+    master.checked = s.all
+    master.indeterminate = s.some
+    master.disabled = !s.total
+    master.setAttribute('aria-label', lbl)
+  }
+  const masterRef = (el: HTMLInputElement) => {
+    master = el
+    syncMaster()
+  }
+  createRenderEffect(syncMaster)
+  const keepMasterFocus = (e: MouseEvent) => {
+    e.preventDefault()
+    root.focus({ preventScroll: true })
+  }
+  const toggleAll = (e: MouseEvent) => {
+    e.stopPropagation()
+    const s = summary()
+    if (s.total === 0) return
+    if (s.all) {
+      props.onSelect({ t: 'clear' })
+      setSelecting(false)
+    } else {
+      props.onSelect({ t: 'all' })
+      if (touched(e)) setSelecting(true)
+    }
+    syncMaster()
+  }
 
   const header = (
     <div class="ft-head" role="row" aria-rowindex="1">
-      <div class="ft-h" role="columnheader" />
+      <div class="ft-h ft-ck" role="columnheader" onMouseDown={keepMasterFocus} onClick={toggleAll} onDblClick={(e) => e.stopPropagation()}>
+        <input ref={masterRef} type="checkbox" class="ck" />
+      </div>
       <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_name')}</span></div>
       <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_state')}</span></div>
       <div class="ft-h" role="columnheader"><span class="ft-hb plain">{t('transfer.col_progress')}</span></div>

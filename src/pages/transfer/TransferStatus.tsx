@@ -27,6 +27,7 @@ export function TransferStatus(props: { running: number; speed: number; error: s
 
 export function TransferSelectBar(props: {
   count: number
+  allSelected?: boolean
   canMore: boolean
   onSelectAll: () => void
   onMore: (e: MouseEvent) => void
@@ -43,8 +44,8 @@ export function TransferSelectBar(props: {
       <span class="selbar-count">
         <For each={parts()}>{(part) => (part === '{n}' ? <b>{props.count}</b> : part)}</For>
       </span>
-      <Button onMouseDown={keepFocus} onClick={props.onSelectAll}>
-        {t('act.selectAll')}
+      <Button onMouseDown={keepFocus} onClick={() => (props.allSelected ? props.onClear() : props.onSelectAll())}>
+        {props.allSelected ? t('act.deselectAll') : t('act.selectAll')}
       </Button>
       <Button icon="more" aria-haspopup="menu" disabled={!props.canMore} onMouseDown={keepFocus} onClick={props.onMore}>
         {t('tool.more')}

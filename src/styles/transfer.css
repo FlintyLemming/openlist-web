@@ -243,7 +243,8 @@
   .tt-row .ft-c {
     padding: 0 6px;
   }
-  .tt-row .ft-ck {
+  .tt-row .ft-ck,
+  .tt .ft-h.ft-ck {
     padding: 0;
     justify-content: center;
   }

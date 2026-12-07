@@ -103,6 +103,51 @@ describe('FileTable', () => {
     expect(prefs.showCreated).toBe(true)
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent?.trim()).at(-1)).toBe('创建日期')
   })
+
+  it('header master checkbox tracks tri-state, toggles all/clear, guards empty list, and keeps grid focus on mouse click', () => {
+    const { row, sel, unmount } = mount(['a', 'b', 'c'].map((n) => mk(n)))
+    const grid = screen.getByRole('grid')
+    const master = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    expect(master.checked).toBe(false)
+    expect(master.indeterminate).toBe(false)
+    expect(master.disabled).toBe(false)
+
+    // Partial selection sets indeterminate
+    fireEvent.click(row('a'))
+    expect(master.checked).toBe(false)
+    expect(master.indeterminate).toBe(true)
+    expect(master.getAttribute('aria-label')).toBe('全选')
+
+    // Clicking from indeterminate selects all and keeps grid focused
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    master.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(grid)
+    fireEvent.click(master)
+    expect([...sel().selected].sort()).toEqual(['a', 'b', 'c'])
+    expect(master.checked).toBe(true)
+    expect(master.indeterminate).toBe(false)
+    expect(master.getAttribute('aria-label')).toBe('取消全选')
+
+    // Clicking when all selected clears selection
+    fireEvent.click(master)
+    expect([...sel().selected]).toEqual([])
+    expect(master.checked).toBe(false)
+    expect(master.indeterminate).toBe(false)
+    expect(master.getAttribute('aria-label')).toBe('全选')
+
+    // Clicking the header checkbox cell padding also toggles
+    fireEvent.click(master.closest('.ft-ck')!)
+    expect([...sel().selected].sort()).toEqual(['a', 'b', 'c'])
+    unmount()
+
+    // Empty list disables master checkbox and never shows vacuous checked state
+    mount([])
+    const emptyMaster = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    expect(emptyMaster.disabled).toBe(true)
+    expect(emptyMaster.checked).toBe(false)
+    expect(emptyMaster.indeterminate).toBe(false)
+  })
 })
 
 describe('FileTable showing search hits (T11 backlog)', () => {

@@ -91,10 +91,19 @@ describe('the selection bar leaves focus on the file list (T15 carry-over)', () 
     await waitFor(() => expect(document.activeElement).toBe(list()))
   })
 
-  it('全选 and × keep focus on the list too', async () => {
+  it('全选 and × keep focus on the list too, and 全选 toggles to 取消全选 when all are selected', async () => {
     await selecting()
     tap(barButton('全选'))
     expect(document.activeElement).toBe(list())
+    const deselect = barButton('取消全选')
+    expect(deselect).toBeTruthy()
+    tap(deselect)
+    expect(document.querySelector('.selbar')).toBeNull()
+    expect(document.activeElement).toBe(list())
+
+    // Entering again and closing via × still works
+    dispatchSel({ t: 'click', name: 'x.txt' })
+    setTouchSelecting(true)
     tap(screen.getByRole('button', { name: '取消' }))
     expect(document.querySelector('.selbar')).toBeNull()
     expect(document.activeElement).toBe(list())

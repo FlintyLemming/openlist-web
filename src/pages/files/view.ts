@@ -1,6 +1,7 @@
-import { createEffect, createMemo, createSignal, type JSX } from 'solid-js'
+import { createEffect, createMemo, createRenderEffect, createSignal, type JSX } from 'solid-js'
 import type { Obj } from '~/api/types'
-import { pointerAction, type Sel, type SelAction } from '~/lib/selection'
+import { t } from '~/i18n'
+import { pointerAction, selSummary, type Sel, type SelAction } from '~/lib/selection'
 import type { SortState } from '~/lib/sort'
 import type { KeyView } from './keyboard'
 import { createTouchPress, isTouchPointer, recordPointer, secondTap, setTouchSelecting, tapOpened, touchSelecting } from './touch'
@@ -41,7 +42,7 @@ export interface FileViewApi {
 }
 
 /** Clicks on these never clear the selection. */
-const KEEP = 'button, a, input, [role="columnheader"]'
+const KEEP = 'button, a, input, label, [role="columnheader"], .fg-bar'
 /** Held for Shift/Ctrl/⌘ clicks; they do not switch to keyboard mode on their own. */
 const MODIFIERS = new Set(['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'CapsLock'])
 
@@ -54,11 +55,11 @@ const TEXT_BLOCK = '.rm-box'
  * The page's text selection while it lies in the header or readme; a caret counts (a click there puts it there). The
  * list leaves copy and select-all to the browser then.
  */
-export function readmeSelection(): Selection | null {
+export function readmeSelection(selector = TEXT_BLOCK): Selection | null {
   const s = typeof getSelection === 'function' ? getSelection() : null
   const n = s?.rangeCount ? s.anchorNode : null
   const el = n && (n instanceof Element ? n : n.parentElement)
-  return el?.closest(TEXT_BLOCK) ? s : null
+  return el?.closest(selector) ? s : null
 }
 
 /**
@@ -72,7 +73,26 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
   // Tracked by hand: browsers treat our scripted focus on mouse down as :focus-visible.
   const [kbd, setKbd] = createSignal(false)
   let scripted = false
-  const index = createMemo(() => new Map(props.objs.map((o, i) => [o.name, i])))
+  const order = createMemo(() => props.objs.map((o) => o.name))
+  const index = createMemo(() => new Map(order().map((n, i) => [n, i])))
+  const summary = createMemo(() => selSummary(props.sel.selected, order()))
+  let master: HTMLInputElement | undefined
+  let labelMaster = false
+  const syncMaster = () => {
+    const s = summary()
+    const lbl = t(s.all ? 'act.deselectAll' : 'act.selectAll')
+    if (!master) return
+    master.checked = s.all
+    master.indeterminate = s.some
+    master.disabled = !s.total
+    if (labelMaster) master.setAttribute('aria-label', lbl)
+  }
+  const masterRef = (label = false) => (el: HTMLInputElement) => {
+    master = el
+    labelMaster = label
+    syncMaster()
+  }
+  createRenderEffect(syncMaster)
   const indexOf = (name: string | null) => (name === null ? -1 : (index().get(name) ?? -1))
   const focus = (keyboard = false) => {
     scripted = true
@@ -166,7 +186,7 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
     onContextMenu(e: MouseEvent) {
       const t = e.target as Element
-      if (t.closest('[role="columnheader"], .ft-head') || !props.onContextMenu) return // the header has its own menu
+      if (t.closest('[role="columnheader"], .ft-head, .fg-bar') || !props.onContextMenu) return // the header has its own menu
       if (t.closest(TEXT_BLOCK)) return // Copy, Copy link address: the browser's menu
       // The Menu key or Shift+F10 on the focused list: the browser sends it to the grid itself (rows are not focused).
       if (t === root()) return keyMenu(e)
@@ -227,7 +247,31 @@ export function createViewEvents(props: FileViewProps, root: () => HTMLElement, 
     },
   })
 
-  return { kbd, indexOf, focus, gridEvents, areaEvents, itemEvents, checkEvents }
+  const masterCheckEvents = {
+    onMouseDown(e: MouseEvent) {
+      e.preventDefault()
+      readmeSelection()?.removeAllRanges()
+      focus()
+    },
+    onClick(e: MouseEvent) {
+      e.stopPropagation()
+      const s = summary()
+      if (s.total === 0) return
+      if (s.all) {
+        props.dispatch({ t: 'clear' })
+        setTouchSelecting(false)
+      } else {
+        props.dispatch({ t: 'all' })
+        if (touched(e)) setTouchSelecting(true)
+      }
+      syncMaster()
+    },
+    onDblClick(e: MouseEvent) {
+      e.stopPropagation()
+    },
+  }
+
+  return { kbd, indexOf, focus, summary, masterRef, gridEvents, areaEvents, itemEvents, checkEvents, masterCheckEvents }
 }
 
 /** Calls `cb` as `target` enters or leaves the band `margin` px below `root`'s viewport; stopping reports false. */

@@ -142,6 +142,15 @@ export function FileGrid(props: FileViewProps) {
       onClick={ev.areaEvents.onClick}
       onContextMenu={ev.areaEvents.onContextMenu}
     >
+      <div class="fg-bar">
+        <label class="fg-bar-lbl" classList={{ disabled: !ev.summary().total }} onMouseDown={ev.masterCheckEvents.onMouseDown}>
+          <input ref={ev.masterRef()} type="checkbox" class="ck" onClick={ev.masterCheckEvents.onClick} onDblClick={ev.masterCheckEvents.onDblClick} />
+          <span>{t(ev.summary().all ? 'act.deselectAll' : 'act.selectAll')}</span>
+        </label>
+        <Show when={ev.summary().selected > 0}>
+          <span class="fg-bar-cnt">{ev.summary().selected} / {ev.summary().total}</span>
+        </Show>
+      </div>
       <VirtualList
         class="fg-body"
         count={rows()}

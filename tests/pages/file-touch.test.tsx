@@ -227,6 +227,23 @@ describe('touch on the file list (spec §8.4, §15)', () => {
     vi.advanceTimersByTime(1000)
     expect(dispatch).not.toHaveBeenCalled()
   })
+
+  it('tapping the table header checkbox selects all and enters multi-select, and tapping again clears and exits', () => {
+    const { picked, root } = mount()
+    const master = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    tap(master)
+    expect(picked()).toEqual(['a', 'b', 'c'])
+    expect(touchSelecting()).toBe(true)
+    expect(root().classList.contains('selecting')).toBe(true)
+    expect(master.checked).toBe(true)
+    expect(master.getAttribute('aria-label')).toBe('取消全选')
+
+    tap(master)
+    expect(picked()).toEqual([])
+    expect(touchSelecting()).toBe(false)
+    expect(root().classList.contains('selecting')).toBe(false)
+    expect(master.checked).toBe(false)
+  })
 })
 
 describe('touch on the grid', () => {
@@ -272,5 +289,60 @@ describe('touch on the grid', () => {
     fireEvent.pointerUp(item('a'), { pointerType: 'pen', pointerId: 4, clientX: 5, clientY: 5 })
     fireEvent.click(item('a'))
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ name: 'a' }))
+  })
+
+  it('the grid select-all bar tracks tri-state, toggles all/clear, enters touch multi-select on tap, and preserves grid focus', () => {
+    const { item, picked, root, onContextMenu, container, unmount } = mount(FileGrid)
+    const bar = container.querySelector('.fg-bar')!
+    const master = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    expect(master.checked).toBe(false)
+    expect(master.indeterminate).toBe(false)
+    expect(bar.querySelector('.fg-bar-cnt')).toBeNull()
+
+    // Partial selection shows indeterminate and count
+    fireEvent.pointerDown(item('a'), { pointerType: 'mouse', pointerId: 9 })
+    fireEvent.click(item('a'))
+    expect(master.indeterminate).toBe(true)
+    expect(master.checked).toBe(false)
+    expect(bar.querySelector('.fg-bar-cnt')?.textContent).toBe('1 / 3')
+
+    // Clicking blank area of .fg-bar keeps selection; right-click does not open blank context menu
+    fireEvent.click(bar)
+    expect(picked()).toEqual(['a'])
+    fireEvent.contextMenu(bar)
+    expect(onContextMenu).not.toHaveBeenCalled()
+
+    // Mouse click on label keeps focus on .fg and selects all
+    const lbl = bar.querySelector('.fg-bar-lbl')!
+    const md = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    lbl.dispatchEvent(md)
+    expect(md.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(root())
+    fireEvent.click(master)
+    expect(picked()).toEqual(['a', 'b', 'c'])
+    expect(master.checked).toBe(true)
+    expect(master.indeterminate).toBe(false)
+    expect(screen.getByRole('checkbox', { name: '取消全选' })).toBe(master)
+    expect(bar.querySelector('.fg-bar-cnt')?.textContent).toBe('3 / 3')
+
+    // Click again clears
+    fireEvent.click(master)
+    expect(picked()).toEqual([])
+    expect(bar.querySelector('.fg-bar-cnt')).toBeNull()
+
+    // Touch tap enters touch multi-select
+    tap(master)
+    expect(picked()).toEqual(['a', 'b', 'c'])
+    expect(touchSelecting()).toBe(true)
+    tap(master)
+    expect(picked()).toEqual([])
+    expect(touchSelecting()).toBe(false)
+    unmount()
+
+    // Empty grid disables the master checkbox
+    render(() => <FileGrid objs={[]} sel={emptySel} dispatch={vi.fn()} onOpen={vi.fn()} hrefOf={() => '#'} />)
+    const emptyCb = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    expect(emptyCb.disabled).toBe(true)
+    expect(emptyCb.checked).toBe(false)
   })
 })

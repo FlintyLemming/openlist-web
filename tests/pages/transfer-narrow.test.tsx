@@ -257,11 +257,23 @@ describe('TransferPage on a phone (< 768px)', () => {
     fireEvent.click(rows[1]!)
     expect(rows[1]!.getAttribute('aria-selected')).toBe('true')
     expect(bar.textContent).toContain('已选择 2 个任务')
+    // All 2 tasks are selected, so SelectBar button flips to 取消全选
+    expect(screen.getByRole('button', { name: '取消全选' })).toBeTruthy()
 
     // × exits multi-select and restores status bar
     fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(grid.classList.contains('selecting')).toBe(false)
     expect(container.querySelector('.selbar')).toBeNull()
     expect(container.querySelector('.stat')).toBeTruthy()
+
+    // Tapping header master checkbox selects all and enters multi-select
+    const master = screen.getByRole('checkbox', { name: '全选' }) as HTMLInputElement
+    fireEvent.pointerDown(master, { pointerType: 'touch', pointerId: 2, clientX: 10, clientY: 10 })
+    fireEvent.pointerUp(master, { pointerType: 'touch', pointerId: 2, clientX: 10, clientY: 10 })
+    fireEvent.click(master)
+    expect(grid.classList.contains('selecting')).toBe(true)
+    expect(container.querySelector('.selbar')?.textContent).toContain('已选择 2 个任务')
+    fireEvent.click(screen.getByRole('button', { name: '取消全选' }))
+    expect(container.querySelector('.selbar')).toBeNull()
   })
 })

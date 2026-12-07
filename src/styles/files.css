@@ -7,14 +7,8 @@
   flex-direction: column;
   outline: none;
 }
-.ft,
-.fg {
-  outline: none;
-}
-.ft-body,
-.fg-body {
-  flex: 1;
-}
+.ft, .fg { outline: none; }
+.ft-body, .fg-body { flex: 1; }
 .ft.kbd:focus:not(.has-cur),
 .fg.kbd:focus:not(.has-cur) {
   outline: 2px solid var(--blue);
@@ -22,10 +16,7 @@
 }
 
 /* Table: one grid track list on the root (--ft-cols) lines up header and rows. */
-.ft-head,
-.ft .vlist-area {
-  min-width: var(--ft-min);
-}
+.ft-head, .ft .vlist-area { min-width: var(--ft-min); }
 .ft-head,
 .ft-row {
   display: grid;
@@ -72,18 +63,11 @@
   overflow: hidden;
   cursor: pointer;
 }
-.ft-hb:hover {
-  color: var(--t1);
-}
-.ft-hb.plain {
-  cursor: default;
-}
-.ft-hb.plain:hover {
-  color: inherit;
-}
-.ft-h.r .ft-hb {
-  justify-content: flex-end;
-}
+.ft-hb:hover { color: var(--t1); }
+.ft-hb.plain { cursor: default; }
+.ft-hb.plain:hover { color: inherit; }
+.ft-h.r .ft-hb { justify-content: flex-end; }
+.ft-h.ft-ck { padding-left: 10px; }
 .ft-hb .so {
   margin-left: 4px;
   font-size: 10px;
@@ -122,9 +106,7 @@
     background: var(--hover);
   }
 }
-.ft-row.sel {
-  background: var(--sel);
-}
+.ft-row.sel { background: var(--sel); }
 .ft-c {
   min-width: 0;
   padding: 0 10px;
@@ -136,35 +118,23 @@
   color: var(--t2);
   font-variant-numeric: tabular-nums;
 }
-.ft-c.r {
-  text-align: right;
-}
+.ft-c.r { text-align: right; }
 .ft-ck {
   display: flex;
   align-items: center;
   padding-right: 0;
   cursor: pointer;
 }
-.ft-nm {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.ft-nm a,
-.fg-name {
+.ft-nm { display: flex; align-items: center; gap: 8px; }
+.ft-nm a, .fg-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: inherit;
   text-decoration: none;
 }
-.ft-nm a:hover,
-.fg-name:hover {
-  text-decoration: none;
-}
-.ft-nm .ficon {
-  flex-shrink: 0;
-}
+.ft-nm a:hover, .fg-name:hover { text-decoration: none; }
+.ft-nm .ficon { flex-shrink: 0; }
 
 /* Checkboxes: hidden when unselected; desktop hover reveals on fine pointers only; touch keeps list column visible
    while hiding tile corner boxes outside multi-select so thumbnails stay unobstructed. */
@@ -191,10 +161,26 @@
   outline-offset: -1px;
 }
 
-/* Grid: equal-width columns filling the viewport (3 on narrow screens), 8px apart. */
-.fg-body {
-  scrollbar-gutter: stable;
+/* Grid: slim select-all bar above equal-width columns filling the viewport (3 on narrow screens), 8px apart. */
+.fg-bar {
+  height: var(--h-row);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  background: var(--head);
+  border-bottom: 1px solid var(--line2);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--t2);
+  user-select: none;
 }
+.fg-bar-lbl { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.fg-bar-lbl:not(.disabled):hover { color: var(--t1); }
+.fg-bar-lbl.disabled { color: var(--off); cursor: default; }
+.fg-bar-cnt { font-variant-numeric: tabular-nums; color: var(--t3); }
+.fg-body { scrollbar-gutter: stable; }
 .fg-row {
   height: var(--fg-rh, 140px);
   display: grid;
@@ -213,9 +199,7 @@
   align-items: center;
   border-radius: var(--radius-md);
 }
-.fg-tile.sel {
-  background: var(--sel);
-}
+.fg-tile.sel { background: var(--sel); }
 .fg-ck {
   position: absolute;
   top: 6px;
@@ -252,40 +236,17 @@
   line-clamp: 2;
 }
 
-.fv-end {
-  height: 0;
-}
-.fp-more {
-  display: flex;
-  justify-content: center;
-  padding: 12px;
-}
+.fv-end { height: 0; }
+.fp-more { display: flex; justify-content: center; padding: 12px; }
 
 /* Status bar additions */
-.stat b {
-  font-weight: 600;
-  color: var(--t1);
-}
-.pager {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  font-variant-numeric: tabular-nums;
-}
-.pager .icon-btn {
-  width: 22px;
-  height: 22px;
-}
+.stat b { font-weight: 600; color: var(--t1); }
+.stat-hint { color: var(--t2); }
+.pager { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
+.pager .icon-btn { width: 22px; height: 22px; }
 @media (max-width: 767.98px) {
-  .ft-head {
-    height: 36px;
-  }
+  .ft-head, .fg-bar { height: 36px; }
   /* A phone's list: the names read at 14px, the details beside them stay 13px. */
-  .ft-nm a,
-  .fg-name {
-    font-size: 14px;
-  }
-  .fg-tile {
-    padding: 6px 4px 4px;
-  }
+  .ft-nm a, .fg-name { font-size: 14px; }
+  .fg-tile { padding: 6px 4px 4px; }
 }

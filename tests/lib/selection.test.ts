@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptySel, pointerAction, reduceSel, type Sel } from '~/lib/selection'
+import { emptySel, pointerAction, reduceSel, selSummary, type Sel } from '~/lib/selection'
 
 const O = ['a', 'b', 'c', 'd', 'e']
 const sorted = (s: Sel) => [...s.selected].sort()
@@ -96,5 +96,16 @@ describe('pointerAction', () => {
     expect(pointerAction(e({ ctrlKey: true }), 'a')).toEqual({ t: 'toggle', name: 'a' })
     expect(pointerAction(e({ metaKey: true }), 'a')).toEqual({ t: 'toggle', name: 'a' })
     expect(pointerAction(e({ shiftKey: true }), 'a')).toEqual({ t: 'range', name: 'a' })
+  })
+})
+
+describe('selSummary', () => {
+  it('computes tri-state summary and never treats an empty list as all-selected', () => {
+    expect(selSummary(new Set(), [])).toEqual({ total: 0, selected: 0, all: false, some: false })
+    expect(selSummary(new Set(['a']), [])).toEqual({ total: 0, selected: 0, all: false, some: false })
+    expect(selSummary(new Set(), O)).toEqual({ total: 5, selected: 0, all: false, some: false })
+    expect(selSummary(new Set(['a', 'c']), O)).toEqual({ total: 5, selected: 2, all: false, some: true })
+    expect(selSummary(new Set(O), O)).toEqual({ total: 5, selected: 5, all: true, some: false })
+    expect(selSummary(new Set(['a', 'stale']), ['a', 'b'])).toEqual({ total: 2, selected: 1, all: false, some: true })
   })
 })

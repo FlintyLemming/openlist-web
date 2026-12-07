@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileKeymap } from '~/pages/files/keyboard'
+import { fileKeymap, shouldHandlePageSelectAll } from '~/pages/files/keyboard'
 
 const key = (k: string, o: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, bubbles: true, ...o })
 const map = (k: string, o: KeyboardEventInit = {}, view?: Parameters<typeof fileKeymap>[1]) => fileKeymap(key(k, o), view)
@@ -74,5 +74,56 @@ describe('fileKeymap', () => {
     editable.dispatchEvent(key('a'))
     expect(r).toBeNull()
     editable.remove()
+  })
+})
+
+describe('shouldHandlePageSelectAll', () => {
+  it('accepts Ctrl/⌘+A (including non-Latin physical KeyA) and rejects modifiers or defaultPrevented', () => {
+    expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true }))).toBe(true)
+    expect(shouldHandlePageSelectAll(key('A', { metaKey: true }))).toBe(true)
+    expect(shouldHandlePageSelectAll(key('ф', { ctrlKey: true, code: 'KeyA' }))).toBe(true)
+    expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true, shiftKey: true }))).toBe(false)
+    expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true, altKey: true }))).toBe(false)
+    expect(shouldHandlePageSelectAll(key('a'))).toBe(false)
+    expect(shouldHandlePageSelectAll(key('c', { ctrlKey: true }))).toBe(false)
+    expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true, isComposing: true }))).toBe(false)
+    const prevented = key('a', { ctrlKey: true, cancelable: true })
+    prevented.preventDefault()
+    expect(shouldHandlePageSelectAll(prevented)).toBe(false)
+  })
+
+  it('yields to text fields, readme/announcement text, and modal/menu overlays', () => {
+    const input = document.createElement('input')
+    document.body.append(input)
+    let got: boolean | null = null
+    input.addEventListener('keydown', (e) => (got = shouldHandlePageSelectAll(e)))
+    input.dispatchEvent(key('a', { ctrlKey: true }))
+    expect(got).toBe(false)
+    input.remove()
+
+    const ann = document.createElement('div')
+    ann.className = 'ann'
+    ann.textContent = 'Notice'
+    document.body.append(ann)
+    got = null
+    ann.addEventListener('keydown', (e) => (got = shouldHandlePageSelectAll(e)))
+    ann.dispatchEvent(key('a', { ctrlKey: true }))
+    expect(got).toBe(false)
+    const r = document.createRange()
+    r.selectNodeContents(ann)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(r)
+    expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true }))).toBe(false)
+    getSelection()!.removeAllRanges()
+    ann.remove()
+
+    for (const [cls, role] of [['vw', null], ['vw-wrap', null], ['dlg', null], ['drawer', null], ['', 'menu'], ['', 'dialog']] as const) {
+      const overlay = document.createElement('div')
+      if (cls) overlay.className = cls
+      if (role) overlay.setAttribute('role', role)
+      document.body.append(overlay)
+      expect(shouldHandlePageSelectAll(key('a', { ctrlKey: true })), cls || role || '').toBe(false)
+      overlay.remove()
+    }
   })
 })

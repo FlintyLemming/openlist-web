@@ -5,7 +5,7 @@ import type { Obj } from '~/api/types'
 import { IconButton } from '~/ui/Button'
 
 type Pager = { page: number; pages: number; go: (page: number) => void }
-type Props = { count: number; selected: readonly Obj[]; details?: Obj['mount_details']; pager?: Pager }
+type Props = { count: number; selected: readonly Obj[]; loaded?: number; details?: Obj['mount_details']; pager?: Pager }
 
 /** A dictionary string with `{n}` shown in bold, as the mockup's counters are (its plural forms chosen for the values first). */
 function Counted(props: { k: DictKey; values: Record<string, string | number> }) {
@@ -38,11 +38,16 @@ export function Selection(props: { objs: readonly Obj[] }) {
 export function StatusBar(props: Props) {
   const total = () => props.details?.total_space ?? 0
   const free = () => props.details?.free_space ?? 0
+  const allLoadedPartial = () =>
+    props.loaded !== undefined && props.loaded > 0 && props.count > props.loaded && props.selected.length === props.loaded
   return (
     <div class="stat">
       <Counted k="status.total" values={{ n: props.count }} />
       <Show when={props.selected.length > 0}>
         <Selection objs={props.selected} />
+        <Show when={allLoadedPartial()}>
+          <span class="stat-hint">{t('status.selected_loaded', { n: props.selected.length, total: props.count })}</span>
+        </Show>
       </Show>
       <span class="stat-sp" />
       <Show when={total() > 0}>
