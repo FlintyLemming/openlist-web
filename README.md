@@ -208,7 +208,7 @@ uci commit openlist
 ```bash
 git clone https://github.com/FlintyLemming/openlist-web.git
 cd openlist-web
-corepack enable        # 首次使用：启用 package.json 中锁定的 pnpm 版本
+corepack enable        # 首次使用：启用 package.json 中锁定的 pnpm 版本（Node 25+ 已移除 corepack，可直接 npm i -g pnpm 或按官方脚本安装）
 pnpm install
 pnpm run build
 ```
@@ -248,7 +248,7 @@ Vite 开发服务器默认代理至 `http://localhost:5299`，会自动将 `/api
 ## 本地开发与构建
 
 ```bash
-pnpm install       # 安装依赖（首次使用先执行 corepack enable）
+pnpm install       # 安装依赖（首次使用先执行 corepack enable；Node 25+ 无 corepack，可 npm i -g pnpm 或按官方脚本安装）
 pnpm run dev       # 启动 Vite 开发服务器（支持 OPENLIST_BACKEND 指定后端地址）
 pnpm run build     # 生产构建并运行 build/check-dist.mjs 校验契约与首屏体积
 pnpm test          # 运行 Vitest 单元测试（TZ=UTC）
