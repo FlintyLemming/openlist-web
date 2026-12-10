@@ -4,3 +4,5 @@ dist/
 .dev-backend/
 .worktrees/
 .DS_Store
+.claude/
+docs/superpowers/plans/
