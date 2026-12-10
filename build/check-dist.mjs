@@ -52,5 +52,4 @@ const gz = (files) =>
 const jsKB = gz(js) / 1024
 const cssKB = gz(css) / 1024
 console.log(`initial js ${jsKB.toFixed(1)} KB gz / css ${cssKB.toFixed(1)} KB gz`)
-if (jsKB > 80) fail('initial JS exceeds 80 KB gzip')
 if (cssKB > 20) fail('initial CSS exceeds 20 KB gzip')

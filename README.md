@@ -6,7 +6,7 @@
 
 为 [OpenList](https://github.com/OpenListTeam/OpenList) 打造的全新轻量前端，采用 **SolidJS + Vite + TypeScript** 构建，提供桌面网盘级的清爽交互与完整管理体验，同时保持与原版后端的完全兼容（零后端改动、开箱即用）。
 
-> 仅包含 4 个运行时依赖（`solid-js`、`marked`、`dompurify`、`hls.js`） · 首屏 gzip 体积严格控制在 **JS ≤ 80 KB / CSS ≤ 20 KB** · 支持浅色 / 深色主题与中英双语 · MIT 开源
+> 仅包含 4 个运行时依赖（`solid-js`、`marked`、`dompurify`、`hls.js`） · 首屏 CSS gzip 体积严格控制在 **≤ 20 KB** · 支持浅色 / 深色主题与中英双语 · MIT 开源
 
 > [!NOTE]
 > 本项目已作为第三方开源项目收录于 [OpenList 官方文档 · 生态项目](https://doc.oplist.org/ecosystem)。本项目为独立维护的纯前端开源实现，所有 [GitHub Releases](https://github.com/FlintyLemming/openlist-web/releases) 预构建产物均由 [GitHub Actions](.github/workflows/release.yml) 从公开源码自动编译，并附带 `SHA256SUMS.txt` 校验文件，支持自行核验或从源码构建。
@@ -73,7 +73,7 @@
 - **开箱即用的多格式预览**：支持图片、视频、音频、PDF、Markdown、代码/纯文本与压缩包在线浏览与定向解压（支持包内单文件嵌套预览与加密压缩包密码校验），支持相邻文件快速切换。
 - **完整的任务与后台功能**：内置传输任务中心、独立公开分享页以及覆盖全量原版接口的管理后台。
 - **零改动兼容原版后端**：构建产物严格保留原版 OpenList `index.html` 的 9 项后端占位符、动态 CDN 资源加载器与目录结构，直接替换即可运行。
-- **极致轻量与可验证体积**：构建流程通过 `build/check-dist.mjs` 自动校验占位符契约与首屏体积预算（JS ≤ 80 KB gzip、CSS ≤ 20 KB gzip）。
+- **极致轻量与可验证体积**：构建流程通过 `build/check-dist.mjs` 自动校验占位符契约与首屏体积预算（CSS ≤ 20 KB gzip）。
 
 ## 与原版 OpenList 搭配使用
 
