@@ -1,3 +1,16 @@
+import { extname } from '~/lib/path'
+
+const REMUX = { flv: 'flv', m2ts: 'm2ts' } as const
+
+/**
+ * The mpegts.js type of a file whose container no browser opens by itself (FLV, MPEG-TS), though the H.264/AAC inside
+ * plays once remuxed into Media Source, as the upstream frontend does; null for the rest.
+ */
+export function remuxType(name: string): (typeof REMUX)[keyof typeof REMUX] | null {
+  const ext = extname(name)
+  return Object.hasOwn(REMUX, ext) ? REMUX[ext as keyof typeof REMUX] : null
+}
+
 /**
  * Lets go of a media element for good: stops it, drops its source and aborts the download that is still running. A
  * removed `<video>` otherwise keeps playing and fetching until it is garbage collected.

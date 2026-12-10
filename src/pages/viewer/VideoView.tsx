@@ -1,5 +1,6 @@
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js'
 import type Hls from 'hls.js'
+import type Mpegts from 'mpegts.js'
 import { t } from '~/i18n'
 import { fileKind } from '~/lib/filetype'
 import { formatClock } from '~/lib/format'
@@ -10,7 +11,7 @@ import { Button } from '~/ui/Button'
 import { Select } from '~/ui/Field'
 import { FileIcon } from '~/ui/FileIcon'
 import type { ViewCtx } from './context'
-import { autoplay, cannotPlay, releaseMedia } from './media'
+import { autoplay, cannotPlay, releaseMedia, remuxType } from './media'
 import { Notice, ToolButton, Tools } from './parts'
 import { openPlayersMenu, PlayerLinks } from './players'
 import { createSubtitles } from './subs'
@@ -41,6 +42,9 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
   const store = ctx.noSeek ? null : resumeStore()
   const resumeKey = resumeKeyOf(ctx)
   const subs = createSubtitles(ctx)
+  const remux = remuxType(ctx.data.name)
+  /** The `<video>` loads the file by itself; otherwise hls.js or mpegts.js feeds it through Media Source. */
+  const direct = () => !props.hlsUrl && !remux
   let video: HTMLVideoElement | undefined
   let ready = false // metadata is in and the jump to the saved position is done: only then is a position worth saving
   let gone = false // the view is being torn down: unloading the media fires events that must not touch the record
@@ -88,10 +92,12 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
   createEffect(on(() => props.hlsUrl, () => setFailed(false), { defer: true }))
   createEffect(() => {
     const url = props.hlsUrl
-    if (!url || failed()) return
+    const type = url ? null : remux
+    if ((!url && !type) || failed()) return
     const v = video!
     let cancelled = false
     let hls: Hls | undefined
+    let ts: Mpegts.Player | undefined
     onCleanup(() => {
       cancelled = true
       if (ready) pending = { time: v.currentTime, playing: !v.paused }
@@ -99,27 +105,38 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
       ready = false
       stopSaving()
       hls?.destroy()
+      ts?.destroy()
       releaseMedia(v)
     })
+    const broken = () => {
+      if (!cancelled) setFailed(true)
+    }
+    if (type) {
+      void import('mpegts.js').then(({ default: mpegts }) => {
+        if (cancelled) return
+        if (!mpegts.isSupported()) return broken()
+        mpegts.LoggingControl.applyConfig({ enableVerbose: false, enableDebug: false, enableInfo: false })
+        ts = mpegts.createPlayer({ type, url: ctx.data.raw_url || ctx.link })
+        ts.on(mpegts.Events.ERROR, broken)
+        ts.attachMediaElement(v)
+        ts.load()
+      }).catch(broken)
+      return
+    }
     if (v.canPlayType('application/vnd.apple.mpegurl')) {
-      v.src = url
+      v.src = url!
       return
     }
     void import('hls.js').then(({ default: Hls }) => {
       if (cancelled) return
-      if (!Hls.isSupported()) {
-        setFailed(true)
-        return
-      }
+      if (!Hls.isSupported()) return broken()
       hls = new Hls()
       hls.on(Hls.Events.ERROR, (_, data) => {
-        if (!cancelled && data.fatal) setFailed(true)
+        if (data.fatal) broken()
       })
-      hls.loadSource(url)
+      hls.loadSource(url!)
       hls.attachMedia(v)
-    }).catch(() => {
-      if (!cancelled) setFailed(true)
-    })
+    }).catch(broken)
   })
   // A reload or closed tab never runs the view's cleanup: the last tick could be 5 s old.
   window.addEventListener('pagehide', save)
@@ -180,7 +197,7 @@ export function VideoView(props: { ctx: ViewCtx; hlsUrl?: string; onRetry?: () =
             controls
             playsinline
             preload="metadata"
-            src={props.hlsUrl ? undefined : ctx.data.raw_url || ctx.link}
+            src={direct() ? ctx.data.raw_url || ctx.link : undefined}
             onLoadedMetadata={(e) => loaded(e.currentTarget)}
             onPlay={() => {
               stopSaving()
