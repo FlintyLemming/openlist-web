@@ -173,6 +173,10 @@
 .mg-st-col { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 100%; min-width: 0; }
 .mg-st-col .mg-st-err { max-width: 100%; }
 .mg-st-err { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--danger); }
+.mg-table td.mg-space-cell { max-width: none; }
+.mg-space { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.mg-space .meter { flex: none; width: 64px; }
+.mg-space .meter.full i { background: var(--danger); }
 .mg-st-empty { flex: 1; padding: 48px 16px; text-align: center; color: var(--t3); font-size: 13px; }
 .mg-wide > .tt-empty { flex: 1; }
 .mg-num { font-variant-numeric: tabular-nums; }
@@ -239,6 +243,7 @@
     text-align: left;
   }
   .mg-table .num { text-align: left; }
+  .mg-space { flex-wrap: wrap; row-gap: 4px; }
   .mg-table .mg-st-err { white-space: normal; overflow: visible; text-overflow: clip; word-break: break-word; }
   .mg-table td.mg-act-cell {
     display: block;

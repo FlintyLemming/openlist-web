@@ -37,7 +37,7 @@ vi.mock('~/state/session', async (orig) => ({
 }))
 
 import { setLocale } from '~/i18n'
-import { formatDate } from '~/lib/format'
+import { formatDate, formatSize } from '~/lib/format'
 import { ensureManageDict } from '~/pages/manage/i18n'
 import StoragesPage from '~/pages/manage/storages/StoragesPage'
 import { initRouter, loc } from '~/state/router'
@@ -151,6 +151,49 @@ describe('StoragesPage', () => {
       expect(within(r1).getByText('本地存储')).toBeTruthy()
       expect(within(r2).getByText('阿里云盘 Open')).toBeTruthy()
     })
+  })
+
+  it('shows no space column when the server sends no storage details (hidden in manage page)', async () => {
+    render(() => <StoragesPage />)
+    await screen.findByText('/本地存储')
+    expect(screen.queryByRole('columnheader', { name: '空间' })).toBeNull()
+    expect(document.querySelector('.mg-space')).toBeNull()
+  })
+
+  it('shows free space and a usage bar per storage when details are returned, red when nearly full', async () => {
+    const GiB = 1024 ** 3
+    const size = (n: number) => formatSize(n).replace(' ', '\u00a0')
+    api.storageList.mockResolvedValueOnce(
+      ok({
+        content: [
+          makeStorage({ id: 1, mount_path: '/本地存储', mount_details: { total_space: 100 * GiB, used_space: 40 * GiB, free_space: 60 * GiB } }),
+          makeStorage({ id: 2, mount_path: '/快满了', mount_details: { total_space: 100 * GiB, used_space: 95 * GiB, free_space: 5 * GiB } }),
+          makeStorage({ id: 3, mount_path: '/不支持', driver: 'Alias' }),
+        ],
+        total: 3,
+      }),
+    )
+    render(() => <StoragesPage />)
+    await screen.findByText('/本地存储')
+    expect(screen.getByRole('columnheader', { name: '空间' })).toBeTruthy()
+
+    const rows = screen.getAllByRole('row').slice(1)
+    const s1 = rows[0]!.querySelector('.mg-space')!
+    expect(s1.textContent).toBe(`可用 ${size(60 * GiB)} / 共 ${size(100 * GiB)}`)
+    expect(s1.getAttribute('title')).toBe('已用 40%')
+    expect((s1.querySelector('.meter i') as HTMLElement).style.width).toBe('40%')
+    expect(s1.querySelector('.meter')!.classList.contains('full')).toBe(false)
+
+    const s2 = rows[1]!.querySelector('.mg-space')!
+    expect(s2.querySelector('.meter')!.classList.contains('full')).toBe(true)
+
+    // A driver without capacity keeps the cell, with a dash.
+    expect(rows[2]!.querySelector('.mg-space')).toBeNull()
+    expect(rows[2]!.querySelector('td[data-label="空间"]')!.textContent).toBe('—')
+
+    await setLocale('en')
+    await ensureManageDict('en')
+    await waitFor(() => expect(s1.textContent).toBe(`${size(60 * GiB)} free of ${size(100 * GiB)}`))
   })
 
   it('falls back cleanly for unknown driver names in the table', async () => {

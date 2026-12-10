@@ -7,7 +7,7 @@ import {
   storageLoadAll,
   type Storage,
 } from '~/api/storage'
-import { formatDate } from '~/lib/format'
+import { formatDate, formatSize } from '~/lib/format'
 import { invalidateRootIcons } from '~/pages/files/rootIcons'
 import { dir } from '~/state/files'
 import { navigate } from '~/state/router'
@@ -26,11 +26,35 @@ function afterStorageMutation(): void {
   invalidateRootIcons()
 }
 
+type Details = NonNullable<Storage['mount_details']>
+
+/** Only drivers that report capacity get it, and only while 在管理页隐藏存储空间详情 is off. */
+const hasSpace = (d: Storage['mount_details']): d is Details => (d?.total_space ?? 0) > 0
+
+/** Free space and a usage bar, red once less than a tenth is left (as the original frontend marks it). */
+function StorageSpace(props: { d: Details }) {
+  const total = () => props.d.total_space
+  const free = () => Math.min(total(), Math.max(0, props.d.free_space))
+  const pct = () => ((total() - free()) / total()) * 100
+  // A size in one piece: a phone's card breaks the line between the sizes, never inside "953.74 GB".
+  const size = (n: number) => formatSize(n).replace(' ', '\u00a0')
+  return (
+    <span class="mg-space" title={tm('storages.space_used', { pct: Math.round(pct()) })}>
+      <span class="meter" classList={{ full: free() / total() < 0.1 }} aria-hidden="true">
+        <i style={{ width: `${pct()}%` }} />
+      </span>
+      <span>{tm('storages.space_free', { free: size(free()), total: size(total()) })}</span>
+    </span>
+  )
+}
+
 export default function StoragesPage() {
   const [items, setItems] = createSignal<Storage[]>([])
   const [loading, setLoading] = createSignal(true)
   const [loadError, setLoadError] = createSignal<string | null>(null)
   const [busy, setBusy] = createSignal<number | 'all' | null>(null)
+  // The column comes and goes with the server setting: hidden, the list carries no capacity at all.
+  const showSpace = () => items().some((s) => hasSpace(s.mount_details))
   let seq = 0
 
   async function load(): Promise<void> {
@@ -147,6 +171,9 @@ export default function StoragesPage() {
                   <th>{tm('storages.mount_path')}</th>
                   <th>{tm('storages.driver')}</th>
                   <th>{tm('mg.status')}</th>
+                  <Show when={showSpace()}>
+                    <th>{tm('storages.space')}</th>
+                  </Show>
                   <th class="num">{tm('storages.order')}</th>
                   <th>{tm('mg.remark')}</th>
                   <th>{tm('storages.modified')}</th>
@@ -191,6 +218,13 @@ export default function StoragesPage() {
                           </Show>
                         </Show>
                       </td>
+                      <Show when={showSpace()}>
+                        <td data-label={tm('storages.space')} class="muted mg-space-cell">
+                          <Show when={hasSpace(s.mount_details) && s.mount_details} fallback={<span class="mg-dim">—</span>}>
+                            {(d) => <StorageSpace d={d()} />}
+                          </Show>
+                        </td>
+                      </Show>
                       <td data-label={tm('storages.order')} class="num">{s.order}</td>
                       <td data-label={tm('mg.remark')} class="muted" title={s.remark || undefined}>{s.remark || <span class="mg-dim">—</span>}</td>
                       <td data-label={tm('storages.modified')} class="muted">{formatDate(s.modified)}</td>
