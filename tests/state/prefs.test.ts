@@ -20,18 +20,28 @@ describe('saved view preferences that make no sense never stop the app from star
   it('keeps each field that is right and puts back the default for each one that is not', async () => {
     const m = await startWith(
       JSON.stringify({
-        rowHeight: 99, view: 'tiles', treeWidth: '300', treeCollapsed: true, showCreated: 'yes', uploadOverwrite: true,
+        rowHeight: 99, view: 'tiles', treeWidth: '300', treeCollapsed: true, showCreated: 'yes', mixFolders: 'yes', uploadOverwrite: true,
         uploadAsTask: 1, readmeCollapsed: null, expanded: ['/a', 3, '/b'], sort: { key: 'bogus', dir: 'desc' },
         colWidths: { size: 'wide', type: 200, modified: null },
       }),
     )
     const p = m.prefs
-    expect([p.rowHeight, p.view, p.treeWidth, p.treeCollapsed, p.showCreated, p.uploadOverwrite, p.uploadAsTask, p.readmeCollapsed]).toEqual([
-      28, 'list', 220, true, false, true, false, false,
+    expect([p.rowHeight, p.view, p.treeWidth, p.treeCollapsed, p.showCreated, p.mixFolders, p.uploadOverwrite, p.uploadAsTask, p.readmeCollapsed]).toEqual([
+      28, 'list', 220, true, false, false, true, false, false,
     ])
     expect([...p.expanded]).toEqual(['/a', '/b'])
     expect({ ...p.sort }).toEqual({ key: 'name', dir: 'desc' })
     expect({ ...p.colWidths }).toEqual({ size: 92, type: 200, modified: 148, created: 148 })
+  })
+
+  it('defaults mixFolders to false, persists updates, and restores valid values', async () => {
+    let m = await startWith('{}')
+    expect(m.prefs.mixFolders).toBe(false)
+    m.setPref('mixFolders', true)
+    expect(m.prefs.mixFolders).toBe(true)
+    expect(JSON.parse(localStorage.getItem('olw.prefs') ?? '{}').mixFolders).toBe(true)
+    m = await startWith(localStorage.getItem('olw.prefs') ?? '{}')
+    expect(m.prefs.mixFolders).toBe(true)
   })
 
   it('a folder-tree width out of the splitter’s range is brought back into it (160–400); so are column widths (48–480)', async () => {

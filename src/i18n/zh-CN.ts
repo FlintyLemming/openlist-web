@@ -168,6 +168,7 @@ export const zh = {
   'view.list': '列表',
   'view.grid': '网格',
   'view.sort_by': '按{col}排序',
+  'view.mix_folders': '文件夹和文件混合排序',
   'view.row24': '紧凑行高',
   'view.row28': '标准行高',
   'view.row36': '宽松行高',

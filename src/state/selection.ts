@@ -36,7 +36,7 @@ const derived = createRoot(() => {
   // Sorted once per listing / sort / language change; selection changes never re-sort.
   const sorted = createMemo<Obj[]>(() => {
     const d = dir.data()
-    return d ? sortObjs(d.objs, prefs.sort, locale(), label) : []
+    return d ? sortObjs(d.objs, prefs.sort, locale(), label, prefs.mixFolders) : []
   })
   // Search hits (server order) replace the folder listing; otherwise the box filters the sorted listing.
   const objs = createMemo<Obj[]>(() => (search.query() ? search.objs() : filterByName(sorted(), filterText())))

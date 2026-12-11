@@ -106,17 +106,25 @@ const SORT_KEYS: readonly { key: SortKey; label: DictKey }[] = [
   { key: 'modified', label: 'col.modified' },
 ]
 
-/** Sort choices (name, size, modified); choosing the active key flips ascending / descending. */
+/** Sort choices (name, size, modified) plus folder/file mixing toggle; choosing the active key flips ascending / descending. */
 export function sortItems(): MenuItem[] {
   const cur = prefs.sort
   const arrow = (k: SortKey) => (cur.key === k ? (cur.dir === 'asc' ? ' ↑' : ' ↓') : '')
-  return SORT_KEYS.map(({ key, label }) => ({
-    id: `sort-${key}`,
-    label: `${t('view.sort_by', { col: t(label) })}${arrow(key)}`,
-    checked: cur.key === key,
-    radio: true,
-    onSelect: () => setPref('sort', cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }),
-  }))
+  return [
+    ...SORT_KEYS.map(({ key, label }) => ({
+      id: `sort-${key}`,
+      label: `${t('view.sort_by', { col: t(label) })}${arrow(key)}`,
+      checked: cur.key === key,
+      radio: true,
+      onSelect: () => setPref('sort', cur.key === key ? { key, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' }),
+    })),
+    {
+      id: 'sort-mix-folders',
+      label: t('view.mix_folders'),
+      checked: prefs.mixFolders,
+      onSelect: () => setPref('mixFolders', !prefs.mixFolders),
+    },
+  ]
 }
 
 /**

@@ -8,9 +8,16 @@ export interface SortState {
 
 /**
  * Returns a sorted copy. With no key the backend order is kept; otherwise
- * folders always come first and `dir` only affects order within each group.
+ * folders come first unless `mixFolders` is true, and `dir` affects order
+ * within each group (or across all items when mixed).
  */
-export function sortObjs<T extends Obj>(objs: readonly T[], s: SortState, locale: string, labelOf: (o: T) => string): T[] {
+export function sortObjs<T extends Obj>(
+  objs: readonly T[],
+  s: SortState,
+  locale: string,
+  labelOf: (o: T) => string,
+  mixFolders = false,
+): T[] {
   const out = [...objs]
   const key = s.key
   if (!key) return out
@@ -29,7 +36,7 @@ export function sortObjs<T extends Obj>(objs: readonly T[], s: SortState, locale
         return (Date.parse(a[key]) || 0) - (Date.parse(b[key]) || 0)
     }
   }
-  return out.sort((a, b) => (a.is_dir !== b.is_dir ? (a.is_dir ? -1 : 1) : sign * cmp(a, b)))
+  return out.sort((a, b) => (!mixFolders && a.is_dir !== b.is_dir ? (a.is_dir ? -1 : 1) : sign * cmp(a, b)))
 }
 
 /** Header click cycle: asc -> desc -> unsorted; a different column starts at asc. */

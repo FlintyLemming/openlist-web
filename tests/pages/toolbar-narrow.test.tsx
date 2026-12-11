@@ -64,7 +64,7 @@ describe('Toolbar on a phone (spec §15)', () => {
     render(() => <Toolbar open={vi.fn()} />)
     expect(sheet()).toEqual([
       '列表', '网格', '|',
-      '按名称排序 ↑', '按大小排序', '按修改日期排序', '|',
+      '按名称排序 ↑', '按大小排序', '按修改日期排序', '文件夹和文件混合排序', '|',
       '刷新', '全选', '删除空文件夹',
     ])
     expect(screen.getByRole('menu').getAttribute('aria-label')).toBe('更多')

@@ -206,12 +206,18 @@ describe('the file page and the user menu (F42)', () => {
     expect(upload.getAttribute('aria-expanded')).toBe('true')
     expect(screen.getByRole('menuitemcheckbox', { name: '覆盖同名文件' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('menuitemcheckbox', { name: '作为后台任务上传' }).getAttribute('aria-checked')).toBe('false')
+    setPref('mixFolders', false)
     mouseClick(screen.getByRole('button', { name: '视图选项' }))
     expect(upload.hasAttribute('aria-expanded')).toBe(false)
     setPref('view', 'list')
     expect(screen.getByRole('menuitemradio', { name: '列表' }).getAttribute('aria-checked')).toBe('true')
     expect(screen.getByRole('menuitemradio', { name: '网格' }).getAttribute('aria-checked')).toBe('false')
+    expect(screen.getByRole('menuitemcheckbox', { name: '文件夹和文件混合排序' }).getAttribute('aria-checked')).toBe('false')
     expect(screen.getByRole('menuitemcheckbox', { name: '显示创建日期' })).toBeTruthy()
+    mouseClick(screen.getByRole('menuitemcheckbox', { name: '文件夹和文件混合排序' }))
+    mouseClick(screen.getByRole('button', { name: '视图选项' }))
+    expect(screen.getByRole('menuitemcheckbox', { name: '文件夹和文件混合排序' }).getAttribute('aria-checked')).toBe('true')
+    setPref('mixFolders', false)
   })
 
   it('the user button is named with the user name it shows, and its language and theme are radios', async () => {

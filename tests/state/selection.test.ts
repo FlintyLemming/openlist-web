@@ -65,13 +65,19 @@ describe('selection state', () => {
     expect(S.visibleOrder()).toHaveLength(3)
   })
 
-  it('orders names by the current sort with folders first', async () => {
-    fsList.mockResolvedValue(ok([obj('b.txt', false, 5), obj('a10.txt', false, 9), obj('a2.txt', false, 7), obj('zdir', true)]))
+  it('orders names by the current sort with folders first, and mixes them when mixFolders is enabled', async () => {
+    fsList.mockResolvedValue(ok([obj('b.txt', false, 5), obj('a10.txt', false, 9), obj('a2.txt', false, 7), obj('zdir', true, 6)]))
     await dir.open('/x')
     expect(S.visibleOrder()).toEqual(['zdir', 'a2.txt', 'a10.txt', 'b.txt'])
+    setPref('mixFolders', true)
+    expect(S.visibleOrder()).toEqual(['a2.txt', 'a10.txt', 'b.txt', 'zdir'])
     setPref('sort', { key: 'size', dir: 'desc' })
+    expect(S.visibleOrder()).toEqual(['a10.txt', 'a2.txt', 'zdir', 'b.txt'])
+    setPref('mixFolders', false)
     expect(S.visibleOrder()).toEqual(['zdir', 'a10.txt', 'a2.txt', 'b.txt'])
     setPref('sort', { key: null, dir: 'asc' })
+    expect(S.visibleOrder()).toEqual(['b.txt', 'a10.txt', 'a2.txt', 'zdir'])
+    setPref('mixFolders', true)
     expect(S.visibleOrder()).toEqual(['b.txt', 'a10.txt', 'a2.txt', 'zdir'])
   })
 

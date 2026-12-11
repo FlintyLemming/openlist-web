@@ -5,6 +5,7 @@ import type { SortKey, SortState } from '~/lib/sort'
 
 export interface Prefs {
   sort: SortState
+  mixFolders: boolean
   rowHeight: 24 | 28 | 36
   view: 'list' | 'grid'
   treeWidth: number
@@ -29,6 +30,7 @@ export const COL_MAX = 480
 
 export const defaultPrefs = (): Prefs => ({
   sort: { key: 'name', dir: 'asc' },
+  mixFolders: false,
   rowHeight: 28,
   view: 'list',
   treeWidth: 220,
@@ -63,6 +65,7 @@ export function readPrefs(saved: unknown): Prefs {
   const col = (k: keyof Prefs['colWidths']) => width(cols[k], COL_MIN, COL_MAX, d.colWidths[k])
   return {
     sort: { key: 'key' in sort ? oneOf(sort.key, SORT_KEYS, d.sort.key) : d.sort.key, dir: oneOf(sort.dir, ['asc', 'desc'] as const, d.sort.dir) },
+    mixFolders: bool(s.mixFolders, d.mixFolders),
     rowHeight: oneOf(s.rowHeight, [24, 28, 36] as const, d.rowHeight),
     view: oneOf(s.view, ['list', 'grid'] as const, d.view),
     treeWidth: width(s.treeWidth, TREE_MIN, TREE_MAX, d.treeWidth),

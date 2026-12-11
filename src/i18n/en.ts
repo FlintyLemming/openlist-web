@@ -169,6 +169,7 @@ export const en: Record<keyof typeof zh, string> = {
   'view.list': 'List',
   'view.grid': 'Grid',
   'view.sort_by': 'Sort by {col}',
+  'view.mix_folders': 'Mix folders and files',
   'view.row24': 'Compact rows',
   'view.row28': 'Standard rows',
   'view.row36': 'Roomy rows',

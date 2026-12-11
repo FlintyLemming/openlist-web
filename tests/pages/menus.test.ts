@@ -20,6 +20,7 @@ const at = (url: string) => {
 afterEach(() => {
   setPageFolder(null)
   setPref('sort', defaultPrefs().sort)
+  setPref('mixFolders', defaultPrefs().mixFolders)
 })
 
 describe('buildCtx', () => {
@@ -61,9 +62,10 @@ describe('buildCtx', () => {
 describe('viewItems and sortItems', () => {
   const ids = (xs: ReturnType<typeof viewItems>) => xs.map((x) => ('separator' in x ? '|' : x.id))
   it('lists view, sort options, row heights and the created-date column; without dates (the phone table) the last group goes', () => {
-    expect(ids(viewItems())).toEqual(['list', 'grid', '|', 'sort-name', 'sort-size', 'sort-modified', '|', 'row24', 'row28', 'row36', '|', 'created'])
-    expect(ids(viewItems({ dates: false }))).toEqual(['list', 'grid', '|', 'sort-name', 'sort-size', 'sort-modified', '|', 'row24', 'row28', 'row36'])
-    expect(ids(viewItems({ dates: false, rows: false }))).toEqual(['list', 'grid', '|', 'sort-name', 'sort-size', 'sort-modified'])
+    expect(ids(viewItems())).toEqual(['list', 'grid', '|', 'sort-name', 'sort-size', 'sort-modified', 'sort-mix-folders', '|', 'row24', 'row28', 'row36', '|', 'created'])
+    expect(ids(viewItems({ dates: false }))).toEqual(['list', 'grid', '|', 'sort-name', 'sort-size', 'sort-modified', 'sort-mix-folders', '|', 'row24', 'row28', 'row36'])
+    expect(ids(viewItems({ dates: false, rows: false }))).toEqual(['list', 'grid', '|', 'sort-name', 'sort-size', 'sort-modified', 'sort-mix-folders'])
+    expect(ids(viewItems({ sort: false }))).toEqual(['list', 'grid', '|', 'row24', 'row28', 'row36', '|', 'created'])
   })
 
   it('toggles sort direction when re-selecting the active sort key', () => {
@@ -73,6 +75,24 @@ describe('viewItems and sortItems', () => {
     expect({ ...prefs.sort }).toEqual({ key: 'size', dir: 'asc' })
     const again = sortItems().find((x) => !('separator' in x) && x.id === 'sort-size')
     if (again && !('separator' in again)) again.onSelect()
+    expect({ ...prefs.sort }).toEqual({ key: 'size', dir: 'desc' })
+  })
+
+  it('toggles mixFolders as a checkbox without altering prefs.sort', () => {
+    setPref('sort', { key: 'size', dir: 'desc' })
+    const mix = sortItems().find((x) => !('separator' in x) && x.id === 'sort-mix-folders')
+    expect(mix && !('separator' in mix)).toBe(true)
+    if (mix && !('separator' in mix)) {
+      expect(mix.checked).toBe(false)
+      expect(mix.radio).toBeUndefined()
+      mix.onSelect()
+    }
+    expect(prefs.mixFolders).toBe(true)
+    expect({ ...prefs.sort }).toEqual({ key: 'size', dir: 'desc' })
+    const again = sortItems().find((x) => !('separator' in x) && x.id === 'sort-mix-folders')
+    expect(again && !('separator' in again) ? again.checked : null).toBe(true)
+    if (again && !('separator' in again)) again.onSelect()
+    expect(prefs.mixFolders).toBe(false)
     expect({ ...prefs.sort }).toEqual({ key: 'size', dir: 'desc' })
   })
 })
