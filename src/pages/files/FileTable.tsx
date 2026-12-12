@@ -2,7 +2,7 @@ import { createEffect, createSelector, createSignal, createUniqueId, onCleanup, 
 import type { Obj } from '~/api/types'
 import { t, type DictKey } from '~/i18n'
 import { fileKind, typeLabel } from '~/lib/filetype'
-import { formatDate, formatSize } from '~/lib/format'
+import { formatDate, formatShortDate, formatSize } from '~/lib/format'
 import { basename } from '~/lib/path'
 import { nextSort, type SortKey, type SortState } from '~/lib/sort'
 import { COL_MAX, COL_MIN, prefs, setPref, type Prefs } from '~/state/prefs'
@@ -23,6 +23,8 @@ const NAME_MIN = 120
 const WHERE_W = 220
 /** The phone's size column: a width set on a desktop (up to 480px) must not push the names off a phone. */
 const NARROW_SIZE_W = 84
+/** The phone's column when it shows a short date (`12-11 22:17`, `2025-12-11`) or the type instead of the size. */
+const NARROW_META_W = 96
 const LABEL: Record<SortKey, DictKey> = {
   name: 'col.name',
   size: 'col.size',
@@ -35,7 +37,8 @@ const label = (o: Obj) => typeLabel(o, (k) => t(k as DictKey))
 
 /**
  * Details view (spec §8.3): Synology columns, sortable and resizable headers, virtualized rows. A phone keeps only the
- * check box, the name and the size (spec §15).
+ * check box, the name and one more column (spec §15): the size, or whatever the list is sorted by (date or type), so the
+ * order can be seen.
  */
 export function FileTable(props: FileViewProps) {
   let root!: HTMLDivElement
@@ -53,9 +56,10 @@ export function FileTable(props: FileViewProps) {
   // keep their path below the searched folder instead).
   const where = () => (wide() ? props.where : undefined)
   const cols = (): Col[] =>
-    !wide() ? ['size'] : props.where ? ['size', 'type'] : prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified']
+    !wide() ? [narrowCol()] : props.where ? ['size', 'type'] : prefs.showCreated ? ['size', 'type', 'modified', 'created'] : ['size', 'type', 'modified']
   const [drag, setDrag] = createSignal<{ col: Col; w: number } | null>(null)
-  const width = (c: Col) => (!wide() ? NARROW_SIZE_W : drag()?.col === c ? drag()!.w : prefs.colWidths[c])
+  const width = (c: Col) =>
+    !wide() ? (c === 'size' ? NARROW_SIZE_W : NARROW_META_W) : drag()?.col === c ? drag()!.w : prefs.colWidths[c]
   const tracks = () => `${checkW()}px minmax(${NAME_MIN}px, 1fr) ${where() ? `${WHERE_W}px ` : ''}${cols().map((c) => `${width(c)}px`).join(' ')}`
   const minWidth = () => checkW() + NAME_MIN + (where() ? WHERE_W : 0) + cols().reduce((s, c) => s + width(c), 0)
 
@@ -96,6 +100,21 @@ export function FileTable(props: FileViewProps) {
   // Search hits stay in the server's order (selection.ts): their headers are plain labels, no arrow, no sorting.
   const sortState = () => (props.sort ? props.sort.state : prefs.sort)
   const setSort = (s: SortState) => (props.sort ? props.sort.set(s) : setPref('sort', s))
+  /** The phone's one column after the name: the sort key when that is a date or the type, else the size. Search hits
+   *  have no dates and no sorting, so they keep the size. */
+  const narrowCol = (): Col => {
+    const k = sortState().key
+    return props.where || !k || k === 'name' || k === 'size' ? 'size' : k // no key: the server's order
+  }
+  const narrowDate = () => {
+    const c = narrowCol()
+    return c === 'modified' || c === 'created' ? c : null
+  }
+  const narrowCell = (o: Obj) => {
+    const d = narrowDate()
+    if (d) return formatShortDate(o[d])
+    return narrowCol() === 'type' ? label(o) : o.is_dir ? '' : formatSize(o.size)
+  }
   const Head = (p: { by: SortKey; right?: boolean; col?: Col }) => {
     const dir = () => (!props.where && sortState().key === p.by ? sortState().dir : null)
     return (
@@ -140,8 +159,8 @@ export function FileTable(props: FileViewProps) {
           <span class="ft-hb plain">{t('search.where')}</span>
         </div>
       </Show>
-      <Head by="size" right col="size" />
-      <Show when={wide()}>
+      <Show when={wide()} fallback={<Head by={narrowCol()} right col={narrowCol()} />}>
+        <Head by="size" right col="size" />
         <Head by="type" col="type" />
         <Show when={!props.where}>
           <Head by="modified" col="modified" />
@@ -201,8 +220,15 @@ export function FileTable(props: FileViewProps) {
             </div>
           )}
         </Show>
-        <div class="ft-c m r" role="gridcell">{o().is_dir ? '' : formatSize(o().size)}</div>
-        <Show when={wide()}>
+        <Show
+          when={wide()}
+          fallback={
+            <div class="ft-c m r" role="gridcell" title={narrowDate() ? formatDate(o()[narrowDate()!]) : undefined}>
+              {narrowCell(o())}
+            </div>
+          }
+        >
+          <div class="ft-c m r" role="gridcell">{o().is_dir ? '' : formatSize(o().size)}</div>
           <div class="ft-c m" role="gridcell">{label(o())}</div>
           <Show when={!props.where}>
             <div class="ft-c m" role="gridcell">{formatDate(o().modified)}</div>

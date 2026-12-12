@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDate, formatPair, formatSize } from '~/lib/format'
+import { formatClock, formatDate, formatPair, formatShortDate, formatSize } from '~/lib/format'
 
 describe('format', () => {
   it('formatSize', () => {
@@ -15,6 +15,14 @@ describe('format', () => {
     expect(formatDate('2024-11-02T20:55:00+08:00')).toBe('2024-11-02 12:55')
     expect(formatDate('0001-01-01T00:00:00Z')).toBe('')
     expect(formatDate('garbage')).toBe('')
+  })
+
+  it('formatShortDate: month, day and time within the current year, the full date before it', () => {
+    const now = new Date('2026-12-12T04:00:00Z')
+    expect(formatShortDate('2026-12-11T22:17:00Z', now)).toBe('12-11 22:17')
+    expect(formatShortDate('2025-12-11T22:17:00Z', now)).toBe('2025-12-11')
+    expect(formatShortDate('0001-01-01T00:00:00Z', now)).toBe('')
+    expect(formatShortDate('garbage', now)).toBe('')
   })
   it('formatSize says a value that rounds up to 1024 of a unit in the next unit (T3 backlog)', () => {
     expect(formatSize(1048575)).toBe('1 MB') // 1023.999 KB

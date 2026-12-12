@@ -34,6 +34,7 @@ afterEach(() => {
   initViewport(undefined)
   setPref('showCreated', false)
   setPref('colWidths', defaultPrefs().colWidths)
+  setPref('sort', defaultPrefs().sort)
   vi.restoreAllMocks()
 })
 
@@ -76,5 +77,70 @@ describe('FileTable on a phone (spec §15: check box, name, size)', () => {
     mm.set(false)
     expect(heads()).toHaveLength(6)
     expect(grid().style.getPropertyValue('--ft-rh')).toBe('28px')
+  })
+})
+
+describe('FileTable on a phone: the column after the name follows the sort', () => {
+  const year = new Date().getFullYear()
+  const dated = (name: string, is_dir = false): Obj => ({
+    ...mk(name, is_dir),
+    modified: `${year}-03-04T05:06:00Z`,
+    created: '2023-01-02T03:04:00Z',
+  })
+  const cell = (name: string) => (screen.getByText(name).closest('[role="row"]') as HTMLElement).querySelectorAll('[role="gridcell"]')[2] as HTMLElement
+
+  it('sorted by modified date: the column is 修改日期 and shows a short date, the full one on hover', () => {
+    useNarrow()
+    setPref('sort', { key: 'modified', dir: 'desc' })
+    mount([dated('Extras', true), dated('poster.jpg')])
+    expect(heads()).toEqual(['', '名称', '修改日期'])
+    expect(grid().style.getPropertyValue('--ft-cols')).toBe('40px minmax(120px, 1fr) 96px')
+    expect(cells('poster.jpg')).toEqual(['', 'poster.jpg', '03-04 05:06'])
+    expect(cells('Extras')).toEqual(['', 'Extras', '03-04 05:06']) // folders have a date, unlike a size
+    expect(cell('poster.jpg').title).toBe(`${year}-03-04 05:06`)
+    expect(screen.getAllByRole('columnheader')[2]!.getAttribute('aria-sort')).toBe('descending')
+  })
+
+  it('sorted by created date, an earlier year shows the whole date', () => {
+    useNarrow()
+    setPref('sort', { key: 'created', dir: 'asc' })
+    mount([dated('poster.jpg')])
+    expect(heads()).toEqual(['', '名称', '创建日期'])
+    expect(cells('poster.jpg')).toEqual(['', 'poster.jpg', '2023-01-02'])
+  })
+
+  it('sorted by type, the column shows the type', () => {
+    useNarrow()
+    setPref('sort', { key: 'type', dir: 'asc' })
+    mount([dated('poster.jpg')])
+    expect(heads()).toEqual(['', '名称', '文件类型'])
+    expect(cell('poster.jpg').textContent).not.toBe('')
+    expect(cell('poster.jpg').title).toBe('')
+  })
+
+  it('tapping the header turns the direction of that same key, and sorting by size brings the size back', () => {
+    useNarrow()
+    setPref('sort', { key: 'modified', dir: 'asc' })
+    mount([dated('poster.jpg')])
+    fireEvent.click(screen.getByRole('button', { name: /修改日期/ }))
+    expect(heads()).toEqual(['', '名称', '修改日期'])
+    expect(screen.getAllByRole('columnheader')[2]!.getAttribute('aria-sort')).toBe('descending')
+    setPref('sort', { key: 'size', dir: 'asc' })
+    expect(heads()).toEqual(['', '名称', '大小'])
+    expect(cells('poster.jpg')).toEqual(['', 'poster.jpg', '2 KB'])
+  })
+
+  it('search hits keep the size whatever the sort, as they have no dates', () => {
+    useNarrow()
+    setPref('sort', { key: 'modified', dir: 'asc' })
+    mount([mk('sub/a.txt')], { of: () => '/x/sub', go: vi.fn() })
+    expect(heads()).toEqual(['', '名称', '大小'])
+  })
+
+  it('the desktop table keeps all its columns whatever the sort', () => {
+    useNarrow(false)
+    setPref('sort', { key: 'modified', dir: 'asc' })
+    mount([dated('poster.jpg')])
+    expect(heads()).toEqual(['', '名称', '大小', '文件类型', '修改日期', '创建日期'])
   })
 })
