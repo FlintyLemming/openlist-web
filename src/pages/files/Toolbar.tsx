@@ -126,7 +126,7 @@ export function Toolbar(props: { open: (o: Obj) => void }) {
     const hasSel = selectedObjs().length > 0
     const folderIds: ActionId[] = ['refresh', 'selectAll', 'paste', 'removeEmptyDirs']
     const items = hasSel
-      ? groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(sheetItem), viewItems({ dates: false }))
+      ? groups(main().map((m) => item(m.id)), MORE.filter(visible).map(item), SHEET_FOLDER.filter(visible).map(sheetItem), viewItems({ dates: false, rows: false }))
       : groups(viewItems({ dates: false, rows: false }), folderIds.filter((id) => visible(id) && isLive(id)).map(sheetItem))
     openSheet(items, t('tool.more'), e.currentTarget as HTMLElement)
   }

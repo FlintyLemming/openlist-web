@@ -125,6 +125,9 @@
   padding-right: 0;
   cursor: pointer;
 }
+.ft-row .ft-ck {
+  align-self: stretch;
+}
 .ft-nm { display: flex; align-items: center; gap: 8px; }
 .ft-nm a, .fg-name {
   min-width: 0;
@@ -245,7 +248,7 @@
 .pager { display: flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .pager .icon-btn { width: 22px; height: 22px; }
 @media (max-width: 767.98px) {
-  .ft-head, .fg-bar { height: 36px; }
+  .ft-head, .fg-bar { height: 32px; }
   /* A phone's list: the names read at 14px, the details beside them stay 13px. */
   .ft-nm a, .fg-name { font-size: 14px; }
   .fg-tile { padding: 6px 4px 4px; }

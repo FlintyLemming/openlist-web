@@ -15,10 +15,10 @@ import { createViewEvents, observeNearEnd, type FileViewProps } from './view'
 
 type Col = keyof Prefs['colWidths']
 const HEAD_H = 28
-const NARROW_HEAD_H = 36
+const NARROW_HEAD_H = 32
 const CHECK_W = 32
 const NARROW_CHECK_W = 40
-const NARROW_ROW_MIN = 44
+const NARROW_ROW_MIN = 36
 const NAME_MIN = 120
 const WHERE_W = 220
 /** The phone's size column: a width set on a desktop (up to 480px) must not push the names off a phone. */

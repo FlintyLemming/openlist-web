@@ -39,13 +39,13 @@ afterEach(() => {
 })
 
 describe('FileTable on a phone (spec §15: check box, name, size)', () => {
-  it('keeps the check box (40px), the name and a fixed-width size column, and floors row height to 44px', () => {
+  it('keeps the check box (40px), the name and a fixed-width size column, and floors row height to 36px', () => {
     useNarrow()
     mount([mk('Extras', true), mk('poster.jpg')])
     expect(heads()).toEqual(['', '名称', '大小'])
     expect(grid().style.getPropertyValue('--ft-cols')).toBe('40px minmax(120px, 1fr) 84px')
     expect(grid().style.getPropertyValue('--ft-min')).toBe('244px')
-    expect(grid().style.getPropertyValue('--ft-rh')).toBe('44px')
+    expect(grid().style.getPropertyValue('--ft-rh')).toBe('36px')
     expect(cells('poster.jpg')).toEqual(['', 'poster.jpg', '2 KB'])
     expect(cells('Extras')).toEqual(['', 'Extras', ''])
     expect(document.querySelector('.ft-rs')).toBeNull() // no column resizing
@@ -73,7 +73,7 @@ describe('FileTable on a phone (spec §15: check box, name, size)', () => {
     expect(grid().style.getPropertyValue('--ft-rh')).toBe('28px')
     mm.set(true)
     expect(heads()).toEqual(['', '名称', '大小'])
-    expect(grid().style.getPropertyValue('--ft-rh')).toBe('44px')
+    expect(grid().style.getPropertyValue('--ft-rh')).toBe('36px')
     mm.set(false)
     expect(heads()).toHaveLength(6)
     expect(grid().style.getPropertyValue('--ft-rh')).toBe('28px')
