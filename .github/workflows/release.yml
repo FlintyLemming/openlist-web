@@ -27,6 +27,9 @@ jobs:
   release:
     name: Build, Verify, and Release
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
 
     steps:
       - name: Checkout repository
@@ -195,3 +198,121 @@ jobs:
             release-assets/openlist-web-dist.tar.gz
             release-assets/openlist-web-dist.zip
             release-assets/SHA256SUMS.txt
+
+  deploy:
+    name: Deploy (${{ matrix.env }})
+    needs: release
+    if: >-
+      success() &&
+      !(github.event_name == 'workflow_dispatch' && inputs.dry_run) &&
+      needs.release.outputs.prerelease != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-${{ matrix.env }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        env:
+          - hf-linux
+          - ovh-ks2
+    environment: ${{ matrix.env }}
+
+    steps:
+      - name: Checkout deploy script
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          sparse-checkout: |
+            scripts/deploy.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Deploy release via SSH
+        env:
+          RELEASE_TAG: ${{ needs.release.outputs.tag }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT || vars.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS || vars.SSH_KNOWN_HOSTS }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR || vars.DEPLOY_DIR }}
+          DEPLOY_CONTAINER: ${{ secrets.DEPLOY_CONTAINER || vars.DEPLOY_CONTAINER }}
+        run: |
+          set -euo pipefail
+
+          SSH_HOST="$(printf '%s' "$SSH_HOST" | tr -d ' \t\r\n')"
+          SSH_PORT="$(printf '%s' "$SSH_PORT" | tr -d ' \t\r\n')"
+          SSH_USER="$(printf '%s' "$SSH_USER" | tr -d ' \t\r\n')"
+          DEPLOY_DIR="$(printf '%s' "$DEPLOY_DIR" | tr -d '\r\n')"
+          DEPLOY_CONTAINER="$(printf '%s' "$DEPLOY_CONTAINER" | tr -d '\r\n')"
+
+          for var_name in SSH_HOST SSH_USER SSH_PRIVATE_KEY DEPLOY_DIR; do
+            if [[ -z "${!var_name}" ]]; then
+              echo "::error::Missing required environment secret/variable: ${var_name}"
+              exit 1
+            fi
+          done
+
+          echo "::add-mask::${SSH_HOST}"
+          echo "::add-mask::${SSH_USER}"
+          echo "::add-mask::${DEPLOY_DIR}"
+          if [[ -n "$DEPLOY_CONTAINER" ]]; then
+            echo "::add-mask::${DEPLOY_CONTAINER}"
+          fi
+
+          SSH_PORT="${SSH_PORT:-22}"
+          if [[ ! "$SSH_PORT" =~ ^[0-9]+$ ]]; then
+            echo "::error::SSH_PORT must be a numeric port."
+            exit 1
+          fi
+
+          SSH_TMP_DIR="$(mktemp -d)"
+          trap 'rm -rf "$SSH_TMP_DIR"' EXIT
+
+          SSH_KEY_FILE="${SSH_TMP_DIR}/id_deploy"
+          KNOWN_HOSTS_FILE="${SSH_TMP_DIR}/known_hosts"
+
+          printf '%s' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$SSH_KEY_FILE"
+          if [[ "$(tail -c 1 "$SSH_KEY_FILE" | wc -l)" -ne 1 ]]; then
+            printf '\n' >> "$SSH_KEY_FILE"
+          fi
+          chmod 600 "$SSH_KEY_FILE"
+
+          SSH_OPTS=(
+            -i "$SSH_KEY_FILE"
+            -p "$SSH_PORT"
+            -o BatchMode=yes
+            -o IdentitiesOnly=yes
+            -o ConnectTimeout=20
+            -o ServerAliveInterval=15
+            -o ServerAliveCountMax=3
+            -o UserKnownHostsFile="$KNOWN_HOSTS_FILE"
+          )
+
+          if [[ -n "$SSH_KNOWN_HOSTS" ]]; then
+            printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$KNOWN_HOSTS_FILE"
+            chmod 600 "$KNOWN_HOSTS_FILE"
+            SSH_OPTS+=(-o StrictHostKeyChecking=yes)
+          else
+            : > "$KNOWN_HOSTS_FILE"
+            chmod 600 "$KNOWN_HOSTS_FILE"
+            SSH_OPTS+=(-o StrictHostKeyChecking=accept-new)
+          fi
+
+          REMOTE_ARGS=(
+            --dir "$DEPLOY_DIR"
+            --version "$RELEASE_TAG"
+            --repo "$GITHUB_REPOSITORY"
+            --yes
+          )
+          if [[ -n "$DEPLOY_CONTAINER" ]]; then
+            REMOTE_ARGS+=(--container "$DEPLOY_CONTAINER")
+          fi
+
+          QUOTED_ARGS="$(python3 -c 'import shlex, sys; print(shlex.join(sys.argv[1:]))' "${REMOTE_ARGS[@]}")"
+          REMOTE_CMD="sudo -n bash -s -- ${QUOTED_ARGS}"
+
+          echo "Deploying ${RELEASE_TAG} to ${{ matrix.env }}..."
+          ssh -T "${SSH_OPTS[@]}" -- "${SSH_USER}@${SSH_HOST}" "$REMOTE_CMD" < scripts/deploy.sh

@@ -5,7 +5,7 @@
 1. 前提：工作区干净，且本地和远程都没有未合并到 main 的分支（`git branch -a --no-merged main` 为空）。
 2. 版本号按语义化版本：上个标签以来有 `feat` 时升次版本号（如 0.4.0 → 0.5.0），只有修复时升修订号（如 0.3.0 → 0.3.1）。
 3. 只改 `package.json` 的 `version`，提交 `chore(release): vX.Y.Z`，打轻量标签 `vX.Y.Z`，先推 main 再推标签。
-4. 推标签会触发 `.github/workflows/release.yml`：校验标签与 `package.json` 版本一致，依次运行 `pnpm install --frozen-lockfile`、类型检查、测试和构建，然后打包并发布 GitHub Release。用 `gh run watch <run-id> --exit-status` 等待它完成。
+4. 推标签会触发 `.github/workflows/release.yml`：校验标签与 `package.json` 版本一致，依次运行 `pnpm install --frozen-lockfile`、类型检查、测试和构建，打包并发布 GitHub Release；正式版发布后自动并行部署到 `hf-linux` 与 `ovh-ks2`。用 `gh run watch <run-id> --exit-status` 等待它完成。
 5. 工作流自动生成的发布说明是用英文提交标题拼出来的，发布后必须按下文格式用中文重写，再用 `gh release edit vX.Y.Z --notes-file <文件>` 替换。
 
 ## 发布说明格式
