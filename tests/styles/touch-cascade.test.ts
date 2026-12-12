@@ -62,3 +62,36 @@ describe('the status-bar pager on a coarse pointer', () => {
       expect(box('other')).toEqual({ width: '40px', height: '40px', minWidth: '40px' })
     })
 })
+
+describe('the file page address row and toolbar on a phone', () => {
+  const BARS = `
+    <div class="fp">
+      <div class="bar1">
+        <button class="btn nb" id="menu"></button><button class="btn nb" id="up"></button>
+        <div class="path" id="path"><button class="path-tap">downloads</button></div>
+        <div class="search" id="search"><input placeholder="搜索"></div>
+      </div>
+      <div class="fp-tools"><div class="bar2">
+        <button class="btn primary" id="upload">上传</button><button class="btn" id="new">新增</button>
+        <span class="sp"></span><button class="btn icon-btn" id="more"></button>
+      </div></div>
+    </div>`
+  const ids = ['menu', 'up', 'path', 'search', 'upload', 'new', 'more']
+  const style = (id: string) => getComputedStyle(document.getElementById(id)!)
+
+  it('gives every control the same 40px height', () => {
+    load(phone, BARS)
+    expect(ids.map((id) => style(id).height)).toEqual(ids.map(() => '40px'))
+  })
+
+  it('gives the address and the text buttons one 14px label size, while the search field keeps 16px against iOS zoom', () => {
+    load(phone, BARS)
+    expect(['path', 'upload', 'new'].map((id) => style(id).fontSize)).toEqual(['14px', '14px', '14px'])
+    expect(getComputedStyle(document.querySelector('#search input')!).fontSize).toBe('16px')
+  })
+
+  it('leaves a tablet toolbar as it was', () => {
+    load(tablet, BARS)
+    expect(style('upload').height).toBe('36px')
+  })
+})

@@ -44,6 +44,17 @@ export function formatDate(iso: string): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+/**
+ * A phone's narrow date column: `MM-DD HH:mm` within the current year, `YYYY-MM-DD` before it (local time); '' for
+ * invalid dates and the zero date. `now` is for tests.
+ */
+export function formatShortDate(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime()) || d.getFullYear() <= 1) return ''
+  if (d.getFullYear() !== now.getFullYear()) return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
 export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds || 0))
   const h = Math.floor(s / 3600)
