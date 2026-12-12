@@ -15,7 +15,7 @@ describe('phone layouts of the pages (mobile audit)', () => {
   it('the share page puts its toolbar (only ⋯ on a phone) at the address row’s end, which leaves it room', () => {
     const css = phone('share.css')
     expect(css.get('.shp-tools')).toMatch(/position: absolute;.*top: 0;.*right: 0;.*height: var\(--h-addr\);/)
-    expect(css.get('.fp:has(> .shp-tools) > .bar1')).toMatch(/padding-right: 54px;/) // 8px + a finger's 40px ⋯ + a gap
+    expect(css.get('.fp:has(> .shp-tools) > .bar1')).toMatch(/padding-right: 50px;/) // 8px + a finger's 36px ⋯ + a gap
   })
 
   it('a manage toolbar’s 刷新 keeps only its icon, and a heading the menu above repeats goes to screen readers only', () => {

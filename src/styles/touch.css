@@ -73,6 +73,7 @@
 }
 .selbar .btn {
   height: 36px; /* touched, not clicked */
+  font-size: 14px;
 }
 /* As specific as files.css's hover-only rule (rows and tiles neither selected nor hovered), so it wins on screens that hover. */
 .ft.selecting .ft-row:not(.sel) .ck,
@@ -117,11 +118,18 @@
   .ck:indeterminate {
     background-size: 18px 18px;
   }
-  .icon-btn,
-  .bar1 .nb {
+  .icon-btn {
     width: 40px;
     min-width: 40px;
     height: 40px;
+  }
+  /* Toolbar and bar icon buttons match their 36px neighbours (.path, .search, .btn) inside 44px / 42px bars. */
+  .bar1 .nb,
+  .bar2 .icon-btn,
+  .selbar .icon-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
   }
   /* The pager keeps its size inside the 28px status bar; its hit area grows instead. */
   .pager .icon-btn {
@@ -147,6 +155,12 @@
   }
   .seg-icon {
     width: 40px;
+  }
+  .bar2 .seg-item {
+    height: 34px; /* + 2px .seg border = 36px */
+  }
+  .bar2 .seg-icon {
+    width: 36px;
   }
   .menu-item:not(.menu-info) {
     height: 40px;

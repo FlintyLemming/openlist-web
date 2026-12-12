@@ -63,35 +63,60 @@ describe('the status-bar pager on a coarse pointer', () => {
     })
 })
 
-describe('the file page address row and toolbar on a phone', () => {
+describe('the file page address row and toolbar on touch screens', () => {
   const BARS = `
-    <div class="fp">
-      <div class="bar1">
-        <button class="btn nb" id="menu"></button><button class="btn nb" id="up"></button>
-        <div class="path" id="path"><button class="path-tap">downloads</button></div>
-        <div class="search" id="search"><input placeholder="搜索"></div>
+    <div class="fp" id="fp">
+      <div class="bar1" id="bar1">
+        <button class="btn icon-btn nb" id="menu"></button><button class="btn icon-btn nb" id="up"></button>
+        <div class="path" id="path"><button class="path-tap" id="pathtap">downloads</button><input class="input path-input" id="pathin"></div>
+        <div class="search" id="search"><input placeholder="搜索"><button class="search-opt" id="sopt">在目录中搜索</button></div>
       </div>
-      <div class="fp-tools"><div class="bar2">
+      <div class="fp-tools" id="tools"><div class="bar2">
         <button class="btn primary" id="upload">上传</button><button class="btn" id="new">新增</button>
-        <span class="sp"></span><button class="btn icon-btn" id="more"></button>
+        <span class="sp"></span>
+        <div class="seg" id="seg"><button class="seg-item seg-icon" id="segicon"></button></div>
+        <button class="btn icon-btn" id="more"></button>
       </div></div>
+      <div class="selbar"><button class="btn" id="selbtn">全选</button><button class="btn icon-btn ghost" id="selclose"></button></div>
+      <div class="drawer"><div class="ti" id="dti">全部文件</div></div>
     </div>`
   const ids = ['menu', 'up', 'path', 'search', 'upload', 'new', 'more']
   const style = (id: string) => getComputedStyle(document.getElementById(id)!)
 
-  it('gives every control the same 40px height', () => {
+  it('gives every phone control a compact 36px height inside 44px/42px bars and prevents path-input overflow', () => {
     load(phone, BARS)
-    expect(ids.map((id) => style(id).height)).toEqual(ids.map(() => '40px'))
+    expect(ids.map((id) => style(id).height)).toEqual(ids.map(() => '36px'))
+    for (const id of ['menu', 'up', 'more', 'selclose']) {
+      expect({ w: style(id).width, h: style(id).height, minW: style(id).minWidth }, id).toEqual({ w: '36px', h: '36px', minW: '36px' })
+    }
+    expect(style('fp').getPropertyValue('--h-addr').trim()).toBe('44px')
+    expect(style('fp').getPropertyValue('--h-tool').trim()).toBe('42px')
+    expect(style('pathin').minHeight).toBe('0px')
+    expect(style('pathin').height).toBe('100%')
   })
 
-  it('gives the address and the text buttons one 14px label size, while the search field keeps 16px against iOS zoom', () => {
+  it('unifies mobile control labels at 14px while keeping 16px on typed inputs against iOS zoom', () => {
     load(phone, BARS)
-    expect(['path', 'upload', 'new'].map((id) => style(id).fontSize)).toEqual(['14px', '14px', '14px'])
+    expect(['path', 'pathtap', 'upload', 'new', 'selbtn', 'dti', 'sopt'].map((id) => style(id).fontSize)).toEqual([
+      '14px', '14px', '14px', '14px', '14px', '14px', '14px',
+    ])
     expect(getComputedStyle(document.querySelector('#search input')!).fontSize).toBe('16px')
+    expect(style('pathin').fontSize).toBe('16px')
   })
 
-  it('leaves a tablet toolbar as it was', () => {
+  it('unifies coarse-pointer tablet address row and toolbar controls (including view seg) at 36px', () => {
     load(tablet, BARS)
-    expect(style('upload').height).toBe('36px')
+    expect(ids.map((id) => style(id).height)).toEqual(ids.map(() => '36px'))
+    for (const id of ['menu', 'up', 'more']) {
+      expect({ w: style(id).width, h: style(id).height, minW: style(id).minWidth }, id).toEqual({ w: '36px', h: '36px', minW: '36px' })
+    }
+    expect(style('segicon').height).toBe('34px') // + 2px .seg border = 36px
+    expect(style('segicon').width).toBe('36px')
+  })
+
+  it('leaves desktop controls at 28px and 13px', () => {
+    load(desktop, BARS)
+    for (const id of ids) expect(style(id).height, id).toMatch(/^(var\(--h-ctl\)|28px)$/)
+    expect(['path', 'upload', 'new'].map((id) => style(id).fontSize)).toEqual(['13px', '13px', '13px'])
   })
 })

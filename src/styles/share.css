@@ -193,7 +193,7 @@
     position: relative;
   }
   .fp:has(> .shp-tools) > .bar1 {
-    padding-right: 54px; /* the toolbar's 8px padding and a finger's 40px ⋯, and a gap */
+    padding-right: 50px; /* the toolbar's 8px padding and a finger's 36px ⋯, and a gap */
     border-bottom: 1px solid var(--line2);
   }
   /* The share's name keeps a little more room beside 主题, 语言 and 登录 (320px, in English). */

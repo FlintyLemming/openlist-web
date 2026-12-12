@@ -59,8 +59,8 @@ describe('transfer, auth, and share CSS cascade', () => {
 
     const add = getComputedStyle(document.getElementById('add')!)
     const more = getComputedStyle(document.getElementById('more')!)
-    expect(add.height).toBe('40px')
-    expect(more.height).toBe('40px')
+    expect(add.height).toBe('36px')
+    expect(more.height).toBe('36px')
     expect(more.marginLeft).toBe('auto')
 
     expect(getComputedStyle(document.getElementById('row')!).cursor).toBe('pointer')
