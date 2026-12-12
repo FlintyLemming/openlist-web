@@ -262,4 +262,25 @@
     height: 40px;
     margin-top: -20px;
   }
+
+  /* The file page's address row and toolbar (also a share's): every control a finger's 40px, like ≡, ↑ and ⋯, and one
+     14px label size. The search field keeps its 16px for typing (no iOS zoom); only its placeholder matches the rest.
+     The two rows leave 4px around the controls instead of 1-2px. */
+  .fp {
+    --h-addr: 48px;
+    --h-tool: 48px;
+  }
+  .fp .bar1 .path,
+  .fp .bar1 .search,
+  .fp-tools .bar2 > .btn:not(.icon-btn) {
+    height: 40px;
+    min-height: 40px;
+  }
+  .fp .bar1 .path,
+  .fp-tools .bar2 > .btn {
+    font-size: 14px;
+  }
+  .fp .bar1 .search input::placeholder {
+    font-size: 14px;
+  }
 }
