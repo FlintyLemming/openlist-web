@@ -109,23 +109,23 @@ describe('Viewer keys', () => {
 
 describe('Viewer views', () => {
   it('fills the custom preview template, and offers a choice when there are several', async () => {
-    settings.map.iframe_previews = '{"docx":{"Microsoft":"https://v/?src=$e_url","Google":"https://g/?u=$e_url&n=$name"}}'
-    show('/a/r x.docx')
-    const raw = encodeURIComponent('http://h/p/a/r%20x.docx?sign=sg')
+    settings.map.iframe_previews = '{"doc":{"Microsoft":"https://v/?src=$e_url","Google":"https://g/?u=$e_url&n=$name"}}'
+    show('/a/r x.doc')
+    const raw = encodeURIComponent('http://h/p/a/r%20x.doc?sign=sg')
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`https://v/?src=${raw}`))
     const pick = screen.getByRole('combobox', { name: '预览方式' }) as HTMLSelectElement
     expect([...pick.options].map((x) => x.text)).toEqual(['用 Microsoft 预览', '用 Google 预览'])
     fireEvent.change(pick, { target: { value: '1' } })
-    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`https://g/?u=${raw}&n=r%20x.docx`))
+    await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe(`https://g/?u=${raw}&n=r%20x.doc`))
   })
 
   it('offers the built-in view next to a custom preview, and no choice for a single custom preview', async () => {
-    settings.map.iframe_previews = '{"pdf":{"PDF.js":"https://p/?f=$e_url"},"docx":{"Microsoft":"https://v/?src=$e_url"}}'
+    settings.map.iframe_previews = '{"pdf":{"PDF.js":"https://p/?f=$e_url"},"doc":{"Microsoft":"https://v/?src=$e_url"}}'
     show('/a/b.pdf')
     const pick = (await screen.findByRole('combobox', { name: '预览方式' })) as HTMLSelectElement
     expect([...pick.options].map((x) => x.text)).toEqual(['内置预览', '用 PDF.js 预览'])
     cleanup()
-    show('/a/r.docx')
+    show('/a/r.doc')
     await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toContain('https://v/?src='))
     expect(screen.queryByRole('combobox')).toBeNull()
   })
