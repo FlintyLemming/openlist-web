@@ -12,6 +12,7 @@ vi.mock('~/ui/Dialog', async (orig) => ({ ...(await orig<object>()), confirmDial
 vi.mock('~/state/session', async (orig) => ({ ...(await orig<object>()), me: () => ({ base_path: '/u' }), token: () => 'tok' }))
 
 import { fetchBytes, HttpError, type ViewCtx } from '~/pages/viewer/context'
+import { HtmlView, pageUrl } from '~/pages/viewer/HtmlView'
 import { ImageView } from '~/pages/viewer/ImageView'
 import { PDF_WAIT_MS, PdfView } from '~/pages/viewer/PdfView'
 import { TextView } from '~/pages/viewer/TextView'
@@ -167,7 +168,44 @@ describe('TextView', () => {
   })
 })
 
+describe('HtmlView', () => {
+  it('renders the page in a sandbox of its own origin, with the source a click away even when read-only', async () => {
+    const { ctx, tools } = ctxOf({ path: '/a/p.html', data: data('p.html'), read: async () => bytes('<h1>hi</h1>'), writable: false })
+    render(() => <HtmlView ctx={ctx} />)
+    await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
+    const frame = document.querySelector('iframe')!
+    expect(frame.getAttribute('src')).toBe(pageUrl('<h1>hi</h1>'))
+    expect(frame.hasAttribute('srcdoc')).toBe(false) // it would tell the page our address, password and all
+    const allowed = frame.getAttribute('sandbox')!.split(' ')
+    expect(allowed).toContain('allow-scripts')
+    expect(allowed).not.toContain('allow-same-origin') // together with scripts it would hand the page our token
+    expect(allowed.some((a) => a.startsWith('allow-top-navigation'))).toBe(false)
+    fireEvent.click(tools.querySelector('button[aria-label="源码"]')!)
+    expect(document.querySelector('iframe')).toBeNull()
+    const area = document.querySelector('textarea')!
+    expect([area.value, area.readOnly]).toEqual(['<h1>hi</h1>', true])
+    fireEvent.click(tools.querySelector('button[aria-label="预览"]')!)
+    expect(document.querySelector('iframe')).toBeTruthy()
+  })
+
+  it('shows edits in the rendering', async () => {
+    const { ctx, tools } = ctxOf({ path: '/a/p.html', data: data('p.html'), read: async () => bytes('<p>1</p>') })
+    render(() => <HtmlView ctx={ctx} />)
+    await waitFor(() => expect(document.querySelector('iframe')).toBeTruthy())
+    fireEvent.click(tools.querySelector('button[aria-label="源码"]')!)
+    fireEvent.input(document.querySelector('textarea')!, { target: { value: '<p>2</p>' } })
+    fireEvent.click(tools.querySelector('button[aria-label="预览"]')!)
+    expect(document.querySelector('iframe')!.getAttribute('src')).toBe(pageUrl('<p>2</p>'))
+  })
+
+  it('makes a UTF-8 address of any text', () => {
+    expect(pageUrl('<a href="#x">中</a>\ud800')).toBe('data:text/html;charset=utf-8,%EF%BB%BF%3Ca%20href%3D%22%23x%22%3E%E4%B8%AD%3C%2Fa%3E%EF%BF%BD')
+  })
+})
+
 describe('PdfView', () => {
+  const noCors = () => vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+
   it('shows the bytes as a PDF and gives the object URL back when it closes', async () => {
     const create = vi.fn((_: Blob) => 'blob:pdf')
     const revoke = vi.fn()
@@ -227,8 +265,27 @@ describe('PdfView', () => {
     }
   })
 
-  it('falls back to the storage link when /p refuses, and offers a download when nothing shows within 8 seconds', async () => {
+  it('reads the PDF from the storage itself when /p refuses, sending nothing of ours along', async () => {
+    const create = vi.fn((_: Blob) => 'blob:direct')
+    const had = URL.createObjectURL
+    URL.createObjectURL = create
+    try {
+      const f = vi.fn(async (..._: unknown[]) => ({ ok: true, arrayBuffer: async () => bytes('%PDF') }))
+      vi.stubGlobal('fetch', f)
+      const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
+      render(() => <PdfView ctx={ctx} />)
+      await waitFor(() => expect(document.querySelector('iframe')?.getAttribute('src')).toBe('blob:direct'))
+      expect(f.mock.calls[0]![0]).toBe('http://h/d/b.pdf')
+      expect(f.mock.calls[0]![1]).toMatchObject({ credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' })
+      expect(f.mock.calls[0]![1]).not.toHaveProperty('headers')
+    } finally {
+      URL.createObjectURL = had
+    }
+  })
+
+  it('frames the storage link when /p refuses and the link cannot be read, and offers a download when nothing shows within 8 seconds', async () => {
     vi.useFakeTimers()
+    noCors()
     const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
     render(() => <PdfView ctx={ctx} />)
     await vi.advanceTimersByTimeAsync(10)
@@ -241,6 +298,7 @@ describe('PdfView', () => {
 
   it('frames only a web page from the storage: any other kind of link offers the download at once (F30)', async () => {
     vi.useFakeTimers()
+    noCors()
     for (const raw of ['javascript:parent.alert(document.domain)', '\u0001javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,<b>x</b>']) {
       const { ctx } = ctxOf({ path: '/a/b.pdf', data: { ...data('b.pdf'), raw_url: raw }, read: async () => Promise.reject(new HttpError(403)) })
       const { unmount } = render(() => <PdfView ctx={ctx} />)
@@ -257,6 +315,7 @@ describe('PdfView', () => {
 
   it('keeps the storage link once it has loaded', async () => {
     vi.useFakeTimers()
+    noCors()
     const { ctx } = ctxOf({ path: '/a/b.pdf', data: data('b.pdf'), read: async () => Promise.reject(new HttpError(403)) })
     render(() => <PdfView ctx={ctx} />)
     await vi.advanceTimersByTimeAsync(10)

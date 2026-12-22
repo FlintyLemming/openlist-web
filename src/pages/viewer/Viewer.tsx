@@ -29,6 +29,8 @@ const VideoView = lazy(() => import('./VideoView').then((m) => ({ default: m.Vid
 const AliyunVideoView = lazy(() => import('./AliyunVideoView').then((m) => ({ default: m.AliyunVideoView })))
 const AudioView = lazy(() => import('./AudioView').then((m) => ({ default: m.AudioView })))
 const PdfView = lazy(() => import('./PdfView').then((m) => ({ default: m.PdfView })))
+const HtmlView = lazy(() => import('./HtmlView').then((m) => ({ default: m.HtmlView })))
+const OfficeView = lazy(() => import('./office/OfficeView').then((m) => ({ default: m.OfficeView })))
 const ArchiveView = lazy(() => import('./archive/ArchiveView').then((m) => ({ default: m.ArchiveView })))
 const IframeView = lazy(() => import('./IframeView').then((m) => ({ default: m.IframeView })))
 const Unsupported = lazy(() => import('./Unsupported').then((m) => ({ default: m.Unsupported })))
@@ -319,6 +321,12 @@ export function Viewer(props: ViewerProps) {
                       </Match>
                       <Match when={kind() === 'markdown'}>
                         <MarkdownView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'html'}>
+                        <HtmlView ctx={ctx} />
+                      </Match>
+                      <Match when={kind() === 'office'}>
+                        <OfficeView ctx={ctx} />
                       </Match>
                       <Match when={kind() === 'pdf'}>
                         <PdfView ctx={ctx} />

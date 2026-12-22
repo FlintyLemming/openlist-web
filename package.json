@@ -12,11 +12,14 @@
   "type": "module",
   "packageManager": "pnpm@12.26.0",
   "dependencies": {
+    "@aiden0z/pptx-renderer": "^1.4.0",
+    "docx-preview": "^0.4.1",
     "dompurify": "^3.5.0",
     "hls.js": "^1.7.4",
     "marked": "^18.3.0",
     "mpegts.js": "^1.8.2",
-    "solid-js": "^1.9.20"
+    "solid-js": "^1.9.20",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@solidjs/testing-library": "^0.8.10",

@@ -24,9 +24,10 @@ const discard = () => confirmDialog({ title: t('viewer.unsaved_title'), message:
 /**
  * Text in a monospace editor (spec §9.2): read as UTF-8, or GB18030 when that fails, or the encoding picked in the top
  * bar; editable with the write permission and saved with Ctrl/⌘+S. Unsaved edits are guarded against leaving.
- * With `render` the text is first shown rendered (Markdown) and 编辑 switches to the editor.
+ * With `render` the text is first shown rendered (Markdown) and 编辑 switches to the editor. `page`: the rendering is a
+ * whole page that fills the panel, and its source can be seen without the write permission too (HTML).
  */
-export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.Element }) {
+export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.Element; page?: boolean }) {
   const ctx = props.ctx
   let area: HTMLTextAreaElement | undefined
   let bytes = new ArrayBuffer(0)
@@ -153,10 +154,10 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
       {/* Never an empty editor that looks like an empty file (controller ruling). */}
       <Show when={status() !== 'failed'} fallback={<Failed title={t('viewer.read_failed')} download={ctx.download} />}>
         <Tools at={ctx.tools}>
-          <Show when={props.render && (ctx.writable() || editing())}>
+          <Show when={props.render && (props.page || ctx.writable() || editing())}>
             <ToolButton
-              icon={editing() ? 'list' : 'edit'}
-              label={editing() ? t('viewer.preview') : t('viewer.edit')}
+              icon={editing() ? (props.page ? 'eye' : 'list') : props.page ? 'code' : 'edit'}
+              label={editing() ? t('viewer.preview') : t(props.page ? 'viewer.source' : 'viewer.edit')}
               text
               onClick={() => setEditing(!editing())}
             />
@@ -186,7 +187,9 @@ export function TextView(props: { ctx: ViewCtx; render?: (text: string) => JSX.E
               onInput={(e) => setText(e.currentTarget.value)}
             />
             <Show when={props.render && !editing()}>
-              <div class="vw-doc">{props.render!(text())}</div>
+              <Show when={!props.page} fallback={props.render!(text())}>
+                <div class="vw-doc">{props.render!(text())}</div>
+              </Show>
             </Show>
           </Show>
         </div>

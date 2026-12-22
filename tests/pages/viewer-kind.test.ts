@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Obj } from '~/api/types'
-import { frameUrl, neighbor, openKind, parseIframePreviews, viewKindOf } from '~/pages/viewer/kind'
+import { frameUrl, neighbor, officeKind, openKind, parseIframePreviews, viewKindOf } from '~/pages/viewer/kind'
 
 const o = (name: string, type: number): Obj => ({ name, size: 1, is_dir: false, modified: '', created: '', sign: '', thumb: '', type })
 const dirObj = (name: string): Obj => ({ ...o(name, 1), is_dir: true })
@@ -50,10 +50,17 @@ describe('viewKindOf', () => {
     expect(viewKindOf(o('README.md', 4), [])).toBe('markdown')
     expect(viewKindOf(o('notes.MARKDOWN', 0), [])).toBe('markdown')
     expect(viewKindOf(o('tvshow.nfo', 0), [])).toBe('text')
-    expect(viewKindOf(o('page.html', 0), [])).toBe('text')
+    expect(viewKindOf(o('page.html', 4), [])).toBe('html')
+    expect(viewKindOf(o('page.HTM', 0), [])).toBe('html')
     expect(viewKindOf(o('a.pdf', 0), [])).toBe('pdf')
-    expect(viewKindOf(o('a.docx', 0), ifr)).toBe('iframe')
+    expect(viewKindOf(o('a.doc', 0), ifr)).toBe('iframe')
     expect(viewKindOf(o('a.bin', 0), [])).toBe('none')
+  })
+
+  it('shows the newer Office files itself and leaves the older ones to a custom preview', () => {
+    for (const n of ['a.DOCX', 'a.xlsx', 'a.xlsm', 'a.xls', 'a.pptx']) expect(viewKindOf(o(n, 0), ifr)).toBe('office')
+    expect(['a.docx', 'a.xls', 'a.pptx', 'a.doc', 'a.ppt', 'constructor', 'a.constructor'].map(officeKind)).toEqual(['word', 'sheet', 'slides', null, null, null, null])
+    expect(viewKindOf(o('a.ppt', 0), [])).toBe('none')
   })
 
   it('prefers the built-in view when a custom preview also matches', () => {

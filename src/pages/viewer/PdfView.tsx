@@ -3,7 +3,8 @@ import { t } from '~/i18n'
 import { formatSize } from '~/lib/format'
 import { Button } from '~/ui/Button'
 import { Spinner } from '~/ui/Feedback'
-import { HttpError, type ViewCtx } from './context'
+import type { ViewCtx } from './context'
+import { bytesOrDirect, DirectBlocked } from './direct'
 import { webPage } from './kind'
 import { Failed, Notice } from './parts'
 
@@ -15,8 +16,9 @@ export const BIG_ARCHIVE_PDF = 24 * 1024 * 1024
 /**
  * A PDF in the browser's own reader (spec §9.2). OpenList sends every file as an attachment, which a frame would
  * download instead of showing, so the bytes come through `/p` and are framed as a PDF blob. When the proxy refuses
- * (403: storages that only hand out direct links), the storage's link is framed instead; if nothing has loaded after
- * 8 seconds the storage is taken not to support online preview and a download is offered. Any other failure (a 5xx,
+ * (403: storages that only hand out direct links), they come from the storage's link; a storage that does not let pages
+ * read it has the link framed instead, and if nothing has loaded after 8 seconds the storage is taken not to support
+ * online preview and a download is offered. Any other failure (a 5xx,
  * the network) is said as such, with a retry: the storage link would only download the file.
  */
 export function PdfView(props: { ctx: ViewCtx }) {
@@ -39,7 +41,7 @@ export function PdfView(props: { ctx: ViewCtx }) {
         if (url) URL.revokeObjectURL(url)
       })
       setFailed(false)
-      ctx.bytes(ctrl.signal).then(
+      bytesOrDirect(ctx, ctrl.signal).then(
         (b) => {
           if (ctrl.signal.aborted) return // closed meanwhile: an object URL made now would never be given back
           // The type is ours, never the server's, so the frame can only ever hold a PDF.
@@ -48,7 +50,7 @@ export function PdfView(props: { ctx: ViewCtx }) {
         },
         (e: unknown) => {
           if (ctrl.signal.aborted) return
-          if (e instanceof HttpError && e.status === 403) setDirect(true)
+          if (e instanceof DirectBlocked) setDirect(true)
           else setFailed(true)
         },
       )

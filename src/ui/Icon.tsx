@@ -9,9 +9,10 @@ export type IconName =
   | 'broom' | 'gear' | 'link' | 'info' | 'folder-tree' | 'check' | 'warning' | 'play' | 'pause' | 'zoom-in' | 'zoom-out'
   | 'rotate' | 'subtitle' | 'external' | 'logout' | 'user' | 'lock' | 'menu' | 'folder' | 'transfer' | 'archive'
   | 'login' | 'github' | 'microsoft' | 'google' | 'dingtalk'
-  | 'database' | 'users' | 'tag' | 'key' | 'eye' | 'eye-off'
+  | 'database' | 'users' | 'tag' | 'key' | 'eye' | 'eye-off' | 'code'
 
 const ICONS: Record<IconName, string> = {
+  code: '<path d="M5.5 4L1.8 8l3.7 4M10.5 4l3.7 4-3.7 4"/>',
   back: '<path d="M10 3.5L5.5 8l4.5 4.5" stroke-width="1.6"/>',
   forward: '<path d="M6 3.5L10.5 8 6 12.5" stroke-width="1.6"/>',
   up: '<path d="M8 13V3.5M4 7.5l4-4 4 4"/>',

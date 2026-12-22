@@ -1,0 +1,94 @@
+/* Rendered web pages and Office documents inside Viewer (separate sheet so viewer.css stays <= 300 lines). */
+.vw-html {
+  background: #fff; /* a page without a background of its own expects paper */
+}
+.vw-office {
+  position: relative;
+}
+.vw-office-wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--canvas);
+}
+.vw-sheet {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.vw-sheet-cut {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--t2);
+  font-size: 12px;
+}
+.vw-sheet-none {
+  margin: auto;
+  color: var(--t2);
+}
+.vw-sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.vw-sheet-body table {
+  border-collapse: separate; /* collapsed borders do not stay with sticky headers */
+  border-spacing: 0;
+  font-size: 13px;
+}
+.vw-sheet-body :is(th, td) {
+  max-width: 420px;
+  padding: 4px 8px;
+  border: solid var(--line);
+  border-width: 0 1px 1px 0;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 56px;
+}
+.vw-sheet-body td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.vw-sheet-body th {
+  position: sticky;
+  background: var(--canvas);
+  color: var(--t2);
+  font-weight: 400;
+  text-align: center;
+}
+.vw-sheet-body thead th {
+  top: 0;
+  z-index: 1;
+}
+.vw-sheet-body tr > th:first-child {
+  left: 0;
+  min-width: 40px;
+}
+.vw-sheet-body thead th:first-child {
+  z-index: 2;
+}
+.vw-sheet-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+}
+.vw-sheet-tabs button {
+  flex: none;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--t2);
+  font: inherit;
+  cursor: pointer;
+}
+.vw-sheet-tabs button[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--t1);
+  font-weight: 500;
+}
